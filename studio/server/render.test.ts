@@ -4,13 +4,19 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { symlinkSync } from 'node:fs';
 import { RenderManager, resolveStillFile, type RenderMsg } from './render';
+import { spawnSync } from 'node:child_process';
 
 let proj: string;
 const script = (name: string, body: string) => writeFileSync(path.join(proj, `${name}.cjs`), body);
 const setup = (externalBusy?: () => string | null) => {
   const out: RenderMsg[] = [];
-  return { out, r: new RenderManager({ projectDir: proj, send: (m) => out.push(m), externalBusy }) };
+  return { out, r: new RenderManager({ projectDir: proj, send: (m) => out.push(m), externalBusy, now: () => new Date('2026-11-11T10:20:30Z') }) };
 };
+const writeLock = (lock: unknown) => {
+  mkdirSync(path.join(proj, 'renders'), { recursive: true });
+  writeFileSync(path.join(proj, 'renders/.render.lock'), typeof lock === 'string' ? lock : JSON.stringify(lock));
+};
+const deadPid = () => { const r = spawnSync('true'); return r.pid!; };
 const until = async (f: () => boolean) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 20)); };
 
 beforeEach(() => {
@@ -151,5 +157,66 @@ describe('resolveStillFile', () => {
     mkdirSync(path.join(proj, 'out'), { recursive: true });
     symlinkSync(path.join(proj, 'studio.json'), path.join(proj, 'out/studio-still-9.png'));
     expect(resolveStillFile(proj, 'out/studio-still-9.png')).toBeNull();
+  });
+});
+
+describe('Studio-specific output and the CLI render lock', () => {
+  const argvScript = `require('fs').writeFileSync('argv.json',JSON.stringify(process.argv.slice(2)));console.log('DONE x');`;
+  const argv = async (out: RenderMsg[]) => { await until(() => out.some((m) => m.type === 'render-done')); return JSON.parse(readFileSync(path.join(proj, 'argv.json'), 'utf8')) as string[]; };
+
+  it('passes a Studio-only --out so it cannot touch the CLI output or work dir', async () => {
+    script('render', argvScript);
+    const { r, out } = setup();
+    await r.startRender();
+    expect(await argv(out)).toEqual(['--quality=final', '--out=renders/studio-20261111-102030.mp4']);
+  });
+
+  it('names a frame-range render after the range', async () => {
+    script('render', argvScript);
+    const { r, out } = setup();
+    await r.startRender({ frames: '5-20' });
+    expect(await argv(out)).toEqual(['--quality=final', '--frames=5-20', '--out=renders/studio-frames-5-20-20261111-102030.mp4']);
+  });
+
+  it('refuses to start while a live process holds renders/.render.lock', async () => {
+    script('render', argvScript);
+    writeLock({ pid: process.pid, out: 'renders/escalator-final.mp4', startedAt: 1 });
+    const { r } = setup();
+    const res = await r.startRender();
+    expect(res).toMatchObject({ ok: false });
+    expect((res as { busy: string }).busy).toMatch(/already rendering.*renders\/escalator-final\.mp4/is);
+    expect(r.busyReason()).toBeNull();
+    expect(await r.runStill(1)).not.toMatchObject({ busy: expect.stringMatching(/already rendering/) });
+  });
+
+  it('ignores a stale lock (dead pid) and a malformed lock', async () => {
+    script('render', argvScript);
+    for (const lock of [{ pid: deadPid(), out: 'x', startedAt: 1 }, 'not json', { pid: 'abc' }]) {
+      writeLock(lock);
+      const { r, out } = setup();
+      expect(await r.startRender()).toEqual({ ok: true });
+      await until(() => out.some((m) => m.type === 'render-done'));
+    }
+  });
+
+  it('ignores the script names in studio.json (agent-editable) and runs fixed render/still', async () => {
+    writeFileSync(path.join(proj, 'studio.json'), JSON.stringify({ scripts: { render: 'evil', still: 'evil', typecheck: 't' } }));
+    script('render', `console.log('DONE ok')`);
+    const { r, out } = setup();
+    expect(await r.startRender()).toEqual({ ok: true });
+    await until(() => out.some((m) => m.type === 'render-done'));
+    expect(out.some((m) => m.type === 'render-done')).toBe(true);
+  });
+
+  it('dispose also kills descendants that left the process group (Chrome)', async () => {
+    const pidFile = path.join(proj, 'chrome.pid');
+    script('render', `const c=require('child_process').spawn('sleep',['60'],{stdio:'ignore',detached:true});require('fs').writeFileSync(${JSON.stringify(pidFile)},String(c.pid));setInterval(()=>{},1000)`);
+    const { r } = setup();
+    await r.startRender();
+    await until(() => existsSync(pidFile));
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    await r.dispose();
+    await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+    expect(() => process.kill(pid, 0)).toThrow();
   });
 });

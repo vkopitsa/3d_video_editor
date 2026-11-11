@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const studioDir = path.resolve(here, '..');
 const projectDir = path.resolve(studioDir, process.env.STUDIO_PROJECT ?? '../projects/escalator');
 const PORT = Number(process.env.STUDIO_PORT ?? 5179);
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.STUDIO_HOST || '127.0.0.1';
 
 async function main() {
   const auth = makeAuth(PORT);
