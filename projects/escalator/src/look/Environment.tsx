@@ -4,6 +4,7 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { useThree } from "@react-three/fiber";
 import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
 import { Part } from "@studio/contract";
+import { setLibraryEnvironment } from "./materials";
 
 // ---------- image based lighting ----------
 const HDRI = "hdri/dresden_station_night_2k.hdr";
@@ -23,6 +24,7 @@ export const EnvironmentMap: React.FC = () => {
     const cached = envByRenderer.get(gl);
     if (cached) {
       scene.environment = cached;
+      setLibraryEnvironment(cached);
       return;
     }
     const handle = delayRender("Loading HDRI " + HDRI);
@@ -40,6 +42,7 @@ export const EnvironmentMap: React.FC = () => {
           const tex = envByRenderer.get(gl) ?? build(hdr);
           if (alive) {
             scene.environment = tex;
+            setLibraryEnvironment(tex);
             advance(0); // manual frameloop: re-render with the environment now set
           }
           continueRender(handle);
@@ -56,6 +59,7 @@ export const EnvironmentMap: React.FC = () => {
       alive = false;
       const tex = envByRenderer.get(gl);
       if (tex && scene.environment === tex) scene.environment = null;
+      setLibraryEnvironment(null);
       tex?.dispose();
       envByRenderer.delete(gl);
     };

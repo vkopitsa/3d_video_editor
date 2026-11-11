@@ -3,11 +3,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildLoop, handrailPath, makeProfile, Profile } from "./geometry";
 import { Part } from "@studio/contract";
-import { M, treadTex, bandShape } from "./Main";
+import { M, Gear, bandShape, panelBand } from "./Main";
+import { palletGeometry, palletYellowGeometry, tyreGeometry, hubGeometry, sectorRidges } from "./look/detail";
 import { Inst, xf } from "./Inst";
 
-const palletGeo = (() => { let g: THREE.BufferGeometry | undefined; return () => (g ??= new THREE.BoxGeometry(1, 0.06, 1.0)); })(); // length scaled per pallet; W = 1.0
-const rollerGeo = (() => { let g: THREE.BufferGeometry | undefined; return () => (g ??= new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14)); })();
 const spiralEdgeGeo = (() => { let g: THREE.BufferGeometry | undefined; return () => (g ??= new THREE.BoxGeometry(2 * 0.5 - 0.02, 0.01, 0.05)); })();
 const spiralMarkGeo = (() => { let g: THREE.BufferGeometry | undefined; return () => (g ??= new THREE.BoxGeometry(0.096, 0.096, 0.035)); })();
 const markGeo = (() => { let g: THREE.BufferGeometry | undefined; return () => (g ??= new THREE.BoxGeometry(0.035, 0.096, 0.096)); })();
@@ -18,7 +17,7 @@ const tubeOf = (v: THREE.Vector3[], r: number, closed: boolean) =>
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v, closed, "catmullrom", 0.1), Math.min(1200, v.length * 3), r, 8, closed);
 
 // ============ moving walk (horizontal or inclined, pallet type) ============
-export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?: string }> = ({ prof, z, t, color = "#c4ccd4" }) => {
+export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number }> = ({ prof, z, t }) => {
   const W = 1.0;
   const W2 = W / 2;
   const r = 0.3;
@@ -32,7 +31,7 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?:
       [-1, 1].map((sd) => tubeOf(hrLoop.pts.filter((_, i) => i % 3 === 0).map((p) => new THREE.Vector3(p.x, p.y, sd * (W2 + 0.2))), 0.045, true))
     );
     const glass = bandShape(-0.2, prof.XE + 0.2, (x) => prof.yAt(x) + PT + 0.85, (x) => prof.yAt(x) + PT + 0.06);
-    const clad = bandShape(-0.9, prof.XE + 0.9, (x) => prof.yAt(x) + PT + 0.06, (x) => prof.yAt(x) - 2 * r - 0.35);
+    const clad = panelBand(-0.9, prof.XE + 0.9, (x) => prof.yAt(x) + PT + 0.06, (x) => prof.yAt(x) - 2 * r - 0.35);
     return { loop, n, pitch, hrLoop, hrGeo, glass, clad };
   }, [prof]);
   const d = SPEED * t;
@@ -54,6 +53,16 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?:
     const m = list[i];
     xf(out, m.a.x, m.a.y, m.sd * (W2 + 0.2), 0, 0, m.ang);
   };
+  const palletFill = (i: number, out: THREE.Matrix4) => {
+    const p = poses[i];
+    const nx = -Math.sin(p.ang);
+    const ny = Math.cos(p.ang);
+    xf(out, (p.a.x + p.b.x) / 2 + nx * (PT - 0.03), (p.a.y + p.b.y) / 2 + ny * (PT - 0.03), 0, 0, 0, p.ang, p.len - 0.008, 1, 1);
+  };
+  const rollerFill = (j: number, out: THREE.Matrix4) => {
+    const p = poses[j >> 1];
+    xf(out, p.a.x, p.a.y, (j & 1 ? 1 : -1) * (W2 + 0.07), Math.PI / 2, 0, 0);
+  };
   const ends = [
     { x: 0, y: 0 },
     { x: prof.XE, y: prof.rise },
@@ -61,47 +70,45 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?:
   return (
     <group position={[0, 0, z]}>
       <Part id="pallets">
-        <Inst geometry={palletGeo()} count={data.n} fill={(i, out) => {
-          const p = poses[i];
-          const nx = -Math.sin(p.ang);
-          const ny = Math.cos(p.ang);
-          xf(out, (p.a.x + p.b.x) / 2 + nx * (PT - 0.03), (p.a.y + p.b.y) / 2 + ny * (PT - 0.03), 0, 0, 0, p.ang, p.len - 0.008, 1, 1);
-        }}>
-          <M c="#ffffff" map={treadTex()} metal={0.4} rough={0.4} />
+        <Inst geometry={palletGeometry()} count={data.n} fill={palletFill}>
+          <M k="aluminiumCast" />
+        </Inst>
+        <Inst geometry={palletYellowGeometry()} count={data.n} fill={palletFill}>
+          <M k="yellowEdge" />
         </Inst>
       </Part>
       <Part id="pallet-rollers">
-        <Inst geometry={rollerGeo()} count={2 * data.n} fill={(j, out) => {
-          const p = poses[j >> 1];
-          xf(out, p.a.x, p.a.y, (j & 1 ? 1 : -1) * (W2 + 0.07), Math.PI / 2, 0, 0);
-        }}>
-          <M c="#1f2226" />
+        <Inst geometry={tyreGeometry()} count={2 * data.n} fill={rollerFill}>
+          <M k="rubberMatte" />
+        </Inst>
+        <Inst geometry={hubGeometry()} count={2 * data.n} fill={rollerFill}>
+          <M k="steelMachined" />
         </Inst>
       </Part>
       <Part id="walk-handrail">
         <mesh geometry={data.hrGeo}>
-          <M c="#1d1f22" rough={0.6} />
+          <M k="handrailRubber" />
         </mesh>
       </Part>
       <Part id="walk-handrail-markers">
         <Inst geometry={markGeo()} count={reds.length} fill={markFill(reds)}>
-          <M c="#e63946" />
+          <M k="plasticRed" />
         </Inst>
         <Inst geometry={markGeo()} count={whites.length} fill={markFill(whites)}>
-          <M c="#eeeeee" />
+          <M k="plasticWhite" />
         </Inst>
       </Part>
       <Part id="walk-glass">
         {[-1, 1].map((sd) => (
           <mesh key={sd} geometry={data.glass} position={[0, 0, sd * (W2 + 0.2)]}>
-            <meshStandardMaterial color="#9fd3ff" transparent opacity={0.2} side={THREE.DoubleSide} depthWrite={false} />
+            <M k="glass" />
           </mesh>
         ))}
       </Part>
       <Part id="walk-cladding">
         {[-1, 1].map((sd) => (
           <mesh key={sd} geometry={data.clad} position={[0, 0, sd * (W2 + 0.3)]}>
-            <M c={color} metal={0.5} rough={0.4} side={THREE.DoubleSide} opacity={0.35} />
+            <M k="claddingSteel" opacity={0.35} />
           </mesh>
         ))}
       </Part>
@@ -110,38 +117,37 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?:
           <Part id="walk-sprockets">
             <group position={[e.x, e.y - r, 0]} rotation={[0, 0, -d / r]}>
               {[-1, 1].map((sd) => (
-                <mesh key={sd} position={[0, 0, sd * (W2 + 0.07)]} rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[r - 0.05, r - 0.05, 0.035, 24]} />
-                  <M c="#d9822b" />
-                </mesh>
+                <group key={sd} position={[0, 0, sd * (W2 + 0.07)]}>
+                  <Gear r={r - 0.04} teeth={14} w={0.035} th={0.035} />
+                </group>
               ))}
               <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <boxGeometry args={[r * 1.6, 0.04, W + 0.2]} />
-                <M c="#9b4f12" />
+                <cylinderGeometry args={[0.04, 0.04, W + 0.2, 16]} />
+                <M k="steelMachined" />
               </mesh>
             </group>
           </Part>
           <Part id="walk-landing-plates">
             <mesh position={[i === 0 ? e.x - 0.5 : e.x + 0.5, e.y + PT - 0.02, 0]}>
               <boxGeometry args={[0.86, 0.04, W + 0.6]} />
-              <M c="#9aa3ab" metal={0.6} rough={0.35} />
+              <M k="steelBrushed" />
             </mesh>
           </Part>
           <Part id="walk-comb-plates">
             <mesh position={[i === 0 ? e.x - 0.06 : e.x + 0.06, e.y + PT + 0.005, 0]}>
               <boxGeometry args={[0.1, 0.02, W]} />
-              <M c="#f2c230" />
+              <M k="yellowEdge" />
             </mesh>
           </Part>
           <Part id="walk-plinths">
             <mesh position={[i === 0 ? e.x - 1.6 : e.x + 1.6, e.y + PT - 0.25, 0]}>
               <boxGeometry args={[2.3, 0.5, 2.4]} />
-              <M c={i === 0 ? "#a39e95" : "#b9b2a6"} rough={0.8} />
+              <M k="slab" />
             </mesh>
             {e.y > 0.5 && (
               <mesh position={[e.x + 1.6, (e.y + PT - 0.5) / 2, 0]}>
                 <boxGeometry args={[0.4, e.y + PT - 0.5, 0.4]} />
-                <M c="#a59e92" />
+                <M k="slab" />
               </mesh>
             )}
           </Part>
@@ -183,6 +189,8 @@ const sectorGeo = (ri: number, ro: number, a0: number, a1: number, depth: number
 const helixStrip = (r: number, u0: number, u1: number, yt: (u: number) => number, yb: (u: number) => number) => {
   const n = 160;
   const pos: number[] = [];
+  const uvs: number[] = [];
+  const cols: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const u = u0 + ((u1 - u0) * i) / n;
@@ -190,10 +198,14 @@ const helixStrip = (r: number, u0: number, u1: number, yt: (u: number) => number
     const x = r * Math.cos(a);
     const z = r * Math.sin(a);
     pos.push(x, yb(u), z, x, yt(u), z);
+    uvs.push(u, yb(u), u, yt(u));
+    cols.push(0.72, 0.72, 0.72, 1.12, 1.12, 1.12); // same floor-to-top gradient as the main cladding
     if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -201,15 +213,21 @@ const helixStrip = (r: number, u0: number, u1: number, yt: (u: number) => number
 const helixFloor = (ri: number, ro: number, u0: number, u1: number, y: (u: number) => number) => {
   const n = 160;
   const pos: number[] = [];
+  const uvs: number[] = [];
+  const cols: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const u = u0 + ((u1 - u0) * i) / n;
     const a = u / RS;
     pos.push(ri * Math.cos(a), y(u), ri * Math.sin(a), ro * Math.cos(a), y(u), ro * Math.sin(a));
+    uvs.push(u, ri, u, ro);
+    cols.push(0.8, 0.8, 0.8, 0.8, 0.8, 0.8);
     if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -222,6 +240,7 @@ export const Spiral: React.FC<{ pos: [number, number, number]; t: number }> = ({
   const g = useMemo(() => {
     const dA = SPITCH / RS;
     const step = sectorGeo(ri, ro, -dA + 0.002, 0, SRISER);
+    const ridges = sectorRidges(ri, ro, -dA + 0.002, 0, 0);
     const hrIn = ri - 0.18;
     const hrOut = ro + 0.18;
     const hr = (r: number) =>
@@ -242,7 +261,7 @@ export const Spiral: React.FC<{ pos: [number, number, number]; t: number }> = ({
     ]);
     const landLow = sectorGeo(ri - 0.5, ro + 0.8, -1.6 / RS, -0.02 / RS, 0.4);
     const landTop = sectorGeo(ri - 0.5, ro + 0.8, (XE + 0.02) / RS, (XE + 1.6) / RS, 0.4);
-    return { step, hrGeo: mergeGeometries([hr(hrIn), hr(hrOut)]), glass, clad, landLow, landTop, hrIn, hrOut };
+    return { step, ridges, hrGeo: mergeGeometries([hr(hrIn), hr(hrOut)]), glass, clad, landLow, landTop, hrIn, hrOut };
   }, []);
   const U = XE + 1.2;
   const N = Math.round(U / SPITCH);
@@ -269,54 +288,57 @@ export const Spiral: React.FC<{ pos: [number, number, number]; t: number }> = ({
     <group position={pos}>
       <Part id="spiral-steps">
         <Inst geometry={g.step} count={N} fill={(i, out) => { out.copy(stepBase(i)); }}>
-          <M c="#8f99a3" metal={0.5} rough={0.45} />
+          <M k="aluminiumCast" />
+        </Inst>
+        <Inst geometry={g.ridges} count={N} fill={(i, out) => { out.copy(stepBase(i)); }}>
+          <M k="aluminiumCast" />
         </Inst>
         <Inst geometry={spiralEdgeGeo()} count={N} fill={(i, out) => { out.multiplyMatrices(stepBase(i), xf(new THREE.Matrix4(), RS, 0.004, -0.03)); }}>
-          <M c="#f2c230" />
+          <M k="yellowEdge" />
         </Inst>
       </Part>
       <Part id="spiral-handrail">
         <mesh geometry={g.hrGeo}>
-          <M c="#1d1f22" rough={0.6} />
+          <M k="handrailRubber" />
         </mesh>
       </Part>
       <Part id="spiral-handrail-markers">
         <Inst geometry={spiralMarkGeo()} count={reds.length} fill={markFill(reds)}>
-          <M c="#e63946" />
+          <M k="plasticRed" />
         </Inst>
         <Inst geometry={spiralMarkGeo()} count={whites.length} fill={markFill(whites)}>
-          <M c="#eeeeee" />
+          <M k="plasticWhite" />
         </Inst>
       </Part>
       <Part id="spiral-glass">
         <mesh geometry={g.glass}>
-          <meshStandardMaterial color="#9fd3ff" transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} />
+          <M k="glass" />
         </mesh>
       </Part>
       <Part id="spiral-cladding">
         <mesh geometry={g.clad}>
-          <M c="#d8c9a8" metal={0.4} rough={0.4} side={THREE.DoubleSide} />
+          <M k="claddingSteel" />
         </mesh>
       </Part>
       <Part id="spiral-landings">
         <mesh geometry={g.landLow} position={[0, TOP, 0]}>
-          <M c="#a39e95" rough={0.85} />
+          <M k="slab" />
         </mesh>
         <mesh geometry={g.landTop} position={[0, SP.rise + TOP, 0]}>
-          <M c="#b9b2a6" rough={0.8} />
+          <M k="slab" />
         </mesh>
       </Part>
       <Part id="spiral-column">
         <mesh position={[0, (SP.rise + TOP) / 2, 0]}>
           <cylinderGeometry args={[0.3, 0.3, SP.rise + TOP, 24]} />
-          <M c="#cfd6dc" metal={0.5} />
+          <M k="steelBrushed" />
         </mesh>
         {(() => {
           const a = (XE + 0.8) / RS;
           return (
             <mesh position={[RS * Math.cos(a), (SP.rise - 0.25) / 2, RS * Math.sin(a)]}>
               <cylinderGeometry args={[0.18, 0.18, SP.rise - 0.25, 16]} />
-              <M c="#a59e92" />
+              <M k="slab" />
             </mesh>
           );
         })()}

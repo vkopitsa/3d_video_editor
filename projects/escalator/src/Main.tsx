@@ -2,111 +2,70 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
-  C, PITCH, RISER, N_STEPS, R, RISE, STEP_W, W2, XE, X0, Z, WHEEL_R, TRAILER,
+  C, PITCH, N_STEPS, R, RISE, STEP_W, W2, XE, X0, Z, WHEEL_R, TRAILER,
   chainLoop, handrailLoop, yAt, HR, locus, XY,
 } from "./geometry";
 import { Part, useStudio, makePickHandler } from "@studio/contract";
 import { Inst, xf, xfIn } from "./Inst";
 import { distAt, hl, FOLLOW_INDEX, FPS } from "./timeline";
+import { M } from "./look/materials";
+import {
+  treadGeometry, riserGeometry, yellowGeometry, stepBodyGeometry, tyreGeometry, hubGeometry, gearGeometry,
+  linkPlateGeometry, linkRollerGeometry, linkPinGeometry, LINK_P, drivePlateGeometry, driveRollerGeometry, DRIVE_P, beltLoop,
+  motorFrameGeometry, motorEndsGeometry, motorBoltsGeometry, gearboxHousingGeometry, gearboxBoltsGeometry,
+  brakeDiscGeometry, brakeHousingGeometry, brakeBoltsGeometry, mergeAny, bolt, combBaseGeometry, combTeethGeometry, grooveZ, GROOVE_FROM, GROOVE_TO, CLEAT_H,
+} from "./look/detail";
 
-const GLOW = "#ffb03b";
-
-// material with highlight glow
-export const M: React.FC<{ c: string; h?: number; metal?: number; rough?: number; opacity?: number; map?: THREE.Texture; side?: THREE.Side; glow?: string }> = ({
-  c, h = 0, metal = 0.3, rough = 0.5, opacity = 1, map, side, glow = GLOW,
-}) => (
-  <meshStandardMaterial
-    color={c} metalness={metal} roughness={rough} emissive={glow} emissiveIntensity={h * 0.85}
-    transparent={opacity < 1} opacity={opacity} depthWrite={opacity > 0.95} map={map ?? null} side={side ?? THREE.FrontSide}
-  />
-);
-
-// ---------- textures ----------
-const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  draw(cv.getContext("2d")!);
-  const tx = new THREE.CanvasTexture(cv);
-  tx.colorSpace = THREE.SRGBColorSpace;
-  tx.anisotropy = 4;
-  return tx;
-};
-let _tread: THREE.Texture | null = null;
-let _riser: THREE.Texture | null = null;
-export const treadTex = () =>
-  (_tread ??= canvasTex(256, 512, (g) => {
-    g.fillStyle = "#a3acb5";
-    g.fillRect(0, 0, 256, 512);
-    g.fillStyle = "#4d555d";
-    for (let v = 0; v < 512; v += 16) g.fillRect(0, v + 5, 256, 6);
-    g.fillStyle = "#f2c230";
-    g.fillRect(0, 0, 256, 22);
-    g.fillRect(0, 490, 256, 22);
-    g.fillRect(226, 0, 30, 512);
-  }));
-export const riserTex = () =>
-  (_riser ??= canvasTex(512, 128, (g) => {
-    g.fillStyle = "#8d969f";
-    g.fillRect(0, 0, 512, 128);
-    g.fillStyle = "#5a626a";
-    for (let u = 0; u < 512; u += 16) g.fillRect(u + 5, 0, 6, 128);
-  }));
-
+export { M };
 
 // ---------- a single step ----------
-const stepBodyGeo = (() => {
-  let g: THREE.BufferGeometry | null = null;
-  return () => {
-    if (g) return g;
-    const s = new THREE.Shape();
-    s.moveTo(0, C - 0.012);
-    s.lineTo(-PITCH, C - 0.012);
-    s.lineTo(-PITCH, C - RISER);
-    s.lineTo(-0.03, -0.045);
-    s.lineTo(0.02, -0.02);
-    s.closePath();
-    g = new THREE.ExtrudeGeometry(s, { depth: STEP_W - 0.02, bevelEnabled: false });
-    g.translate(0, 0, -(STEP_W - 0.02) / 2);
-    return g;
-  };
-})();
-
 export type StepHL = { tread?: number; riser?: number; wheels?: number; body?: number };
 export const StepModel: React.FC<{ h?: StepHL; spin?: number }> = ({ h = {}, spin = 0 }) => {
   const body = h.body ?? 0;
+  const hT = Math.max(body, h.tread ?? 0);
+  const hR = Math.max(body, h.riser ?? 0);
+  const hW = Math.max(body, h.wheels ?? 0);
   return (
     <group>
-      <mesh geometry={stepBodyGeo()}>
-        <M c="#6f7882" h={body} metal={0.5} rough={0.45} />
+      <mesh geometry={stepBodyGeometry()}>
+        <M k="aluminiumCast" h={body} />
       </mesh>
-      <mesh position={[-PITCH / 2, C - 0.006, 0]}>
-        <boxGeometry args={[PITCH, 0.012, STEP_W]} />
-        <M c="#ffffff" map={treadTex()} h={Math.max(body, h.tread ?? 0)} metal={0.4} rough={0.4} />
+      <mesh geometry={treadGeometry()}>
+        <M k="aluminiumCast" h={hT} />
       </mesh>
-      <mesh position={[-PITCH - 0.003, C - RISER / 2, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[STEP_W - 0.02, RISER - 0.012]} />
-        <M c="#ffffff" map={riserTex()} h={Math.max(body, h.riser ?? 0)} metal={0.4} />
+      <mesh geometry={yellowGeometry()}>
+        <M k="yellowEdge" h={hT} />
+      </mesh>
+      <mesh geometry={riserGeometry()}>
+        <M k="aluminiumCast" h={hR} />
       </mesh>
       {[-1, 1].map((sd) => (
         <group key={sd}>
-          <mesh position={[0, 0, sd * Z.chain]} rotation={[Math.PI / 2, spin, 0]}>
-            <cylinderGeometry args={[WHEEL_R, WHEEL_R, 0.045, 18]} />
-            <M c="#1f2226" h={Math.max(body, h.wheels ?? 0)} rough={0.7} />
-          </mesh>
-          <mesh position={[TRAILER.x, TRAILER.y, sd * Z.trailer]} rotation={[Math.PI / 2, spin, 0]}>
-            <cylinderGeometry args={[WHEEL_R, WHEEL_R, 0.04, 18]} />
-            <M c="#1f2226" h={Math.max(body, h.wheels ?? 0)} rough={0.7} />
-          </mesh>
+          <group position={[0, 0, sd * Z.chain]} rotation={[Math.PI / 2, spin, 0]}>
+            <mesh geometry={tyreGeometry()}>
+              <M k="rubberMatte" h={hW} />
+            </mesh>
+            <mesh geometry={hubGeometry()}>
+              <M k="steelMachined" h={hW} />
+            </mesh>
+          </group>
+          <group position={[TRAILER.x, TRAILER.y, sd * Z.trailer]} rotation={[Math.PI / 2, spin, 0]}>
+            <mesh geometry={tyreGeometry()}>
+              <M k="rubberMatte" h={hW} />
+            </mesh>
+            <mesh geometry={hubGeometry()}>
+              <M k="steelMachined" h={hW} />
+            </mesh>
+          </group>
           <mesh position={[TRAILER.x, TRAILER.y, sd * (W2 + 0.005)]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.014, 0.014, 0.06, 8]} />
-            <M c="#888" />
+            <M k="steelMachined" />
           </mesh>
         </group>
       ))}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.018, 0.018, 2 * Z.chain + 0.05, 8]} />
-        <M c="#c9772b" metal={0.6} rough={0.3} h={Math.max(body, h.wheels ?? 0)} />
+        <cylinderGeometry args={[0.018, 0.018, 2 * Z.chain + 0.05, 12]} />
+        <M k="steelMachined" h={hW} />
       </mesh>
     </group>
   );
@@ -118,13 +77,8 @@ const lazy = <T,>(f: () => T) => {
   let v: T | undefined;
   return () => (v ??= f());
 };
-const treadGeo = lazy(() => new THREE.BoxGeometry(PITCH, 0.012, STEP_W));
-const riserGeo = lazy(() => new THREE.PlaneGeometry(STEP_W - 0.02, RISER - 0.012));
-const wheelGeo = lazy(() => new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.045, 18));
-const trailerWheelGeo = lazy(() => new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.04, 18));
 const pinGeo = lazy(() => new THREE.CylinderGeometry(0.014, 0.014, 0.06, 8));
-const axleGeo = lazy(() => new THREE.CylinderGeometry(0.018, 0.018, 2 * Z.chain + 0.05, 8));
-const linkGeo = lazy(() => new THREE.BoxGeometry(1, 0.075, 0.014)); // length scaled per link
+const axleGeo = lazy(() => new THREE.CylinderGeometry(0.018, 0.018, 2 * Z.chain + 0.05, 12));
 
 const Steps: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const ctx = useStudio();
@@ -138,32 +92,32 @@ const Steps: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
     const p = poses[i];
     return xf(out, p.x, p.y, 0, 0, 0, p.t);
   };
-  const local = (x: number, y: number, z: number, rx: number, ry: number) => {
-    const m = new THREE.Matrix4();
-    return xf(m, x, y, z, rx, ry, 0);
-  };
-  const treadL = local(-PITCH / 2, C - 0.006, 0, 0, 0);
-  const riserL = local(-PITCH - 0.003, C - RISER / 2, 0, 0, -Math.PI / 2);
-  const per = (l: THREE.Matrix4 | null) => (i: number, out: THREE.Matrix4) => {
+  const fillPose = (i: number, out: THREE.Matrix4) => {
     if (i === hide) return false;
-    pose(i, base);
-    if (l) out.multiplyMatrices(base, l);
-    else out.copy(base);
+    pose(i, out);
   };
   const pick = makePickHandler("steps", ctx);
   const onFollowClick = pick && ((e: any) => pick(Object.assign(Object.create(e), { instanceId: FOLLOW_INDEX })));
   const fp = poses[FOLLOW_INDEX];
+  const wheel = (j: number, out: THREE.Matrix4, x: number, y: number, zz: number) => {
+    const i = j >> 1;
+    if (i === hide) return false;
+    xfIn(out, pose(i, base), x, y, (j & 1 ? 1 : -1) * zz, Math.PI / 2, spin, 0);
+  };
   return (
     <>
       <Part id="steps">
-        <Inst geometry={stepBodyGeo()} count={N_STEPS} fill={per(null)}>
-          <M c="#6f7882" metal={0.5} rough={0.45} />
+        <Inst geometry={stepBodyGeometry()} count={N_STEPS} fill={fillPose}>
+          <M k="aluminiumCast" />
         </Inst>
-        <Inst geometry={treadGeo()} count={N_STEPS} fill={per(treadL)}>
-          <M c="#ffffff" map={treadTex()} metal={0.4} rough={0.4} />
+        <Inst geometry={treadGeometry()} count={N_STEPS} fill={fillPose}>
+          <M k="aluminiumCast" />
         </Inst>
-        <Inst geometry={riserGeo()} count={N_STEPS} fill={per(riserL)}>
-          <M c="#ffffff" map={riserTex()} metal={0.4} />
+        <Inst geometry={yellowGeometry()} count={N_STEPS} fill={fillPose}>
+          <M k="yellowEdge" />
+        </Inst>
+        <Inst geometry={riserGeometry()} count={N_STEPS} fill={fillPose}>
+          <M k="aluminiumCast" />
         </Inst>
         {hide >= 0 && (
           <group position={[fp.x, fp.y, 0]} rotation={[0, 0, fp.t]} onClick={onFollowClick}>
@@ -172,19 +126,17 @@ const Steps: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
         )}
       </Part>
       <Part id="step-wheels">
-        <Inst geometry={wheelGeo()} count={2 * N_STEPS} fill={(j, out) => {
-          const i = j >> 1;
-          if (i === hide) return false;
-          xfIn(out, pose(i, base), 0, 0, (j & 1 ? 1 : -1) * Z.chain, Math.PI / 2, spin, 0);
-        }}>
-          <M c="#1f2226" rough={0.7} />
+        <Inst geometry={tyreGeometry()} count={2 * N_STEPS} fill={(j, out) => wheel(j, out, 0, 0, Z.chain)}>
+          <M k="rubberMatte" />
         </Inst>
-        <Inst geometry={trailerWheelGeo()} count={2 * N_STEPS} fill={(j, out) => {
-          const i = j >> 1;
-          if (i === hide) return false;
-          xfIn(out, pose(i, base), TRAILER.x, TRAILER.y, (j & 1 ? 1 : -1) * Z.trailer, Math.PI / 2, spin, 0);
-        }}>
-          <M c="#1f2226" rough={0.7} />
+        <Inst geometry={hubGeometry()} count={2 * N_STEPS} fill={(j, out) => wheel(j, out, 0, 0, Z.chain)}>
+          <M k="steelMachined" />
+        </Inst>
+        <Inst geometry={tyreGeometry()} count={2 * N_STEPS} fill={(j, out) => wheel(j, out, TRAILER.x, TRAILER.y, Z.trailer)}>
+          <M k="rubberMatte" />
+        </Inst>
+        <Inst geometry={hubGeometry()} count={2 * N_STEPS} fill={(j, out) => wheel(j, out, TRAILER.x, TRAILER.y, Z.trailer)}>
+          <M k="steelMachined" />
         </Inst>
       </Part>
       <Part id="step-axles">
@@ -192,34 +144,58 @@ const Steps: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
           if (i === hide) return false;
           xfIn(out, pose(i, base), 0, 0, 0, Math.PI / 2, 0, 0);
         }}>
-          <M c="#c9772b" metal={0.6} rough={0.3} />
+          <M k="steelMachined" />
         </Inst>
         <Inst geometry={pinGeo()} count={2 * N_STEPS} fill={(j, out) => {
           const i = j >> 1;
           if (i === hide) return false;
           xfIn(out, pose(i, base), TRAILER.x, TRAILER.y, (j & 1 ? 1 : -1) * (W2 + 0.005), Math.PI / 2, 0, 0);
         }}>
-          <M c="#888" />
+          <M k="steelMachined" />
         </Inst>
       </Part>
     </>
   );
 };
 
+// chain links: 4 links per step pitch, alternating wide and narrow plate pairs, rollers between the plates
 const Chains: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const d = distAt(frame);
   const h = hl("chain", t);
-  const zs = [-Z.linkOut, -Z.linkIn, Z.linkIn, Z.linkOut]; // 4 links per step pitch
+  const NL = 4 * N_STEPS;
+  const joints = Array.from({ length: NL + 1 }, (_, k) => chainLoop.sample(k * LINK_P + d));
+  const j = (k: number) => joints[k % NL === 0 && k > 0 ? 0 : k]; // closed ring
+  const TH = 0.007;
+  const zIn = (odd: number) => Z.linkIn + odd * TH;
+  const zOut = (odd: number) => Z.linkOut - odd * TH;
+  const zsBy = [0, 1].map((odd) => [-zOut(odd), -zIn(odd), zIn(odd), zOut(odd)]);
+  const zs = (odd: number) => zsBy[odd];
+  const base = new THREE.Matrix4();
   return (
     <Part id="chain-links">
-      <Inst geometry={linkGeo()} count={4 * N_STEPS} fill={(j, out) => {
-        const i = j >> 2;
-        const a = chainLoop.sample(i * PITCH + d);
-        const b = chainLoop.sample((i + 1) * PITCH + d);
+      <Inst geometry={linkPlateGeometry()} count={4 * NL} fill={(n, out) => {
+        const k = n >> 2;
+        const a = j(k);
+        const b = j(k + 1);
         const len = Math.hypot(b.x - a.x, b.y - a.y);
-        xf(out, (a.x + b.x) / 2, (a.y + b.y) / 2, zs[j & 3], 0, 0, Math.atan2(b.y - a.y, b.x - a.x), len + 0.07, 1, 1);
+        xf(out, (a.x + b.x) / 2, (a.y + b.y) / 2, zs(k & 1)[n & 3], 0, 0, Math.atan2(b.y - a.y, b.x - a.x), len / LINK_P, 1, 1);
       }}>
-        <M c="#b9c1c9" h={h} metal={0.6} rough={0.35} />
+        <M k="chainSteel" h={h} />
+      </Inst>
+      <Inst geometry={linkRollerGeometry()} count={2 * NL} fill={(n, out) => {
+        const k = n >> 1;
+        if ((k & 3) === 0) return false; // step wheels ride on these joints
+        const a = j(k);
+        xf(base, a.x, a.y, (n & 1 ? 1 : -1) * Z.chain, 0, 0, a.t);
+        out.copy(base);
+      }}>
+        <M k="steelMachined" h={h} />
+      </Inst>
+      <Inst geometry={linkPinGeometry()} count={2 * NL} fill={(n, out) => {
+        const a = j(n >> 1);
+        xf(out, a.x, a.y, (n & 1 ? 1 : -1) * Z.chain, 0, 0, 0);
+      }}>
+        <M k="steelMachined" h={h} />
       </Inst>
     </Part>
   );
@@ -247,12 +223,12 @@ const Tracks: React.FC<{ t: number }> = ({ t }) => {
     <>
       <Part id="main-track">
         <mesh geometry={geo.main}>
-          <M c="#3a6db5" h={hl("mainTrack", t)} glow="#5aa0ff" metal={0.4} />
+          <M k="trackBlue" h={hl("mainTrack", t)} glow="#7fb4ff" />
         </mesh>
       </Part>
       <Part id="trailer-track">
         <mesh geometry={geo.trailer}>
-          <M c="#3d9558" h={hl("trailerTrack", t)} glow="#6dff8e" metal={0.4} />
+          <M k="trackGreen" h={hl("trailerTrack", t)} glow="#8dffa8" />
         </mesh>
       </Part>
     </>
@@ -300,18 +276,18 @@ const Truss: React.FC<{ t: number }> = ({ t }) => {
     <>
       <Part id="truss-far">
         <mesh geometry={geo.far}>
-          <M c="#5f7d95" h={h} metal={0.5} rough={0.45} />
+          <M k="paintedTruss" h={h} />
         </mesh>
       </Part>
       <Part id="truss-crossbeams">
         <mesh geometry={geo.cross}>
-          <M c="#5f7d95" h={h} metal={0.5} rough={0.45} />
+          <M k="paintedTruss" h={h} />
         </mesh>
       </Part>
       <Part id="truss-near">
         {nearOp > 0.02 && (
           <mesh geometry={geo.near}>
-            <M c="#5f7d95" h={h} metal={0.5} rough={0.45} opacity={nearOp} />
+            <M k="paintedTruss" h={h} opacity={nearOp} />
           </mesh>
         )}
       </Part>
@@ -335,18 +311,41 @@ export const bandShape = (x0: number, x1: number, top: (x: number) => number, bo
 };
 
 
+/** Cladding as separate panels (~1.2 m) with thin seams between them. */
+export const panelBand = (x0: number, x1: number, top: (x: number) => number, bottom: (x: number) => number, pitch = 1.2, gap = 0.006) => {
+  const n = Math.max(1, Math.round((x1 - x0) / pitch));
+  const w = (x1 - x0) / n;
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < n; i++) {
+    const g = bandShape(x0 + i * w + (i ? gap / 2 : 0), x0 + (i + 1) * w - (i < n - 1 ? gap / 2 : 0), top, bottom);
+    // seeded per-sheet brightness jitter (+-7%) and a soft vertical gradient: brighter toward the lights, darker toward the floor
+    const jit = 0.93 + 0.14 * (Math.abs(Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1);
+    const p = g.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    for (let v = 0; v < p.count; v++) {
+      const x = p.getX(v);
+      const t = Math.min(1, Math.max(0, (p.getY(v) - bottom(x)) / (top(x) - bottom(x) || 1)));
+      const k = jit * (0.72 + 0.4 * t);
+      col.set([k, k, k], v * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    parts.push(g);
+  }
+  return mergeAny(parts);
+};
+
 const Shell: React.FC<{ clad: number }> = ({ clad }) => {
   const glass = useMemo(() => bandShape(-0.3, XE + 0.3, (x) => yAt(x) + C + HR.H - 0.05, (x) => yAt(x) + C + 0.08), []);
-  const cladding = useMemo(() => bandShape(-1.15, XE + 1.15, (x) => yAt(x) + C + 0.08, (x) => yAt(x) - 1.55), []);
+  const cladding = useMemo(() => panelBand(-1.15, XE + 1.15, (x) => yAt(x) + C + 0.08, (x) => yAt(x) - 1.55), []);
   const glassMesh = (sd: number) => (
     <mesh geometry={glass} position={[0, 0, sd * Z.handrail]}>
-      <meshStandardMaterial color="#9fd3ff" transparent opacity={0.2} side={THREE.DoubleSide} depthWrite={false} />
+      <M k="glass" />
     </mesh>
   );
   const cladMesh = (sd: number) =>
     clad > 0.01 && (
       <mesh geometry={cladding} position={[0, 0, sd * Z.clad]}>
-        <M c="#c4ccd4" metal={0.5} rough={0.4} side={THREE.DoubleSide} opacity={clad} />
+        <M k="claddingSteel" opacity={clad} />
       </mesh>
     );
   return (
@@ -360,74 +359,64 @@ const Shell: React.FC<{ clad: number }> = ({ clad }) => {
 };
 
 // ---------- drive ----------
-const Gear: React.FC<{ r: number; teeth: number; w?: number; c?: string; h?: number }> = ({ r, teeth, w = 0.04, c = "#d9822b", h = 0 }) => (
-  <group>
-    <mesh rotation={[Math.PI / 2, 0, 0]}>
-      <cylinderGeometry args={[r, r, w, 32]} />
-      <M c={c} h={h} metal={0.45} rough={0.4} />
-    </mesh>
-    {Array.from({ length: teeth }).map((_, k) => {
-      const a = (k * 2 * Math.PI) / teeth;
-      return (
-        <mesh key={k} position={[Math.cos(a) * r, Math.sin(a) * r, 0]} rotation={[0, 0, a]}>
-          <boxGeometry args={[Math.max(0.03, r * 0.25), Math.max(0.025, (Math.PI * r) / teeth), w]} />
-          <M c={c} h={h} metal={0.45} rough={0.4} />
-        </mesh>
-      );
-    })}
-    {[0, 1, 2].map((k) => (
-      <mesh key={"s" + k} rotation={[0, 0, (k * Math.PI) / 3]} position={[0, 0, w / 2 + 0.003]}>
-        <boxGeometry args={[r * 1.7, Math.max(0.02, r * 0.15), 0.006]} />
-        <M c="#7a3d10" h={h} />
-      </mesh>
-    ))}
-  </group>
+export const Gear: React.FC<{ r: number; teeth: number; w?: number; h?: number; th?: number; k?: "steelMachined" | "chainSteel" }> = ({ r, teeth, w = 0.04, h = 0, th, k = "steelMachined" }) => (
+  <mesh geometry={gearGeometry(r, teeth, w, th)}>
+    <M k={k} h={h} />
+  </mesh>
 );
 
-// chain between two pulleys on the same z-plane, with rollers moving along it
-const BeltChain: React.FC<{ c1: XY; r1: number; c2: XY; r2: number; z: number; d: number; h: number }> = ({ c1, r1, c2, r2, z, d, h }) => {
-  const dx = c2.x - c1.x;
-  const dy = c2.y - c1.y;
-  const L = Math.hypot(dx, dy);
-  const ux = dx / L;
-  const uy = dy / L;
-  const s = (r2 - r1) / L;
-  const c = Math.sqrt(1 - s * s);
-  const strands = [1, -1].map((sg) => {
-    const nx = -s * ux - sg * c * uy;
-    const ny = -s * uy + sg * c * ux;
-    return { a: { x: c1.x + r1 * nx, y: c1.y + r1 * ny }, b: { x: c2.x + r2 * nx, y: c2.y + r2 * ny }, sg };
-  });
+const wheelHubGeo = lazy(() => {
+  const parts: THREE.BufferGeometry[] = [];
+  const c = new THREE.CylinderGeometry(0.082, 0.082, 0.096, 28);
+  c.rotateX(Math.PI / 2);
+  parts.push(c);
+  for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const a = (i * 2 * Math.PI) / 6;
+    parts.push(bolt([Math.cos(a) * 0.055, Math.sin(a) * 0.055, sd * 0.048], [0, 0, sd], 0.009, 0.008));
+  }
+  return mergeAny(parts);
+});
+const rollerHubGeo = lazy(() => {
+  const parts: THREE.BufferGeometry[] = [];
+  const c = new THREE.CylinderGeometry(0.04, 0.04, 0.098, 20);
+  c.rotateX(Math.PI / 2);
+  parts.push(c);
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const a = (i * 2 * Math.PI) / 4;
+    parts.push(bolt([Math.cos(a) * 0.024, Math.sin(a) * 0.024, sd * 0.049], [0, 0, sd], 0.006, 0.006));
+  }
+  return mergeAny(parts);
+});
+
+// roller chain between two sprockets on the same z-plane: link plates and rollers travel round the closed loop
+const BeltChain: React.FC<{ c1: XY; r1: number; c2: XY; r2: number; z: number; revs: number; teeth: number; h: number }> = ({ c1, r1, c2, r2, z, revs, teeth, h }) => {
+  const loop = useMemo(() => beltLoop(c1, r1, c2, r2), [c1.x, c1.y, r1, c2.x, c2.y, r2]);
+  const n = Math.round(loop.length / DRIVE_P);
+  const sp = loop.length / n;
+  const travel = revs * teeth * sp; // one tooth passes per link, so the chain never slips on its sprocket
+  const joint = (k: number) => loop.sample(k * sp + travel);
   return (
-    <group>
-      {strands.map(({ a, b, sg }) => {
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        const ang = Math.atan2(b.y - a.y, b.x - a.x);
-        const sp = 0.07;
-        const n = Math.floor(len / sp);
-        const off = ((sg > 0 ? -d : d) % sp + sp) % sp;
-        return (
-          <group key={sg}>
-            <mesh position={[(a.x + b.x) / 2, (a.y + b.y) / 2, z]} rotation={[0, 0, ang]}>
-              <boxGeometry args={[len, 0.03, 0.035]} />
-              <M c="#2a2d31" h={h} />
-            </mesh>
-            {Array.from({ length: n }).map((_, k) => {
-              const f = (k * sp + off) / len;
-              return (
-                <mesh key={k} position={[a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, z + 0.02]}>
-                  <boxGeometry args={[0.025, 0.035, 0.01]} />
-                  <M c="#d0d6dc" h={h} />
-                </mesh>
-              );
-            })}
-          </group>
-        );
-      })}
-    </group>
+    <>
+      <Inst geometry={drivePlateGeometry()} count={2 * n} fill={(i, out) => {
+        const k = i >> 1;
+        const a = joint(k);
+        const b = joint(k + 1);
+        xf(out, (a.x + b.x) / 2, (a.y + b.y) / 2, z + (i & 1 ? 0.0125 : -0.0125), 0, 0, Math.atan2(b.y - a.y, b.x - a.x), Math.hypot(b.x - a.x, b.y - a.y) / DRIVE_P, 1, 1);
+      }}>
+        <M k="chainSteel" h={h} />
+      </Inst>
+      <Inst geometry={driveRollerGeometry()} count={n} fill={(k, out) => {
+        const a = joint(k);
+        xf(out, a.x, a.y, z, 0, 0, 0);
+      }}>
+        <M k="steelMachined" h={h} />
+      </Inst>
+    </>
   );
 };
 
+const STEP_TEETH = Math.round((2 * Math.PI * R) / LINK_P);
+const STEP_SPROCKET_R = R - 0.04;
 
 const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const d = distAt(frame);
@@ -438,15 +427,16 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const gx = 8.62;
   const rSmall = 0.11;
   const rBig = 0.26;
-  const aGear = (aMain * rBig) / rSmall;
+  const turns = -aMain / (2 * Math.PI); // main shaft revolutions
+  const aGear = aMain * (22 / 10); // pinion: 10 teeth driven from the 22-tooth sprocket
   const aMotor = aGear * 12; // worm gear reduction
+  const aHrGear = aMain * (9 / 8);
   const hMotor = hl("motor", t);
   const hBrake = hl("brake", t);
   const hGear = hl("gearbox", t);
   const hDC = hl("driveChain", t);
   const hSp = hl("sprocket", t);
   const hHR = hl("hrDrive", t);
-  const teeth = Math.round((2 * Math.PI * R) / PITCH);
   const wheelX = XE - 0.6;
   const hrRet = yAt(wheelX) + C + HR.H - 2 * HR.R;
   const wheelY = hrRet - 0.045 - 0.12;
@@ -454,50 +444,46 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
     <group>
       <Part id="motor">
         <group position={[8.0, ay, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.2, 0.2, 0.6, 28]} />
-            <M c="#2f6fb3" h={hMotor} />
+          <mesh geometry={motorFrameGeometry()}>
+            <M k="motorPaint" h={hMotor} />
           </mesh>
-          {Array.from({ length: 8 }).map((_, k) => (
-            <mesh key={k} rotation={[(k * Math.PI) / 4, 0, 0]} position={[0, 0, 0]}>
-              <boxGeometry args={[0.56, 0.44, 0.03]} />
-              <M c="#285f9c" h={hMotor} />
-            </mesh>
-          ))}
-          <mesh position={[0, -0.24, 0]}>
-            <boxGeometry args={[0.5, 0.06, 0.4]} />
-            <M c="#333" />
+          <mesh geometry={motorEndsGeometry()}>
+            <M k="motorPaint" h={hMotor} />
+          </mesh>
+          <mesh geometry={motorBoltsGeometry()}>
+            <M k="steelMachined" h={hMotor} />
           </mesh>
         </group>
       </Part>
       <Part id="brake">
         <group position={[7.6, ay, 0]}>
-          <mesh rotation={[aMotor, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.17, 0.17, 0.03, 28]} />
-            <M c="#c0392b" h={hBrake} metal={0.6} rough={0.3} />
+          <mesh rotation={[aMotor, 0, 0]} geometry={brakeDiscGeometry()}>
+            <M k="steelMachined" h={hBrake} />
           </mesh>
-          <mesh rotation={[aMotor, 0, 0]}>
-            <boxGeometry args={[0.035, 0.3, 0.04]} />
-            <M c="#7b241c" h={hBrake} />
+          <mesh position={[0.05, 0, 0]} rotation={[aMotor, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.1, 18]} />
+            <M k="steelMachined" h={hBrake} />
           </mesh>
-          <mesh position={[0, 0.16, 0]}>
-            <boxGeometry args={[0.09, 0.1, 0.12]} />
-            <M c="#f0c419" h={hBrake} />
+          <mesh geometry={brakeHousingGeometry()}>
+            <M k="brakeRed" h={hBrake} />
+          </mesh>
+          <mesh geometry={brakeBoltsGeometry()}>
+            <M k="steelMachined" h={hBrake} />
           </mesh>
         </group>
       </Part>
       <Part id="gearbox">
-        <mesh position={[gx, ay, 0]}>
-          <boxGeometry args={[0.46, 0.5, 0.5]} />
-          <M c="#7d8791" h={hGear} metal={0.5} rough={0.4} />
-        </mesh>
-        <mesh position={[gx, ay + 0.27, 0]}>
-          <boxGeometry args={[0.3, 0.05, 0.3]} />
-          <M c="#5f6870" h={hGear} />
-        </mesh>
+        <group position={[gx, ay, 0]}>
+          <mesh geometry={gearboxHousingGeometry()}>
+            <M k="gearboxPaint" h={hGear} />
+          </mesh>
+          <mesh geometry={gearboxBoltsGeometry()}>
+            <M k="steelMachined" h={hGear} />
+          </mesh>
+        </group>
         <mesh position={[gx, ay, zDC / 2 + 0.12]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.03, 0.03, zDC - 0.24, 10]} />
-          <M c="#999" h={hGear} />
+          <cylinderGeometry args={[0.03, 0.03, zDC - 0.24, 16]} />
+          <M k="steelMachined" h={hGear} />
         </mesh>
       </Part>
       <Part id="drive-pinion">
@@ -509,8 +495,8 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
       <group position={[XE, ay, 0]}>
         <Part id="main-shaft">
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.06, 0.06, 2 * Z.truss - 0.05, 16]} />
-            <M c="#8a8f95" h={hSp} metal={0.7} rough={0.3} />
+            <cylinderGeometry args={[0.06, 0.06, 2 * Z.truss - 0.05, 24]} />
+            <M k="steelMachined" h={hSp} />
           </mesh>
         </Part>
         <group rotation={[0, 0, aMain]}>
@@ -521,45 +507,44 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
           </Part>
           <Part id="handrail-drive-sprocket">
             <group position={[0, 0, zHR]}>
-              <Gear r={0.1} teeth={9} c="#9b59b6" h={hHR} />
+              <Gear r={0.1} teeth={9} h={hHR} />
             </group>
           </Part>
           <Part id="step-sprockets">
             {[-1, 1].map((sd) => (
               <group key={sd} position={[0, 0, sd * Z.chain]}>
-                <Gear r={R - 0.07} teeth={teeth} w={0.035} h={hSp} />
+                <Gear r={STEP_SPROCKET_R} teeth={STEP_TEETH} w={0.035} th={0.03} h={hSp} />
               </group>
             ))}
           </Part>
         </group>
       </group>
       <Part id="drive-chain">
-        <BeltChain c1={{ x: gx, y: ay }} r1={rSmall + 0.02} c2={{ x: XE, y: ay }} r2={rBig + 0.02} z={zDC} d={d * (rBig / R)} h={hDC} />
+        <BeltChain c1={{ x: gx, y: ay }} r1={rSmall + 0.008} c2={{ x: XE, y: ay }} r2={rBig + 0.008} z={zDC} revs={turns} teeth={22} h={hDC} />
       </Part>
       {/* handrail drive: chain from main shaft up to friction wheel */}
       <Part id="handrail-drive-chain">
-        <BeltChain c1={{ x: XE, y: ay }} r1={0.12} c2={{ x: wheelX, y: wheelY }} r2={0.09} z={zHR} d={d * (0.1 / R)} h={hHR} />
+        <BeltChain c1={{ x: XE, y: ay }} r1={0.108} c2={{ x: wheelX, y: wheelY }} r2={0.078} z={zHR} revs={turns} teeth={9} h={hHR} />
       </Part>
       <group position={[wheelX, wheelY, 0]}>
         <Part id="handrail-drive-gear">
-          <group position={[0, 0, zHR]} rotation={[0, 0, -aMain * (0.1 / 0.07)]}>
-            <Gear r={0.07} teeth={8} c="#9b59b6" h={hHR} />
+          <group position={[0, 0, zHR]} rotation={[0, 0, aHrGear]}>
+            <Gear r={0.07} teeth={8} h={hHR} />
           </group>
           <mesh position={[0, 0, (zHR + Z.handrail) / 2]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.02, 0.02, Z.handrail - zHR + 0.06, 8]} />
-            <M c="#999" />
+            <cylinderGeometry args={[0.02, 0.02, Z.handrail - zHR + 0.06, 12]} />
+            <M k="steelMachined" />
           </mesh>
         </Part>
         <Part id="handrail-drive-wheels">
           {[-1, 1].map((sd) => (
             <group key={sd} position={[0, 0, sd * Z.handrail]} rotation={[0, 0, d / 0.12]}>
               <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.12, 0.12, 0.09, 28]} />
-                <M c="#e67e22" h={hHR} />
+                <cylinderGeometry args={[0.12, 0.12, 0.09, 40]} />
+                <M k="rubberMatte" h={hHR} />
               </mesh>
-              <mesh position={[0, 0, sd * 0.047]}>
-                <boxGeometry args={[0.2, 0.03, 0.005]} />
-                <M c="#7a3d10" />
+              <mesh geometry={wheelHubGeo()}>
+                <M k="steelMachined" h={hHR} />
               </mesh>
             </group>
           ))}
@@ -568,12 +553,11 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
           {[-1, 1].map((sd) => (
             <group key={sd} position={[0, 0.12 + 0.09 + 0.06, sd * Z.handrail]} rotation={[0, 0, -d / 0.06]}>
               <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.06, 0.06, 0.09, 20]} />
-                <M c="#bdc3c7" h={hHR} />
+                <cylinderGeometry args={[0.06, 0.06, 0.09, 28]} />
+                <M k="rubberMatte" h={hHR} />
               </mesh>
-              <mesh position={[0, 0, sd * 0.047]}>
-                <boxGeometry args={[0.1, 0.02, 0.005]} />
-                <M c="#555" />
+              <mesh geometry={rollerHubGeo()}>
+                <M k="steelMachined" h={hHR} />
               </mesh>
             </group>
           ))}
@@ -599,7 +583,6 @@ const Helix: React.FC<{ len: number; r: number; coils: number }> = ({ len, r, co
 const TensionStation: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const d = distAt(frame);
   const h = hl("tension", t);
-  const teeth = Math.round((2 * Math.PI * R) / PITCH);
   const sx = 1;
   const side = (sd: number, children: React.ReactNode) => (
     <group key={sd} position={[0, 0, sd * (Z.truss - 0.07)]}>
@@ -611,14 +594,14 @@ const TensionStation: React.FC<{ t: number; frame: number }> = ({ t, frame }) =>
       <Part id="tension-shaft">
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.06, 0.06, 2 * Z.truss - 0.05, 16]} />
-          <M c="#8a8f95" metal={0.7} rough={0.3} h={h} />
+          <M k="steelMachined" h={h} />
         </mesh>
       </Part>
       <Part id="tension-sprockets">
         <group rotation={[0, 0, -d / R]}>
           {[-1, 1].map((sd) => (
             <group key={sd} position={[0, 0, sd * Z.chain]}>
-              <Gear r={R - 0.07} teeth={teeth} w={0.035} h={h * 0.5} />
+              <Gear r={STEP_SPROCKET_R} teeth={STEP_TEETH} w={0.035} th={0.03} h={h * 0.5} />
             </group>
           ))}
         </group>
@@ -630,12 +613,12 @@ const TensionStation: React.FC<{ t: number; frame: number }> = ({ t, frame }) =>
             <>
               <mesh>
                 <boxGeometry args={[0.22, 0.22, 0.1]} />
-                <M c="#566573" h={h} />
+                <M k="gearboxPaint" h={h} />
               </mesh>
               {[0.13, -0.13].map((y) => (
                 <mesh key={y} position={[-0.45, y, 0]}>
                   <boxGeometry args={[1.0, 0.03, 0.08]} />
-                  <M c="#7f8c8d" />
+                  <M k="paintedTruss" />
                 </mesh>
               ))}
             </>
@@ -648,7 +631,7 @@ const TensionStation: React.FC<{ t: number; frame: number }> = ({ t, frame }) =>
             sd,
             <mesh position={[-0.12, 0, 0]} scale={[sx, 1, 1]}>
               <Helix len={-0.78} r={0.06} coils={8} />
-              <M c="#e74c3c" h={h} metal={0.6} rough={0.3} />
+              <M k="brakeRed" h={h} />
             </mesh>
           )
         )}
@@ -660,11 +643,11 @@ const TensionStation: React.FC<{ t: number; frame: number }> = ({ t, frame }) =>
             <>
               <mesh position={[-0.12 - (0.78 * sx) / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
                 <cylinderGeometry args={[0.015, 0.015, 0.78 * sx + 0.1, 8]} />
-                <M c="#aaa" />
+                <M k="steelMachined" />
               </mesh>
               <mesh position={[-0.95, 0, 0]}>
                 <boxGeometry args={[0.06, 0.32, 0.14]} />
-                <M c="#34495e" h={h} />
+                <M k="blackPaint" h={h} />
               </mesh>
             </>
           )
@@ -699,20 +682,20 @@ const Handrail: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
     <>
       <Part id="handrail-belt-far">
         <mesh geometry={geo[0]}>
-          <M c="#1d1f22" rough={0.6} h={h} />
+          <M k="handrailRubber" h={h} />
         </mesh>
       </Part>
       <Part id="handrail-belt-near">
         <mesh geometry={geo[1]}>
-          <M c="#1d1f22" rough={0.6} h={h} />
+          <M k="handrailRubber" h={h} />
         </mesh>
       </Part>
       <Part id="handrail-markers">
         <Inst geometry={markGeo()} count={reds.length} fill={fill(reds)}>
-          <M c="#e63946" h={h} />
+          <M k="plasticRed" h={h} />
         </Inst>
         <Inst geometry={markGeo()} count={whites.length} fill={fill(whites)}>
-          <M c="#eeeeee" h={h} />
+          <M k="plasticWhite" h={h} />
         </Inst>
       </Part>
     </>
@@ -730,8 +713,6 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
   const hComb = hl("comb", t);
   const hStop = hl("stop", t);
   const hBr = hl("brushes", t);
-  const teethZ: number[] = [];
-  for (let k = 2; k < 30; k++) teethZ.push(-STEP_W / 2 + (16 * k + 8) / 512);
   const brushes: { x: number; y: number; ang: number; sd: number }[] = [];
   for (let x = 0.3; x < XE - 0.3; x += 0.25) {
     const y = (yAt(x) + yAt(x + 0.25)) / 2 + C + 0.13;
@@ -741,33 +722,29 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
   const plateMesh = (L: Landing) => (
     <mesh position={[(L.x0 + L.x1) / 2, L.y - 0.02, 0]}>
       <boxGeometry args={[L.x1 - L.x0, 0.04, 2 * Z.handrail + 0.1]} />
-      <M c="#9aa3ab" metal={0.6} rough={0.35} opacity={plate} />
+      <M k="steelBrushed" opacity={plate} />
     </mesh>
   );
   const combMesh = (L: Landing) => (
-    <>
-      <mesh position={[L.xc, L.y + 0.005, 0]}>
-        <boxGeometry args={[0.08, 0.02, STEP_W]} />
-        <M c="#f2c230" h={hComb} />
+    <group position={[L.xc, L.y, 0]}>
+      <mesh geometry={combBaseGeometry(L.dir)}>
+        <M k="yellowEdge" h={hComb} />
       </mesh>
-      {teethZ.map((z) => (
-        <mesh key={z} position={[L.xc + L.dir * 0.08, L.y + 0.002, z]} rotation={[0, 0, L.dir * -0.12]}>
-          <boxGeometry args={[0.12, 0.012, 0.012]} />
-          <M c="#f2c230" h={hComb} />
-        </mesh>
-      ))}
-    </>
+      <mesh geometry={combTeethGeometry(L.dir)}>
+        <M k="aluminiumCast" h={hComb} />
+      </mesh>
+    </group>
   );
   // emergency stop at the newel
   const stopMesh = (L: Landing, i: number) => (
     <group position={[i === 0 ? -0.4 : XE + 0.4, L.y + 0.32, Z.handrail + 0.03]}>
       <mesh>
         <boxGeometry args={[0.16, 0.16, 0.05]} />
-        <M c="#f2c230" h={hStop} />
+        <M k="yellowEdge" h={hStop} />
       </mesh>
       <mesh position={[0, 0, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.05, 0.05, 0.04, 20]} />
-        <M c="#d62828" h={hStop} glow="#ff4040" />
+        <M k="plasticRed" h={hStop} glow="#ff6a5a" />
       </mesh>
     </group>
   );
@@ -776,7 +753,7 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
     [-1, 1].map((sd) => (
       <mesh key={sd} position={[i === 0 ? -0.7 : XE + 0.7, L.y + 0.12, sd * Z.handrail]}>
         <boxGeometry args={[0.5, 0.24, 0.04]} />
-        <M c="#cfd6dc" metal={0.5} />
+        <M k="steelBrushed" />
       </mesh>
     ));
   const [lo, up] = LANDINGS;
@@ -785,13 +762,13 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
       <Part id="lower-floor">
         <mesh position={[-1.15 - 4.5, C - 0.05, 0]}>
           <boxGeometry args={[9, 0.1, 5]} />
-          <M c="#a39e95" rough={0.85} />
+          <M k="slab" />
         </mesh>
       </Part>
       <Part id="upper-floor">
         <mesh position={[XE + 1.15 + 4.5, RISE + C - 0.3, 0]}>
           <boxGeometry args={[9, 0.6, 5]} />
-          <M c="#b9b2a6" rough={0.8} />
+          <M k="slab" />
         </mesh>
       </Part>
       <Part id="lower-landing-plate">{plateMesh(lo)}</Part>
@@ -807,7 +784,7 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
           const b = brushes[i];
           xf(out, b.x + 0.125, b.y, b.sd * (W2 + 0.04), 0, 0, b.ang);
         }}>
-          <M c="#2c2c2c" h={hBr} rough={0.9} />
+          <M k="bristle" h={hBr} />
         </Inst>
       </Part>
     </>
@@ -825,7 +802,7 @@ const Showcase: React.FC<{ t: number }> = ({ t }) => {
       <Part id="showcase-pedestal">
         <mesh position={[0, C + 0.25 * e, 0]} scale={[1, e, 1]}>
           <cylinderGeometry args={[0.65, 0.7, 0.5, 40]} />
-          <M c="#d5d9de" rough={0.7} />
+          <M k="pedestal" />
         </mesh>
       </Part>
       <group position={[0, SHOW.y - 0.6 + 0.6 * e, 0]} rotation={[0, (t - 40) * 0.32, 0]} scale={[e, e, e]}>

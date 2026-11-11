@@ -52,7 +52,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
         {others && (
           <>
             <MovingWalk prof={HORIZONTAL} z={-6} t={t} />
-            <MovingWalk prof={INCLINED} z={-12} t={t} color="#b8d0c4" />
+            <MovingWalk prof={INCLINED} z={-12} t={t} />
             <Spiral pos={[5, 0, -20]} t={t} />
           </>
         )}
