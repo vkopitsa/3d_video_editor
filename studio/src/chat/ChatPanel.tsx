@@ -1,0 +1,77 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useTags } from '../tags/store';
+import { tagLabel, useChat, type ChatItem } from './useChat';
+
+const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boolean): void; undo(c: string): void }> = ({ it, busy, approve, undo }) => {
+  switch (it.kind) {
+    case 'user':
+      return (
+        <div className="msg user">
+          {it.tags.length > 0 && <div className="chips">{it.tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}</span>)}</div>}
+          {it.text}
+        </div>
+      );
+    case 'assistant': return <div className="msg assistant">{it.text}</div>;
+    case 'tool': return <div className="tool-line" title={it.summary}>{it.name} <span className="muted">{it.summary}</span></div>;
+    case 'approval':
+      return (
+        <div className="approval">
+          <div><b>{it.tool}</b> needs your approval</div>
+          <code>{it.summary}</code>
+          {it.answer === undefined
+            ? <div className="row"><button className="on" onClick={() => approve(it.id, true)}>Approve</button><button onClick={() => approve(it.id, false)}>Deny</button></div>
+            : <div className="muted">{it.answer ? 'Approved' : 'Denied'}</div>}
+        </div>
+      );
+    case 'info': return <div className={`msg info${it.error ? ' error' : ''}`}>{it.text}</div>;
+    case 'done':
+      return (
+        <div className="turn-end">
+          <span className="muted">{it.ok ? '' : 'Failed. '}Worked for {it.seconds}s, {it.files} file{it.files === 1 ? '' : 's'}</span>
+          {it.commit && <button disabled={busy} onClick={() => undo(it.commit!)}>Go back to before this</button>}
+        </div>
+      );
+  }
+};
+
+export const ChatPanel: React.FC = () => {
+  const { items, busy, connected, ask, approve, undo } = useChat();
+  const { tags, removeTag, clearTags } = useTags();
+  const [text, setText] = useState('');
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [items]);
+
+  const submit = () => {
+    const t = text.trim();
+    if (!t || busy || !connected) return;
+    ask(t, tags);
+    setText('');
+    clearTags();
+  };
+
+  return (
+    <div className="chat-panel">
+      <div className="chat-list">
+        {items.length === 0 && <p className="muted">Click parts in the preview to tag them, then describe the change.</p>}
+        {items.map((it, i) => <Item key={i} it={it} busy={busy} approve={approve} undo={undo} />)}
+        {busy && <div className="working"><span className="spinner" /> Claude is working…</div>}
+        <div ref={endRef} />
+      </div>
+      <div className="chat-input">
+        {tags.length > 0 && (
+          <div className="chips">
+            {tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}<button aria-label="Remove tag" onClick={() => removeTag(i)}>×</button></span>)}
+          </div>
+        )}
+        <textarea
+          value={text}
+          placeholder={connected ? 'Describe the change…' : 'Connecting…'}
+          disabled={!connected}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+        />
+        <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
+      </div>
+    </div>
+  );
+};

@@ -4,6 +4,9 @@ import { WebSocketServer } from 'ws';
 import { createServer as createVite } from 'vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { runAgent } from './agent';
+import { Session, type ClientMsg } from './session';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studioDir = path.resolve(here, '..');
@@ -36,7 +39,22 @@ async function main() {
   server.on('upgrade', (req, socket, head) => {
     if (req.url?.startsWith('/ws')) wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
-  wss.on('connection', (ws) => ws.send(JSON.stringify({ type: 'hello' })));
+  const repoDir = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: projectDir, encoding: 'utf8' }).trim();
+  // One session for all browser tabs: only one agent turn may run at a time.
+  const session = new Session({
+    repoDir,
+    projectDir,
+    runAgent,
+    send: (m) => { const data = JSON.stringify(m); for (const c of wss.clients) if (c.readyState === 1) c.send(data); },
+  });
+  wss.on('connection', (ws) => {
+    ws.send(JSON.stringify({ type: 'hello' }));
+    ws.on('message', (raw) => {
+      let msg: ClientMsg;
+      try { msg = JSON.parse(String(raw)); } catch { return; }
+      void session.handle(msg);
+    });
+  });
 
   server.listen(PORT, () => console.log(`Studio on http://localhost:${PORT} (project: ${projectDir})`));
 }
