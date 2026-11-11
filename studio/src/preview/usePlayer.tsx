@@ -11,6 +11,8 @@ const loadFrame = (max: number): number => {
   } catch { return 0; }
 };
 const saveFrame = (f: number) => { try { sessionStorage.setItem(FRAME_KEY, String(f)); } catch { /* ignore */ } };
+/** A different project starts at frame 0: the next PlayerProvider mount reads this. */
+export const resetSavedFrame = () => saveFrame(0);
 
 export type PlayerApi = {
   frame: number; time: number;

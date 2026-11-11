@@ -2,9 +2,9 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import path from 'node:path';
 import { commitPaths } from './git';
 import { liveRenderLock } from './render';
+import { PROJECT_NAME } from '../shared/projectName';
 
-/** A project folder name directly under `<repo>/projects/`: no path characters, so it can never leave that folder. */
-export const PROJECT_NAME = /^[a-z][a-z0-9-]{1,39}$/;
+export { PROJECT_NAME };
 
 export type ProjectInfo = { name: string; title: string; open: boolean };
 

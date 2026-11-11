@@ -5,6 +5,7 @@ import { createServer as createVite, type ViteDevServer } from 'vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
 import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
@@ -250,6 +251,21 @@ async function main() {
     const srt = await readSubtitlesFile(ctx.dir);
     if (srt === null) { res.status(404).end(); return; }
     res.type('text/plain').send(srt);
+  });
+
+  // Versions are read from package.json files as data (never imported); Remotion is resolved like the project would.
+  const readVersion = async (file: string): Promise<string | null> => {
+    try { const v = JSON.parse(await readFile(file, 'utf8')).version; return typeof v === 'string' ? v : null; } catch { return null; }
+  };
+  app.get('/api/about', async (_req, res) => {
+    const ctx = host.current();
+    const studio = await readVersion(path.join(studioDir, 'package.json'));
+    let remotion: string | null = null;
+    for (const dir of [ctx?.dir, studioDir, repoDir]) {
+      if (!dir || remotion) continue;
+      remotion = await readVersion(path.join(dir, 'node_modules/remotion/package.json'));
+    }
+    res.json({ studio, remotion, project: ctx?.name ?? null, projectPath: ctx?.dir ?? null });
   });
 
   app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}/${previewSecret}/`, project: host.current()?.name ?? null }));

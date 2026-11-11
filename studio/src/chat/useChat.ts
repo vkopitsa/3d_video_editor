@@ -65,6 +65,8 @@ export function useChat() {
             });
             break;
           case 'tool': push({ kind: 'tool', name: m.name, summary: m.summary }); break;
+          // The conversation belonged to the previous project.
+          case 'project-changed': optimistic.current = null; setItems([]); setBusy(false); break;
           case 'approval': optimistic.current = null; push({ kind: 'approval', id: m.id, tool: m.tool, summary: m.summary, detail: m.detail }); break;
           case 'done': optimistic.current = null; setBusy(false); window.dispatchEvent(new Event(PROJECT_CHANGED)); push({ kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }); break;
           case 'error': push({ kind: 'info', text: m.message, error: true }); setBusy(false); break;
