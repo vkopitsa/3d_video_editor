@@ -1,0 +1,179 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useManifest } from '../manifest';
+import { usePlayer } from '../preview/usePlayer';
+import { addTag, useTags } from '../tags/store';
+import { sceneTag } from '../tags/partTag';
+import { parseSrt, type Cue } from './srt';
+
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const TICKS = [1, 2, 5, 10, 15, 30, 60, 120];
+const MAX_PPS = 200;
+const DRAG_PX = 4;
+
+function useSubtitles(): Cue[] {
+  const m = useManifest();
+  const [cues, setCues] = useState<Cue[]>([]);
+  useEffect(() => {
+    if (!m.subtitles) return;
+    let live = true;
+    fetch('/api/subtitles').then((r) => (r.ok ? r.text() : '')).then((t) => live && setCues(parseSrt(t))).catch(() => {});
+    return () => { live = false; };
+  }, [m.subtitles]);
+  return cues;
+}
+
+export const Timeline: React.FC = () => {
+  const m = useManifest();
+  const p = usePlayer();
+  const { tags } = useTags();
+  const cues = useSubtitles();
+  const total = m.durationInFrames / m.fps;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [pps, setPps] = useState(8);
+  const [fitted, setFitted] = useState(false);
+  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
+  const dHeld = useRef(false);
+
+  const minPps = () => Math.max(1, (scroller.current?.clientWidth ?? 800) / total);
+  useEffect(() => { // fit the whole video initially
+    if (!fitted && scroller.current && scroller.current.clientWidth > 0) { setPps(minPps()); setFitted(true); }
+  });
+
+  const zoom = useCallback((factor: number, anchorX?: number) => {
+    const el = scroller.current;
+    setPps((cur) => {
+      const next = Math.min(MAX_PPS, Math.max(minPps(), cur * factor));
+      if (el) {
+        const ax = anchorX ?? el.clientWidth / 2;
+        const t = (el.scrollLeft + ax) / cur;
+        requestAnimationFrame(() => { el.scrollLeft = t * next - ax; });
+      }
+      return next;
+    });
+  }, [total]);
+
+  useEffect(() => { // ctrl+wheel zoom needs a non-passive listener
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - el.getBoundingClientRect().left);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoom]);
+
+  useEffect(() => { // D key arms range dragging
+    const isD = (e: KeyboardEvent) => e.key.toLowerCase() === 'd' && !/input|textarea/i.test((e.target as HTMLElement)?.tagName ?? '');
+    const dn = (e: KeyboardEvent) => { if (isD(e)) dHeld.current = true; };
+    const up = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'd') dHeld.current = false; };
+    window.addEventListener('keydown', dn);
+    window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
+  }, []);
+
+  const timeAt = (clientX: number) => {
+    const el = scroller.current!;
+    const t = (clientX - el.getBoundingClientRect().left + el.scrollLeft) / pps;
+    return Math.min(total, Math.max(0, t));
+  };
+  const seekTime = (t: number) => p.seek(Math.round(t * m.fps));
+  const snap = (t: number) => Math.round(t * 10) / 10;
+
+  /** Drag on the ruler (or D+drag on any row) makes a range; a plain click on the ruler seeks. */
+  const onRulerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const a = timeAt(x0);
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - x0) > DRAG_PX) moved = true;
+      if (moved) setDrag({ a, b: timeAt(ev.clientX) });
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setDrag(null);
+      if (moved) {
+        const [s, t] = [snap(a), snap(timeAt(ev.clientX))].sort((x, y) => x - y);
+        if (t > s) addTag({ kind: 'range', start: s, end: t });
+      } else seekTime(a);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const onRowDown = (e: React.PointerEvent) => {
+    if (!dHeld.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onRulerDown(e);
+  };
+  // Capture phase so D+drag wins over clip clicks.
+  const rowCapture = (e: React.PointerEvent) => { if (dHeld.current) onRowDown(e); };
+
+  const onPlayheadDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => seekTime(timeAt(ev.clientX));
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const step = useMemo(() => TICKS.find((s) => s * pps >= 70) ?? 120, [pps]);
+  const ticks = useMemo(() => Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step), [total, step]);
+  const x = (t: number) => t * pps;
+  const rangeTags = tags.flatMap((t) => (t.kind === 'range' ? [t] : []));
+  const sceneTagged = new Set(tags.flatMap((t) => (t.kind === 'scene' ? [t.sceneId] : [])));
+
+  return (
+    <div className="timeline-ui">
+      <div className="tl-bar">
+        <h3>Timeline</h3>
+        <span className="muted">Drag the ruler or hold D and drag to tag a range</span>
+        <span className="spacer" />
+        <button aria-label="Zoom out" onClick={() => zoom(1 / 1.5)}>-</button>
+        <button aria-label="Zoom in" onClick={() => zoom(1.5)}>+</button>
+      </div>
+      <div className="tl-scroll" ref={scroller}>
+        <div className="tl-content" style={{ width: x(total) }} onPointerDownCapture={rowCapture}>
+          <div className="tl-ruler" onPointerDown={onRulerDown}>
+            {ticks.map((t) => (
+              <div key={t} className="tl-tick" style={{ left: x(t) }}><span>{mmss(t)}</span></div>
+            ))}
+            {rangeTags.map((r) => (
+              <div key={`${r.start}-${r.end}`} className="tl-range" style={{ left: x(r.start), width: x(r.end - r.start) }} />
+            ))}
+            {drag && <div className="tl-range drafting" style={{ left: x(Math.min(drag.a, drag.b)), width: Math.abs(x(drag.b - drag.a)) }} />}
+          </div>
+          <div className="tl-row scenes">
+            {m.scenes.map((s) => (
+              <button
+                key={s.id}
+                className={`tl-clip${sceneTagged.has(s.id) ? ' tagged' : ''}`}
+                style={{ left: x(s.start), width: x(s.end - s.start) - 1 }}
+                title={`${s.label} (${mmss(s.start)}–${mmss(s.end)})`}
+                onClick={() => addTag(sceneTag(s))}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="tl-row subs">
+            {cues.map((c) => (
+              <div key={c.index} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
+                {c.text}
+              </div>
+            ))}
+          </div>
+          <div className="tl-playhead" style={{ left: x(p.time) }}>
+            <div className="tl-playhead-handle" onPointerDown={onPlayheadDown} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

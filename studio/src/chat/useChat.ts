@@ -10,7 +10,7 @@ export type ChatItem =
   | { kind: 'done'; commit: string | null; ok: boolean; seconds: number; files: number };
 
 export function tagLabel(t: Tag): string {
-  if (t.kind === 'part') return t.label;
+  if (t.kind === 'part') return t.instance !== undefined ? `${t.label} #${t.instance}` : t.label;
   if (t.kind === 'scene') return `Scene: ${t.label}`;
   return `${t.start.toFixed(1)}s–${t.end.toFixed(1)}s`;
 }

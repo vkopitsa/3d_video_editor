@@ -42,3 +42,24 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 .spinner { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 button:disabled { opacity: .5; cursor: default; }
+.layers-tree summary { cursor: pointer; color: var(--muted); padding: 2px 0; text-transform: capitalize; }
+.layer { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; padding: 2px 8px 2px 16px; }
+.layer.picked { background: #1f3a66; border-color: var(--accent); }
+.timeline { padding: 0; overflow: hidden; }
+.timeline-ui { display: flex; flex-direction: column; height: 100%; }
+.tl-bar { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+.tl-bar h3 { margin: 0; } .tl-bar .spacer { flex: 1; }
+.tl-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; min-height: 0; }
+.tl-content { position: relative; height: 100%; user-select: none; }
+.tl-ruler { position: relative; height: 24px; border-bottom: 1px solid var(--line); cursor: col-resize; }
+.tl-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid #3a3f48; padding-left: 3px; font-size: 10px; color: var(--muted); pointer-events: none; }
+.tl-range { position: absolute; top: 0; bottom: 0; background: rgba(255,170,40,.35); border: 1px solid #ffaa28; pointer-events: none; }
+.tl-range.drafting { background: rgba(79,140,255,.35); border-color: var(--accent); }
+.tl-row { position: relative; height: 32px; margin-top: 4px; }
+.tl-clip { position: absolute; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; border-radius: 4px; background: #2a3a55; text-align: left; }
+.tl-clip:hover { background: #35507d; }
+.tl-clip.tagged { background: var(--accent); border-color: var(--accent); }
+.tl-row.subs { height: 24px; }
+.tl-cue { position: absolute; top: 0; height: 100%; overflow: hidden; white-space: nowrap; font-size: 10px; line-height: 24px; padding: 0 3px; background: #2b3a2f; border-radius: 3px; color: #b9d8c0; }
+.tl-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #ff4d4d; pointer-events: none; z-index: 5; }
+.tl-playhead-handle { position: absolute; top: 0; left: -8px; width: 14px; height: 14px; background: #ff4d4d; border-radius: 3px 3px 7px 7px; pointer-events: auto; cursor: ew-resize; }
