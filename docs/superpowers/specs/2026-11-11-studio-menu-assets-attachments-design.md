@@ -121,8 +121,8 @@ Mockups shown to and accepted by the user: menu + chat attachments, Assets tab, 
 - All paths go through the existing inside-project check (no `..`, symlinks resolved, must stay under `public/`).
 - Each add/rename/delete is one git commit (`studio: add asset audio/x.mp3`, etc.). These commits do **not** carry
   `Studio-Turn:`, so Edit → Undo only undoes Claude's changes.
-- **Storage: Git LFS (user's decision).** Audio and image extensions under `projects/*/public/` (including existing
-  `*.hdr`) are tracked by LFS via the repo-root `.gitattributes`, so large files don't bloat history. Setup is a
+- **Storage: Git LFS (user's decision).** Files under `projects/*/public/audio/` and `projects/*/public/images/`
+  are tracked by LFS via the repo-root `.gitattributes` (the existing escalator HDR is outside these folders), so large files don't bloat history. Setup is a
   one-time, human-approved step (`git lfs install`, `.gitattributes`); the existing escalator HDR is **not** migrated
   (no history rewrite), only new files go to LFS. If `git lfs` is missing, Studio still saves the asset but shows a
   warning and does not commit it until LFS is available.
