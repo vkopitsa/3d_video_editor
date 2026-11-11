@@ -20,7 +20,7 @@ const make = (k: MatKind): THREE.MeshStandardMaterial => {
     case "claddingSteel": {
       const m = brushedMaps();
       return new THREE.MeshPhysicalMaterial({
-        color: "#bcc6d0", metalness: 1, roughness: 0.28, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.3),
+        color: "#b0bccb", metalness: 0.85, roughness: 0.26, vertexColors: k === "claddingSteel", roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.3),
         anisotropy: 0.85, side: k === "claddingSteel" ? THREE.DoubleSide : THREE.FrontSide,
       });
     }
@@ -108,7 +108,7 @@ const lib = new Map<MatKind, THREE.MeshStandardMaterial>();
 
 // Metals need more reflection than the scene-wide environment intensity gives them. A material-level
 // envMap makes `envMapIntensity` apply, so the environment texture is handed to those kinds explicitly.
-const ENV_BOOST: Partial<Record<MatKind, number>> = { steelBrushed: 1.5, claddingSteel: 1.7, aluminiumCast: 0.9, steelMachined: 1.1, chainSteel: 1 };
+const ENV_BOOST: Partial<Record<MatKind, number>> = { steelBrushed: 1.5, claddingSteel: 1.0, aluminiumCast: 0.9, steelMachined: 1.1, chainSteel: 1 };
 let libEnv: THREE.Texture | null = null;
 const applyEnv = (m: THREE.MeshStandardMaterial, tex: THREE.Texture | null) => {
   m.envMap = tex;

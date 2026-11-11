@@ -32,7 +32,7 @@ export const worldUV = (g: THREE.BufferGeometry) => {
 export const mergeAny = (list: THREE.BufferGeometry[]) => {
   const prepared = list.map((g) => {
     const n = g.index ? g.toNonIndexed() : g.clone();
-    for (const name of Object.keys(n.attributes)) if (!["position", "normal", "uv"].includes(name)) n.deleteAttribute(name);
+    for (const name of Object.keys(n.attributes)) if (!["position", "normal", "uv", "color"].includes(name)) n.deleteAttribute(name);
     if (!n.attributes.uv) n.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((n.attributes.position.count) * 2), 2));
     return n;
   });

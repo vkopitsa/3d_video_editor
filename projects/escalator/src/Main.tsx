@@ -316,7 +316,21 @@ export const panelBand = (x0: number, x1: number, top: (x: number) => number, bo
   const n = Math.max(1, Math.round((x1 - x0) / pitch));
   const w = (x1 - x0) / n;
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < n; i++) parts.push(bandShape(x0 + i * w + (i ? gap / 2 : 0), x0 + (i + 1) * w - (i < n - 1 ? gap / 2 : 0), top, bottom));
+  for (let i = 0; i < n; i++) {
+    const g = bandShape(x0 + i * w + (i ? gap / 2 : 0), x0 + (i + 1) * w - (i < n - 1 ? gap / 2 : 0), top, bottom);
+    // seeded per-sheet brightness jitter (+-7%) and a soft vertical gradient: brighter toward the lights, darker toward the floor
+    const jit = 0.93 + 0.14 * (Math.abs(Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1);
+    const p = g.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    for (let v = 0; v < p.count; v++) {
+      const x = p.getX(v);
+      const t = Math.min(1, Math.max(0, (p.getY(v) - bottom(x)) / (top(x) - bottom(x) || 1)));
+      const k = jit * (0.72 + 0.4 * t);
+      col.set([k, k, k], v * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    parts.push(g);
+  }
   return mergeAny(parts);
 };
 
