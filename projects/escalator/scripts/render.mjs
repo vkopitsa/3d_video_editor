@@ -7,10 +7,11 @@
 import { bundle } from "@remotion/bundler";
 import { makeCancelSignal, renderFrames, selectComposition } from "@remotion/renderer";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, statSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHROME, DEFAULT_GL, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
+import { CHROME, DEFAULT_GL, FFMPEG, checkTools, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSITION = "Escalator";
@@ -29,13 +30,31 @@ const args = Object.fromEntries(
 );
 
 const log = [];
-const note = (s) => { log.push(s); if (log.length > 60) log.shift(); console.error(s); };
-const fail = (reason) => {
+let logPath = null;
+const toFile = (s) => { if (logPath) try { appendFileSync(logPath, `${s}\n`); } catch {} };
+const note = (s) => { log.push(s); if (log.length > 60) log.shift(); toFile(s); console.error(s); };
+const fail = (reason, detail) => {
+  const full = String(detail ?? reason);
+  toFile(`FAILED ${full}`);
   const tail = log.slice(-15).join("\n");
-  console.log(`FAILED ${String(reason).split("\n")[0]}`);
+  if (detail) console.error(`--- error ---\n${full}`);
   if (tail) console.error(`--- log tail ---\n${tail}`);
+  const first = String(reason).split("\n")[0];
+  console.log(`FAILED ${first}${logPath ? ` (log: ${logPath})` : ""}`);
   process.exit(1);
 };
+
+// Content hash of everything that influences the rendered frames.
+function sourceHash(root) {
+  const h = createHash("sha256");
+  const walk = (p) => {
+    if (!existsSync(p)) return;
+    if (statSync(p).isDirectory()) { for (const f of readdirSync(p).sort()) walk(resolve(p, f)); return; }
+    h.update(p.slice(root.length)).update(readFileSync(p));
+  };
+  for (const d of ["src", "public", "package.json", "studio.json"]) walk(resolve(root, d));
+  return h.digest("hex");
+}
 
 async function main() {
   const quality = args.quality ?? "final";
@@ -45,6 +64,12 @@ async function main() {
   const out = resolve(root, args.out ?? `renders/escalator-${quality}.mp4`);
   const parallel = Number(args.parallel ?? DEFAULT_PARALLEL);
   const concurrency = Number(args.concurrency ?? DEFAULT_CONCURRENCY);
+
+  logPath = out.replace(/\.mp4$/i, "") + ".log";
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(logPath, `# render ${new Date().toISOString()} ${process.argv.slice(2).join(" ")}\n`);
+  const toolErr = checkTools();
+  if (toolErr) return fail(toolErr);
 
   const info = await probeGl(gl).catch((e) => ({ webgl: false, renderer: String(e?.message ?? e), vendor: "" }));
   if (!info.webgl || !isNvidiaHardware(info)) return fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
@@ -73,11 +98,10 @@ async function main() {
 
   const work = out.replace(/\.mp4$/i, "") + ".work";
   mkdirSync(work, { recursive: true });
-  mkdirSync(dirname(out), { recursive: true });
-  const sig = JSON.stringify({ from, to, quality, chunks: chunks.length, w: comp.width, h: comp.height });
+  const sig = JSON.stringify({ from, to, quality, chunks: chunks.length, src: sourceHash(root), w: comp.width, h: comp.height });
   const sigFile = resolve(work, "signature.json");
   if (existsSync(sigFile) && readFileSync(sigFile, "utf8") !== sig) {
-    note("Settings changed since the last partial run; discarding old chunks.");
+    note("Settings or source changed since the last partial run; discarding old chunks.");
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
   }
@@ -122,17 +146,22 @@ async function main() {
           cancelSignal,
           timeoutInMilliseconds: 120000,
           onFrameUpdate: (n) => { done += n - last; last = n; progress(); },
+          logLevel: "error",
+          onBrowserLog: (l) => { toFile(`[browser ${l.type}] ${l.text}`); if (l.type === "error") { log.push(`[browser error] ${l.text}`); if (log.length > 60) log.shift(); } },
           onStart: () => {},
         });
         writeFileSync(marker(c), "ok");
       } catch (e) {
         done -= last; // frames of an unfinished chunk are re-rendered on resume
-        if (!failure) { failure = `chunk ${c.index} (frames ${c.a}-${c.b}) failed: ${e?.message ?? e}`; cancel(); }
+        if (!failure) {
+          failure = { reason: `chunk ${c.index} (frames ${c.a}-${c.b}) failed: ${e?.message ?? e}`, detail: String(e?.stack ?? e) };
+          cancel();
+        }
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(parallel, pending.length) }, worker));
-  if (failure) return fail(failure);
+  if (failure) return fail(failure.reason, failure.detail);
   progress(true);
 
   const renderSec = (Date.now() - t0) / 1000;
@@ -160,7 +189,7 @@ async function main() {
 }
 
 function encode({ work, from, total, fps, q, tmp }) {
-  const ff = spawn("ffmpeg", [
+  const ff = spawn(FFMPEG, [
     "-y", "-hide_banner", "-loglevel", "error",
     "-framerate", String(fps), "-start_number", String(from), "-i", resolve(work, "f%05d.jpeg"),
     "-frames:v", String(total),

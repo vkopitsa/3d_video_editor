@@ -6,7 +6,7 @@ import { renderStill, selectComposition } from "@remotion/renderer";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHROME, DEFAULT_GL, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
+import { CHROME, DEFAULT_GL, checkTools, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = Object.fromEntries(
@@ -22,6 +22,8 @@ try {
   const out = resolve(root, args.out ?? `renders/still-${frame}.png`);
   const gl = args.gl ?? process.env.STILL_GL ?? DEFAULT_GL;
 
+  const toolErr = checkTools({ needFfmpeg: false });
+  if (toolErr) fail(toolErr);
   const info = await probeGl(gl);
   if (!info.webgl || !isNvidiaHardware(info)) fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
 
