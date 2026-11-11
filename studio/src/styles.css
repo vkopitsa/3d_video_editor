@@ -122,3 +122,13 @@ button:disabled { opacity: .5; cursor: default; }
 .welcome-card h3 { margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .welcome-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .welcome-list button { width: 100%; text-align: left; display: flex; gap: 8px; align-items: baseline; }
+
+.chat-panel { position: relative; }
+.chat-panel.dragging::after { content: 'Drop files to attach'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(31, 58, 102, 0.55); border: 2px dashed #4c8dff; border-radius: 6px; pointer-events: none; font-weight: 600; }
+.att-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-card { display: inline-flex; align-items: center; gap: 6px; background: #1b1e24; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 100%; font-size: 12px; }
+.att-card img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
+.att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
+.att-card button { background: none; border: none; padding: 0 2px; color: inherit; }
+.att-errors { color: #ff7b72; font-size: 12px; }
+.chat-input .row { display: flex; gap: 6px; justify-content: space-between; }
