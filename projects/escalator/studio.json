@@ -132,6 +132,10 @@
     {"id": "spiral-glass", "label": "Spiral glass", "group": "Other types"},
     {"id": "spiral-cladding", "label": "Spiral cladding", "group": "Other types"},
     {"id": "spiral-landings", "label": "Spiral landings", "group": "Other types"},
-    {"id": "spiral-column", "label": "Spiral column and support", "group": "Other types"}
+    {"id": "spiral-column", "label": "Spiral column and support", "group": "Other types"},
+    {"id": "station-floor", "label": "Station floor", "group": "Station"},
+    {"id": "station-ceiling", "label": "Station ceiling", "group": "Station"},
+    {"id": "station-walls", "label": "Station walls", "group": "Station"},
+    {"id": "station-lights", "label": "Ceiling lights", "group": "Station"}
   ]
 }

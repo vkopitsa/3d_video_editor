@@ -136,7 +136,7 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number; color?:
           <Part id="walk-plinths">
             <mesh position={[i === 0 ? e.x - 1.6 : e.x + 1.6, e.y + PT - 0.25, 0]}>
               <boxGeometry args={[2.3, 0.5, 2.4]} />
-              <M c={i === 0 ? "#e2ddd3" : "#b9b2a6"} rough={0.8} />
+              <M c={i === 0 ? "#a39e95" : "#b9b2a6"} rough={0.8} />
             </mesh>
             {e.y > 0.5 && (
               <mesh position={[e.x + 1.6, (e.y + PT - 0.5) / 2, 0]}>
@@ -300,7 +300,7 @@ export const Spiral: React.FC<{ pos: [number, number, number]; t: number }> = ({
       </Part>
       <Part id="spiral-landings">
         <mesh geometry={g.landLow} position={[0, TOP, 0]}>
-          <M c="#e2ddd3" rough={0.8} />
+          <M c="#a39e95" rough={0.85} />
         </mesh>
         <mesh geometry={g.landTop} position={[0, SP.rise + TOP, 0]}>
           <M c="#b9b2a6" rough={0.8} />

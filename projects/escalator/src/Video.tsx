@@ -6,6 +6,10 @@ import { MainEscalator } from "./Main";
 import { MovingWalk, Spiral, HORIZONTAL, INCLINED } from "./Others";
 import { StudioProvider, type StudioInputProps } from "@studio/contract";
 import { camera } from "./timeline";
+import * as THREE from "three";
+import { Station, EnvironmentMap } from "./look/Environment";
+import { Lighting } from "./look/Lighting";
+import { ShadowFlags } from "./look/ShadowFlags";
 
 const CameraRig: React.FC<{ t: number }> = ({ t }) => {
   const { camera: cam, invalidate } = useThree();
@@ -28,8 +32,11 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
   const plate = c([20, 24, 287, 292], [1, 0.12, 0.12, 1]);
   const others = t >= 250;
   return (
-    <AbsoluteFill style={{ background: "linear-gradient(#eef2f6, #d4dbe3)" }}>
-      <ThreeCanvas width={width} height={height} camera={{ fov: 38, near: 0.05, far: 200, position: [0, 3, 10] }}>
+    <AbsoluteFill style={{ background: "#2a2d33" }}>
+      <ThreeCanvas width={width} height={height} camera={{ fov: 38, near: 0.05, far: 200, position: [0, 3, 10] }}
+        shadows="variance"
+        gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
+      >
         {/*
           React context does not cross the R3F reconciler boundary: a provider outside
           <ThreeCanvas> would leave useStudio() in <Part> empty and clicks would never fire.
@@ -37,10 +44,10 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
         */}
         <StudioProvider value={{ editor, quality, onPick, onHover, frame }}>
         <CameraRig t={t} />
-        <ambientLight intensity={0.55} />
-        <hemisphereLight args={["#ffffff", "#9aa4b0", 0.6]} />
-        <directionalLight position={[6, 12, 9]} intensity={1.6} />
-        <directionalLight position={[-6, 4, -8]} intensity={0.5} />
+        <EnvironmentMap />
+        <Lighting quality={quality} t={t} />
+        <Station />
+        <ShadowFlags frame={frame} />
         <MainEscalator t={t} frame={frame} clad={clad} plate={plate} />
         {others && (
           <>

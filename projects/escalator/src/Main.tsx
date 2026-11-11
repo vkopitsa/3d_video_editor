@@ -785,7 +785,7 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
       <Part id="lower-floor">
         <mesh position={[-1.15 - 4.5, C - 0.05, 0]}>
           <boxGeometry args={[9, 0.1, 5]} />
-          <M c="#e2ddd3" rough={0.8} />
+          <M c="#a39e95" rough={0.85} />
         </mesh>
       </Part>
       <Part id="upper-floor">
