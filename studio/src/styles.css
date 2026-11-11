@@ -1,0 +1,21 @@
+:root { --bg:#0e0f11; --panel:#16181c; --line:#26292f; --fg:#e6e8eb; --muted:#8a9099; --accent:#4f8cff; }
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; }
+.shell { height: 100%; display: grid; grid-template-columns: 300px 1fr 280px; grid-template-rows: 36px 1fr 180px;
+  grid-template-areas: "top top top" "chat center layers" "timeline timeline timeline"; gap: 1px; background: var(--line); }
+.top { grid-area: top; background: var(--panel); padding: 0 12px; display: flex; align-items: center; font-weight: 600; }
+.chat { grid-area: chat; } .layers { grid-area: layers; } .timeline { grid-area: timeline; }
+.panel { background: var(--panel); padding: 10px 12px; overflow: auto; }
+.panel h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.center { grid-area: center; background: var(--bg); min-width: 0; min-height: 0; }
+.preview { height: 100%; display: flex; flex-direction: column; }
+.preview-stage { flex: 1; min-height: 0; display: flex; background: #000; }
+.controls { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); }
+.controls .scrub { flex: 1; accent-color: var(--accent); }
+.time { font-variant-numeric: tabular-nums; min-width: 96px; }
+.seg { display: flex; gap: 2px; }
+button { background: #22252b; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: #2b2f36; }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
