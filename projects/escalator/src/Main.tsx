@@ -40,7 +40,7 @@ export const treadTex = () =>
     g.fillRect(0, 0, 256, 512);
     g.fillStyle = "#4d555d";
     for (let v = 0; v < 512; v += 16) g.fillRect(0, v + 5, 256, 6);
-    g.fillStyle = "#f28c28";
+    g.fillStyle = "#f2c230";
     g.fillRect(0, 0, 256, 22);
     g.fillRect(0, 490, 256, 22);
     g.fillRect(226, 0, 30, 512);
