@@ -20,17 +20,18 @@ const make = (k: MatKind): THREE.MeshStandardMaterial => {
     case "claddingSteel": {
       const m = brushedMaps();
       return new THREE.MeshPhysicalMaterial({
-        color: "#d8dce0", metalness: 0.8, roughness: 0.42, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.3),
-        anisotropy: 0.6, side: k === "claddingSteel" ? THREE.DoubleSide : THREE.FrontSide,
+        color: "#bcc6d0", metalness: 1, roughness: 0.28, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.3),
+        anisotropy: 0.85, side: k === "claddingSteel" ? THREE.DoubleSide : THREE.FrontSide,
       });
     }
     case "aluminiumCast": {
       const m = castMaps();
-      return new THREE.MeshStandardMaterial({ color: "#a9adb1", metalness: 0.75, roughness: 0.5, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.3) });
+      // satin die-cast: smooth grey metal, only a whisper of grain
+      return new THREE.MeshStandardMaterial({ color: "#979da4", metalness: 0.9, roughness: 0.32, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.06) });
     }
     case "chainSteel": {
       const m = oilyMaps();
-      return new THREE.MeshStandardMaterial({ color: "#55595e", metalness: 0.85, roughness: 0.5, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.5) });
+      return new THREE.MeshStandardMaterial({ color: "#55595e", metalness: 0.85, roughness: 0.5, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.15) });
     }
     case "steelMachined": {
       const m = castMaps();
@@ -104,11 +105,30 @@ const make = (k: MatKind): THREE.MeshStandardMaterial => {
 };
 
 const lib = new Map<MatKind, THREE.MeshStandardMaterial>();
+
+// Metals need more reflection than the scene-wide environment intensity gives them. A material-level
+// envMap makes `envMapIntensity` apply, so the environment texture is handed to those kinds explicitly.
+const ENV_BOOST: Partial<Record<MatKind, number>> = { steelBrushed: 1.5, claddingSteel: 1.7, aluminiumCast: 0.9, steelMachined: 1.1, chainSteel: 1 };
+let libEnv: THREE.Texture | null = null;
+const applyEnv = (m: THREE.MeshStandardMaterial, tex: THREE.Texture | null) => {
+  m.envMap = tex;
+  m.envMapIntensity = (m.userData.envBoost as number) ?? 1;
+  m.needsUpdate = true;
+};
+export const setLibraryEnvironment = (tex: THREE.Texture | null) => {
+  libEnv = tex;
+  lib.forEach((m) => m.userData.envBoost && applyEnv(m, tex));
+};
 export const mat = (k: MatKind) => {
   let m = lib.get(k);
   if (!m) {
     m = make(k);
     m.name = k;
+    const boost = ENV_BOOST[k];
+    if (boost) {
+      m.userData.envBoost = boost;
+      if (libEnv) applyEnv(m, libEnv);
+    }
     lib.set(k, m);
   }
   return m;
@@ -116,7 +136,7 @@ export const mat = (k: MatKind) => {
 
 // ---------- highlight: soft emissive tint + fresnel rim, keyed by hl() ----------
 export const GLOW = "#a8dcff";
-const RIM_POWER = 3.0;
+const RIM_POWER = 2.5;
 
 const withRim = (m: THREE.MeshStandardMaterial) => {
   const rim = { value: new THREE.Color(0, 0, 0) };
@@ -145,17 +165,26 @@ export type MProps = { k: MatKind; h?: number; opacity?: number; glow?: string }
  */
 export const M: React.FC<MProps> = ({ k, h = 0, opacity = 1, glow = GLOW }) => {
   const own = React.useRef<THREE.MeshStandardMaterial | null>(null);
+  React.useEffect(() => () => {
+    own.current?.dispose();
+    own.current = null;
+  }, []);
   const base = mat(k);
   const active = h > 0.002 || opacity < 0.999;
   let m = base;
   if (active) {
     if (!own.current) own.current = withRim(base.clone());
     m = own.current;
+    if (m.envMap !== base.envMap) {
+      m.envMap = base.envMap;
+      m.envMapIntensity = base.envMapIntensity;
+      m.needsUpdate = true;
+    }
     const rim = m.userData.rim as { value: THREE.Color };
     _c.set(glow);
     m.emissive.copy(_c);
-    m.emissiveIntensity = h * 0.08;
-    rim.value.copy(_c).multiplyScalar(h * 2.2);
+    m.emissiveIntensity = h * 0.12;
+    rim.value.copy(_c).multiplyScalar(h * 3.2);
     const tr = opacity < 0.999;
     if (m.transparent !== tr) {
       m.transparent = tr;

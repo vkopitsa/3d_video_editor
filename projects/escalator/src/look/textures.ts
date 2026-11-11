@@ -128,7 +128,7 @@ export const brushedMaps = () =>
       }
     const patina = fbm([[2, 2, 1], [5, 5, 0.6]], 41); // faint large-scale smudges
     for (let k = 0; k < rough.length; k++) rough[k] = Math.min(1, rough[k] * (0.9 + 0.2 * patina[k]));
-    return { normal: normalMapOf(h, 0.8), rough: grayMapOf(rough, 0.75, 1) };
+    return { normal: normalMapOf(h, 0.8), rough: grayMapOf(rough, 0.45, 1) };
   });
 
 /** Die-cast aluminium: fine sandy grain with soft mottling. */

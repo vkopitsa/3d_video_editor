@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildLoop, handrailPath, makeProfile, Profile } from "./geometry";
 import { Part } from "@studio/contract";
-import { M, Gear, bandShape } from "./Main";
+import { M, Gear, bandShape, panelBand } from "./Main";
 import { palletGeometry, palletYellowGeometry, tyreGeometry, hubGeometry, sectorRidges } from "./look/detail";
 import { Inst, xf } from "./Inst";
 
@@ -31,7 +31,7 @@ export const MovingWalk: React.FC<{ prof: Profile; z: number; t: number }> = ({ 
       [-1, 1].map((sd) => tubeOf(hrLoop.pts.filter((_, i) => i % 3 === 0).map((p) => new THREE.Vector3(p.x, p.y, sd * (W2 + 0.2))), 0.045, true))
     );
     const glass = bandShape(-0.2, prof.XE + 0.2, (x) => prof.yAt(x) + PT + 0.85, (x) => prof.yAt(x) + PT + 0.06);
-    const clad = bandShape(-0.9, prof.XE + 0.9, (x) => prof.yAt(x) + PT + 0.06, (x) => prof.yAt(x) - 2 * r - 0.35);
+    const clad = panelBand(-0.9, prof.XE + 0.9, (x) => prof.yAt(x) + PT + 0.06, (x) => prof.yAt(x) - 2 * r - 0.35);
     return { loop, n, pitch, hrLoop, hrGeo, glass, clad };
   }, [prof]);
   const d = SPEED * t;

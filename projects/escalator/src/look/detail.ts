@@ -11,6 +11,23 @@ const lazy = <T,>(f: () => T) => {
   return () => (v ??= f());
 };
 
+/** Box-project UVs in metres (dominant normal axis), so surface maps keep one texel density on every part. */
+export const worldUV = (g: THREE.BufferGeometry) => {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i));
+    const ay = Math.abs(n.getY(i));
+    const az = Math.abs(n.getZ(i));
+    const [u, v] = ax >= ay && ax >= az ? [p.getZ(i), p.getY(i)] : ay >= az ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)];
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
+};
+
 /** Merge geometries of mixed indexing: everything becomes non-indexed with position/normal/uv only. */
 export const mergeAny = (list: THREE.BufferGeometry[]) => {
   const prepared = list.map((g) => {
@@ -19,7 +36,7 @@ export const mergeAny = (list: THREE.BufferGeometry[]) => {
     if (!n.attributes.uv) n.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((n.attributes.position.count) * 2), 2));
     return n;
   });
-  const out = mergeGeometries(prepared, false)!;
+  const out = worldUV(mergeGeometries(prepared, false)!);
   prepared.forEach((g) => g.dispose());
   return out;
 };
@@ -110,7 +127,7 @@ export const stepBodyGeometry = lazy(() => {
   const depth = STEP_W - 0.03;
   const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 1 });
   g.translate(0, 0, -depth / 2);
-  return g;
+  return worldUV(g);
 });
 
 // pallet (moving walk): unit-length plate, ridges along x, scaled along x per pallet
@@ -213,7 +230,7 @@ export const gearGeometry = (r: number, teeth: number, w: number, th = Math.max(
   s.holes.push(hole);
   if (r > 0.15) {
     const n = r > 0.35 ? 8 : 6;
-    const hr = (root - r * 0.38) * 0.38;
+    const hr = (root - r * 0.38) * 0.27;
     const at_ = (root + r * 0.38) / 2;
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.5) * 2 * Math.PI) / n;

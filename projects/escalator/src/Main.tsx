@@ -168,7 +168,8 @@ const Chains: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const TH = 0.007;
   const zIn = (odd: number) => Z.linkIn + odd * TH;
   const zOut = (odd: number) => Z.linkOut - odd * TH;
-  const zs = (odd: number) => [-zOut(odd), -zIn(odd), zIn(odd), zOut(odd)];
+  const zsBy = [0, 1].map((odd) => [-zOut(odd), -zIn(odd), zIn(odd), zOut(odd)]);
+  const zs = (odd: number) => zsBy[odd];
   const base = new THREE.Matrix4();
   return (
     <Part id="chain-links">
@@ -310,9 +311,18 @@ export const bandShape = (x0: number, x1: number, top: (x: number) => number, bo
 };
 
 
+/** Cladding as separate panels (~1.2 m) with thin seams between them. */
+export const panelBand = (x0: number, x1: number, top: (x: number) => number, bottom: (x: number) => number, pitch = 1.2, gap = 0.006) => {
+  const n = Math.max(1, Math.round((x1 - x0) / pitch));
+  const w = (x1 - x0) / n;
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < n; i++) parts.push(bandShape(x0 + i * w + (i ? gap / 2 : 0), x0 + (i + 1) * w - (i < n - 1 ? gap / 2 : 0), top, bottom));
+  return mergeAny(parts);
+};
+
 const Shell: React.FC<{ clad: number }> = ({ clad }) => {
   const glass = useMemo(() => bandShape(-0.3, XE + 0.3, (x) => yAt(x) + C + HR.H - 0.05, (x) => yAt(x) + C + 0.08), []);
-  const cladding = useMemo(() => bandShape(-1.15, XE + 1.15, (x) => yAt(x) + C + 0.08, (x) => yAt(x) - 1.55), []);
+  const cladding = useMemo(() => panelBand(-1.15, XE + 1.15, (x) => yAt(x) + C + 0.08, (x) => yAt(x) - 1.55), []);
   const glassMesh = (sd: number) => (
     <mesh geometry={glass} position={[0, 0, sd * Z.handrail]}>
       <M k="glass" />
@@ -365,10 +375,11 @@ const rollerHubGeo = lazy(() => {
 });
 
 // roller chain between two sprockets on the same z-plane: link plates and rollers travel round the closed loop
-const BeltChain: React.FC<{ c1: XY; r1: number; c2: XY; r2: number; z: number; travel: number; h: number }> = ({ c1, r1, c2, r2, z, travel, h }) => {
+const BeltChain: React.FC<{ c1: XY; r1: number; c2: XY; r2: number; z: number; revs: number; teeth: number; h: number }> = ({ c1, r1, c2, r2, z, revs, teeth, h }) => {
   const loop = useMemo(() => beltLoop(c1, r1, c2, r2), [c1.x, c1.y, r1, c2.x, c2.y, r2]);
   const n = Math.round(loop.length / DRIVE_P);
   const sp = loop.length / n;
+  const travel = revs * teeth * sp; // one tooth passes per link, so the chain never slips on its sprocket
   const joint = (k: number) => loop.sample(k * sp + travel);
   return (
     <>
@@ -495,11 +506,11 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
         </group>
       </group>
       <Part id="drive-chain">
-        <BeltChain c1={{ x: gx, y: ay }} r1={rSmall + 0.008} c2={{ x: XE, y: ay }} r2={rBig + 0.008} z={zDC} travel={turns * 22 * DRIVE_P} h={hDC} />
+        <BeltChain c1={{ x: gx, y: ay }} r1={rSmall + 0.008} c2={{ x: XE, y: ay }} r2={rBig + 0.008} z={zDC} revs={turns} teeth={22} h={hDC} />
       </Part>
       {/* handrail drive: chain from main shaft up to friction wheel */}
       <Part id="handrail-drive-chain">
-        <BeltChain c1={{ x: XE, y: ay }} r1={0.108} c2={{ x: wheelX, y: wheelY }} r2={0.078} z={zHR} travel={turns * 9 * DRIVE_P} h={hHR} />
+        <BeltChain c1={{ x: XE, y: ay }} r1={0.108} c2={{ x: wheelX, y: wheelY }} r2={0.078} z={zHR} revs={turns} teeth={9} h={hHR} />
       </Part>
       <group position={[wheelX, wheelY, 0]}>
         <Part id="handrail-drive-gear">
