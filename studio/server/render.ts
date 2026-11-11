@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFile, mkdir } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 
 export type RenderMsg =
@@ -31,6 +32,10 @@ export function resolveStillFile(projectDir: string, p: unknown): string | null 
   const outDir = path.resolve(projectDir, 'out');
   const file = path.resolve(projectDir, p);
   if (path.dirname(file) !== outDir || !/^studio-still-\d+\.png$/.test(path.basename(file))) return null;
+  try {
+    // A symlink inside out/ must not lead out of it.
+    if (path.dirname(realpathSync(file)) !== realpathSync(outDir)) return null;
+  } catch { /* not there yet: sendFile will 404 */ }
   return file;
 }
 
@@ -39,13 +44,15 @@ type Outcome = { done?: string; failed?: string; code: number | null; stderr: st
 
 export class RenderManager {
   private job: Job | null = null;
+  /** Slot reserved synchronously while a start is awaiting (script lookup, mkdir) so nothing can slip in. */
+  private starting = false;
   private progress = { done: 0, total: 0 };
 
   constructor(private o: RenderOptions) {}
 
   /** Why a new agent turn must wait, or null. */
   busyReason(): string | null {
-    if (!this.job) return null;
+    if (!this.job) return this.starting ? 'A render is starting. Try again in a moment.' : null;
     return this.job.kind === 'render' ? 'A render is running. Wait for it to finish or cancel it.' : 'A final still is rendering. Try again in a moment.';
   }
 
@@ -98,19 +105,25 @@ export class RenderManager {
   }
 
   async startRender(opts: { frames?: string; quality?: 'final' | 'draft' } = {}): Promise<StartResult> {
-    const busy = this.job ? this.busyReason() : this.o.externalBusy?.() ?? null;
+    const busy = this.busyReason() ?? this.o.externalBusy?.() ?? null;
     if (busy) return { ok: false, busy };
-    const args = [`--quality=${opts.quality === 'draft' ? 'draft' : 'final'}`];
-    if (opts.frames !== undefined) {
-      if (!FRAMES.test(opts.frames)) throw new Error('Frames must look like 0-299.');
-      args.push(`--frames=${opts.frames}`);
+    this.starting = true; // reserved before any await
+    let p: Promise<Outcome>;
+    try {
+      const args = [`--quality=${opts.quality === 'draft' ? 'draft' : 'final'}`];
+      if (opts.frames !== undefined) {
+        if (!FRAMES.test(opts.frames)) throw new Error('Frames must look like 0-299.');
+        args.push(`--frames=${opts.frames}`);
+      }
+      const script = await this.scriptName('render');
+      this.progress = { done: 0, total: 0 };
+      p = this.exec('render', script, args, (done, total) => {
+        this.progress = { done, total };
+        this.o.send({ type: 'render-progress', done, total });
+      });
+    } finally {
+      this.starting = false; // exec has set this.job synchronously on success
     }
-    const script = await this.scriptName('render');
-    this.progress = { done: 0, total: 0 };
-    const p = this.exec('render', script, args, (done, total) => {
-      this.progress = { done, total };
-      this.o.send({ type: 'render-progress', done, total });
-    });
     this.o.send(this.state());
     void p.then((r) => {
       if (r.cancelled) this.o.send({ type: 'render-cancelled' });
@@ -122,14 +135,21 @@ export class RenderManager {
   }
 
   async runStill(frame: number): Promise<StillResult> {
-    const busy = this.job ? this.busyReason() : this.o.externalBusy?.() ?? null;
+    const busy = this.busyReason() ?? this.o.externalBusy?.() ?? null;
     if (busy) return { ok: false, busy };
     if (!Number.isInteger(frame) || frame < 0) return { ok: false, error: 'Invalid frame.' };
-    let script: string;
-    try { script = await this.scriptName('still'); } catch (e) { return { ok: false, error: (e as Error).message }; }
-    await mkdir(path.join(this.o.projectDir, 'out'), { recursive: true });
+    this.starting = true; // reserved before any await
     const rel = stillRelPath(frame);
-    const p = this.exec('still', script, [`--frame=${frame}`, '--quality=final', `--out=${rel}`]);
+    let p: Promise<Outcome>;
+    try {
+      const script = await this.scriptName('still');
+      await mkdir(path.join(this.o.projectDir, 'out'), { recursive: true });
+      p = this.exec('still', script, [`--frame=${frame}`, '--quality=final', `--out=${rel}`]);
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    } finally {
+      this.starting = false;
+    }
     this.o.send(this.state());
     const r = await p;
     this.o.send(this.state());
@@ -146,5 +166,26 @@ export class RenderManager {
     const kill = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { /* already gone */ } };
     kill('SIGTERM');
     setTimeout(() => { if (this.job === j) kill('SIGKILL'); }, 5000).unref();
+  }
+
+  /** Shutdown: kill the running job's process group and wait (briefly) for it to end. */
+  async dispose(): Promise<void> {
+    const j = this.job;
+    if (!j || j.child.pid === undefined) return;
+    j.cancelled = true;
+    const pid = j.child.pid;
+    const kill = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { /* already gone */ } };
+    const closed = new Promise<void>((r) => j.child.once('close', () => r()));
+    kill('SIGTERM');
+    const timer = setTimeout(() => kill('SIGKILL'), 2000);
+    await Promise.race([closed, new Promise<void>((r) => setTimeout(r, 4000).unref())]);
+    clearTimeout(timer);
+    kill('SIGKILL'); // stragglers in the group (the leader may be gone already)
+  }
+
+  /** Last-resort synchronous kill for process 'exit'. */
+  killNow(): void {
+    const pid = this.job?.child.pid;
+    if (pid !== undefined) try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ }
   }
 }

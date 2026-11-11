@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { symlinkSync } from 'node:fs';
 import { RenderManager, resolveStillFile, type RenderMsg } from './render';
 
 let proj: string;
@@ -104,11 +105,51 @@ describe('RenderManager', () => {
   });
 });
 
+describe('start races and shutdown', () => {
+  it('second back-to-back startRender gets busy; a still and an agent turn see busy while starting', async () => {
+    script('render', `setInterval(()=>{},1000)`);
+    const { r, out } = setup();
+    const a = r.startRender();
+    expect(r.busyReason()).toMatch(/starting/); // what Session.externalBusy sees: an ask is rejected
+    const b = r.startRender();
+    const c = r.runStill(4);
+    expect(await b).toMatchObject({ ok: false });
+    expect(await c).toMatchObject({ ok: false, busy: expect.any(String) });
+    expect(await a).toEqual({ ok: true });
+    r.cancel();
+    await until(() => out.some((m) => m.type === 'render-cancelled'));
+  });
+
+  it('releases the slot when starting fails', async () => {
+    const { r } = setup();
+    await expect(r.startRender({ frames: 'bad' })).rejects.toThrow();
+    expect(r.busyReason()).toBeNull();
+  });
+
+  it('dispose kills the process group', async () => {
+    const pidFile = path.join(proj, 'gc.pid');
+    script('render', `const c=require('child_process').spawn('sleep',['60'],{stdio:'ignore'});require('fs').writeFileSync(${JSON.stringify(pidFile)},String(c.pid));setInterval(()=>{},1000)`);
+    const { r } = setup();
+    await r.startRender();
+    await until(() => existsSync(pidFile));
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    await r.dispose();
+    await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+    expect(() => process.kill(pid, 0)).toThrow();
+    expect(r.busyReason()).toBeNull();
+  });
+});
+
 describe('resolveStillFile', () => {
   it('only allows studio stills inside out/', () => {
     mkdirSync(path.join(proj, 'out'), { recursive: true });
     expect(resolveStillFile(proj, 'out/studio-still-5.png')).toBe(path.join(proj, 'out/studio-still-5.png'));
     for (const bad of ['../x.png', 'out/../studio.json', 'out/x.png', 'out/sub/studio-still-1.png', '/etc/passwd', 'out/studio-still-1.png\0', 5, undefined])
       expect(resolveStillFile(proj, bad)).toBeNull();
+  });
+  it('rejects a symlink leading out of out/', () => {
+    mkdirSync(path.join(proj, 'out'), { recursive: true });
+    symlinkSync(path.join(proj, 'studio.json'), path.join(proj, 'out/studio-still-9.png'));
+    expect(resolveStillFile(proj, 'out/studio-still-9.png')).toBeNull();
   });
 });

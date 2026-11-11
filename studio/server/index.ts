@@ -112,6 +112,18 @@ async function main() {
     });
   });
 
+  let stopping = false;
+  const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
+    session.handle({ type: 'cancel' }).catch(() => {});
+    await render.dispose();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  process.on('exit', () => render.killNow());
+
   server.listen(PORT, HOST, () => console.log(`Studio on ${auth.url} (project: ${projectDir})`));
 }
 
