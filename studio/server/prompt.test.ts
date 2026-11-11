@@ -29,4 +29,8 @@ describe('buildPrompt', () => {
     const out = buildPrompt('x', [{ kind: 'part', partId: 'a', label: 'A', frame: 30, time: 1, sceneId: 'nope' }], manifest, { a: null });
     expect(out).toContain('- Part "A" (a), at 00:01 (frame 30), scene nope, source unknown');
   });
+  it('lists asset tags with the staticFile hint', () => {
+    const out = buildPrompt('x', [{ kind: 'asset', path: 'public/audio/x.mp3' }], manifest, {});
+    expect(out).toContain('- Asset: public/audio/x.mp3 (use staticFile("audio/x.mp3"))');
+  });
 });

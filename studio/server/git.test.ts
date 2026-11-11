@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GitUndo } from './git';
+import { GitUndo, commitPaths } from './git';
 
 let repo: string;
 let file: string;
@@ -25,6 +25,38 @@ beforeEach(() => {
 const make = () => new GitUndo(repo, path.join(repo, 'proj'));
 
 describe('GitUndo', () => {
+  it('lastUndoableTurn walks back through turns in scope', async () => {
+    const g = make();
+    expect(await g.lastUndoableTurn()).toBeNull();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    writeFileSync(path.join(repo, 'proj/c.txt'), 'B\n');
+    const B = (await g.commitAgentTurn('B'))!;
+    expect(await g.lastUndoableTurn()).toBe(B);
+    await g.revertTo(B);
+    expect(await g.lastUndoableTurn()).toBe(A);
+    await g.revertTo(A);
+    expect(await g.lastUndoableTurn()).toBeNull();
+  });
+
+  it('revertTo leaves later turns in other project folders alone', async () => {
+    const g = make();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    mkdirSync(path.join(repo, 'other'));
+    writeFileSync(path.join(repo, 'other/x.txt'), 'x\n');
+    await new GitUndo(repo, path.join(repo, 'other')).commitAgentTurn('C');
+    expect(await g.revertTo(A)).toEqual({ ok: true, reverted: [A] });
+    expect(readFileSync(path.join(repo, 'other/x.txt'), 'utf8')).toBe('x\n');
+  });
+
+  it('lastUndoableTurn ignores turns in another project folder', async () => {
+    mkdirSync(path.join(repo, 'other'));
+    writeFileSync(path.join(repo, 'other/x.txt'), 'x\n');
+    await new GitUndo(repo, path.join(repo, 'other')).commitAgentTurn('other');
+    expect(await make().lastUndoableTurn()).toBeNull();
+  });
+
   it('checkpoint commits dirty scope only, null when clean', async () => {
     const g = make();
     expect(await g.checkpointUserEdits()).toBeNull();
@@ -101,5 +133,63 @@ describe('GitUndo', () => {
     expect(git('rev-parse', 'HEAD')).toBe(before);
     expect(existsSync(path.join(repo, 'proj/n.txt'))).toBe(true);
     expect(git('status', '--porcelain')).toBe('');
+  });
+});
+
+describe('GitUndo without LFS', () => {
+  const media = () => {
+    mkdirSync(path.join(repo, 'proj/public/audio'), { recursive: true });
+    mkdirSync(path.join(repo, 'proj/public/images'), { recursive: true });
+    writeFileSync(path.join(repo, 'proj/public/audio/a.mp3'), 'raw audio');
+    writeFileSync(path.join(repo, 'proj/public/images/i.png'), 'raw image');
+    writeFileSync(path.join(repo, 'proj/public/other.json'), '{}');
+  };
+  const committed = () => git('ls-files', 'proj/public').split('\n').filter(Boolean).sort();
+
+  it('checkpoint and agent turns leave uncommitted audio/images alone when LFS is not ready', async () => {
+    const g = new GitUndo(repo, path.join(repo, 'proj'), async () => false);
+    media();
+    expect(await g.checkpointUserEdits()).toMatch(/^[0-9a-f]{40}$/);
+    expect(committed()).toEqual(['proj/public/other.json']);
+    writeFileSync(file, 'agent\n');
+    expect(await g.commitAgentTurn('A')).toMatch(/^[0-9a-f]{40}$/);
+    expect(committed()).toEqual(['proj/public/other.json']);
+    expect(git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean).sort())
+      .toEqual(['?? proj/public/audio/a.mp3', '?? proj/public/images/i.png']);
+    // Only media is dirty: nothing to commit.
+    expect(await g.checkpointUserEdits()).toBeNull();
+    expect(await g.commitAgentTurn('B')).toBeNull();
+  });
+
+  it('revertTo checkpoints without media and keeps it on disk when LFS is not ready', async () => {
+    const g = new GitUndo(repo, path.join(repo, 'proj'), async () => false);
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    media();
+    expect(await g.revertTo(A)).toEqual({ ok: true, reverted: [A] });
+    expect(committed()).toEqual(['proj/public/other.json']);
+    expect(readFileSync(path.join(repo, 'proj/public/audio/a.mp3'), 'utf8')).toBe('raw audio');
+  });
+
+  it('commits audio/images once LFS is ready', async () => {
+    let ready = false;
+    const g = new GitUndo(repo, path.join(repo, 'proj'), async () => ready);
+    media();
+    await g.checkpointUserEdits();
+    ready = true;
+    expect(await g.checkpointUserEdits()).toMatch(/^[0-9a-f]{40}$/);
+    expect(committed()).toEqual(['proj/public/audio/a.mp3', 'proj/public/images/i.png', 'proj/public/other.json']);
+  });
+});
+
+describe('commitPaths', () => {
+  it('commits only the listed paths (no trailer) and returns null when nothing changed', async () => {
+    writeFileSync(file, 'changed\n');
+    writeFileSync(path.join(repo, 'outside.txt'), 'dirty\n');
+    const sha = await commitPaths(repo, ['proj'], 'studio: x');
+    expect(sha).toBe(git('rev-parse', 'HEAD').trim());
+    expect(git('log', '-1', '--format=%B')).not.toMatch(/Studio-Turn/);
+    expect(git('status', '--porcelain').trim()).toBe('M outside.txt');
+    expect(await commitPaths(repo, ['proj'], 'studio: y')).toBeNull();
   });
 });

@@ -1,20 +1,29 @@
 import express from 'express';
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { createServer as createVite } from 'vite';
+import { createServer as createVite, type ViteDevServer } from 'vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
+import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
 import { makePreviewSecret, previewGuard, previewPathOk } from './previewGuard';
 import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
+import { createProject, listProjects } from './projects';
+import { ProjectHost, type ProjectContext } from './projectHost';
+import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
+import { lfsReady } from './lfs';
+import { commitPaths } from './git';
+import { previewConfig } from '../vite.preview.config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studioDir = path.resolve(here, '..');
-const projectDir = path.resolve(studioDir, process.env.STUDIO_PROJECT ?? '../projects/escalator');
+const startProjectDir = path.resolve(studioDir, process.env.STUDIO_PROJECT ?? '../projects/escalator');
+const NO_PROJECT = 'No project is open.';
 const WS_UNAUTHORIZED = 4401;
 const PORT = Number(process.env.STUDIO_PORT ?? 5179);
 const PREVIEW_PORT = Number(process.env.STUDIO_PREVIEW_PORT ?? PORT + 1);
@@ -22,8 +31,8 @@ const HOST = process.env.STUDIO_HOST || '127.0.0.1';
 
 async function main() {
   const previewSecret = makePreviewSecret();
-  process.env.STUDIO_PREVIEW_SECRET = previewSecret; // read by vite.preview.config.ts (base path)
   const auth = makeAuth(PORT);
+  const attachments = new AttachmentStore();
   const app = express();
   app.use((req, res, next) => {
     auth.setCookieIfTokenGiven(req, res);
@@ -32,31 +41,200 @@ async function main() {
   });
   const server = http.createServer(app);
   const broadcast = (m: unknown) => { const data = JSON.stringify(m); for (const c of wss.clients) if (c.readyState === 1) c.send(data); };
-  let session: Session;
-  const render = new RenderManager({
-    projectDir,
-    send: (m: RenderMsg) => broadcast(m),
-    externalBusy: () => (session.busy ? 'Claude is still working on a request.' : null),
+  const repoDir = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: studioDir, encoding: 'utf8' }).trim();
+  const projectsDir = path.join(repoDir, 'projects');
+
+  // The sandboxed preview: project code is bundled and run ONLY here, on its own origin (port). This server has
+  // no auth, API or WebSocket of Studio; the shell frames it with sandbox="allow-scripts" (opaque origin).
+  // Its Vite is recreated per open project on the same port and secret path.
+  const previewApp = express();
+  const previewServer = http.createServer(previewApp);
+  let previewVite: ViteDevServer | null = null;
+  let previewUpgradeBaseline: Function[] = [];
+  const stopPreview = async () => {
+    const v = previewVite;
+    previewVite = null;
+    if (!v) return; // nothing started: never touch the baseline listeners (incl. the secret-path upgrade filter)
+    // Close the plugin container first: on a cold dependency cache, pending pre-transform requests otherwise wait
+    // on the (already closed) dependency optimizer and v.close() never returns.
+    await v.pluginContainer.close().catch(() => {});
+    const closed = await Promise.race([v.close().then(() => true), new Promise<false>((r) => setTimeout(() => r(false), 10_000).unref())]);
+    if (!closed) console.warn('Preview: Vite did not close within 10 s; continuing.');
+    // Vite removes its HMR upgrade listener on close; make sure nothing of the old project's Vite stays attached.
+    for (const l of previewServer.listeners('upgrade')) if (!previewUpgradeBaseline.includes(l)) previewServer.removeListener('upgrade', l as (...a: unknown[]) => void);
+    if (previewServer.listenerCount('upgrade') !== previewUpgradeBaseline.length) console.warn('Preview: upgrade listeners did not return to their baseline.');
+  };
+  const startPreview = async (dir: string) => {
+    await stopPreview();
+    previewUpgradeBaseline = previewServer.listeners('upgrade');
+    const c = previewConfig(dir, previewSecret);
+    previewVite = await createVite({
+      ...c,
+      configFile: false,
+      server: { ...c.server, middlewareMode: true, hmr: { server: previewServer } },
+      appType: 'spa',
+    });
+  };
+
+  const host: ProjectHost = new ProjectHost({
+    repoDir,
+    projectsDir,
+    startPreview,
+    stopPreview,
+    broadcast,
+    async makeContext(dir): Promise<ProjectContext> {
+      let session: Session;
+      const render = new RenderManager({
+        projectDir: dir,
+        send: (m: RenderMsg) => broadcast(m),
+        externalBusy: () => (session.busy ? 'Claude is still working on a request.' : host.externalBusy()),
+      });
+      // One session for all browser tabs: only one agent turn may run at a time.
+      session = new Session({
+        repoDir,
+        projectDir: dir,
+        runAgent,
+        attachments,
+        send: broadcast,
+        externalBusy: () => render.busyReason() ?? host.externalBusy(),
+      });
+      return { name: path.basename(dir), dir, session, render };
+    },
+    async disposeContext(c) {
+      await c.session.handle({ type: 'cancel' }).catch(() => {});
+      await c.render.dispose();
+    },
+  });
+  /** The open project, or null after answering 409 "No project is open.". */
+  const needProject = (res: express.Response): ProjectContext | null => {
+    const c = host.current();
+    if (!c) res.status(409).json({ error: NO_PROJECT });
+    return c;
+  };
+
+  app.get('/api/projects', async (_req, res) => res.json(await listProjects(projectsDir, host.current()?.name ?? null)));
+  app.post('/api/project/open', express.json(), async (req, res) => {
+    const r = await host.open(req.body?.name);
+    if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
+  });
+  app.post('/api/project/new', express.json(), async (req, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name : '';
+    const title = typeof req.body?.title === 'string' ? req.body.title : '';
+    // Held as busy from create to open: no turn, undo, render, switch or asset change may run during npm install.
+    const held = await host.hold('Studio is creating a project. Try again in a moment.', async (h) => {
+      const made = await createProject({
+        repoDir, projectsDir, templateDir: path.join(studioDir, 'templates/empty'), name, title,
+        install: (cwd) => new Promise((resolve, reject) => {
+          execFile('npm', ['install', '--no-audit', '--no-fund'], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, _out, stderr) =>
+            err ? reject(new Error(String(stderr || err.message).trim().split('\n').slice(-5).join('\n'))) : resolve());
+        }),
+      });
+      return made.ok ? h.open(name) : made;
+    });
+    const r = held.ok ? held.value : held;
+    if (r.ok) res.json({ ok: true }); else res.status(409).json({ error: r.error });
+  });
+  app.post('/api/project/close', async (_req, res) => {
+    const r = await host.close();
+    if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
+  });
+
+  // Assets live in <project>/public. Changes are refused while busy and committed only when Git LFS is set up
+  // (binary installed AND `git lfs install` run; see lfsReady).
+  const LFS_WARNING = 'Git LFS is not set up, so this change was saved but not committed. Install it with: sudo apt install git-lfs && git lfs install';
+  const afterAssetChange = async (ctx: ProjectContext, message: string, path: string) => {
+    broadcast({ type: 'assets-changed' });
+    if (!(await lfsReady(repoDir))) return { ok: true, path, warning: LFS_WARNING };
+    await commitPaths(repoDir, [`${ctx.dir}/public`], message);
+    return { ok: true, path };
+  };
+  const assetError = (res: express.Response, e: unknown) => res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  /**
+   * Runs an asset change of `ctx` held as busy (ProjectHost.hold) until it is saved and committed: no turn, undo,
+   * render, switch or other asset change runs meanwhile. Answers 409 when busy or the open project changed.
+   */
+  const assetChange = async (res: express.Response, ctx: ProjectContext, fn: () => Promise<void>) => {
+    try {
+      const held = await host.hold('Studio is saving an asset change. Try again in a moment.', async () => {
+        if (host.current() !== ctx) { res.status(409).json({ error: 'The open project changed. Try again.' }); return; }
+        await fn();
+      });
+      if (!held.ok) res.status(409).json({ error: held.error });
+    } catch (e) { if (!res.headersSent) assetError(res, e); }
+  };
+  app.get('/api/assets', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try { res.json(await listAssets(ctx.dir)); } catch (e) { assetError(res, e); }
+  });
+  app.get('/api/assets/file', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const file = await resolveAsset(ctx.dir, req.query.path);
+    if (!file) { res.status(404).end(); return; }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+  });
+  app.post('/api/attachments', ...attachmentUpload(attachments));
+  app.post('/api/assets', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const len = Number(req.headers['content-length']);
+    if (Number.isFinite(len) && len > MAX_ASSET_BYTES) { res.setHeader('Connection', 'close'); res.status(413).json({ error: tooLargeMessage(MAX_ASSET_BYTES) }); return; }
+    await assetChange(res, ctx, async () => {
+      const r = await addAsset(ctx.dir, typeof req.query.name === 'string' ? req.query.name : '', req);
+      if (!r.ok) {
+        if (r.tooLarge) res.setHeader('Connection', 'close');
+        res.status(r.tooLarge ? 413 : 400).json({ error: r.error });
+        return;
+      }
+      res.json(await afterAssetChange(ctx, `studio: add asset ${r.path}`, r.path));
+    });
+  });
+  app.post('/api/assets/rename', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await renameAsset(ctx.dir, String(req.body?.path ?? ''), String(req.body?.newName ?? ''));
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json(await afterAssetChange(ctx, `studio: rename asset ${req.body.path} to ${r.path}`, r.path));
+    });
+  });
+  app.post('/api/assets/delete', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await deleteAsset(ctx.dir, String(req.body?.path ?? ''));
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json(await afterAssetChange(ctx, `studio: delete asset ${r.path}`, r.path));
+    });
   });
 
   app.post('/api/render', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
     try {
       const frames = typeof req.body?.frames === 'string' ? req.body.frames : undefined;
-      const r = await render.startRender({ frames });
-      if (!r.ok) { broadcast({ type: 'busy', message: r.busy, working: session.busy }); res.status(409).json({ error: r.busy }); return; }
+      const r = await ctx.render.startRender({ frames });
+      if (!r.ok) { broadcast({ type: 'busy', message: r.busy, working: ctx.session.busy }); res.status(409).json({ error: r.busy }); return; }
       res.json({ ok: true });
     } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
   app.post('/api/still', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
     const frame = req.body?.frame;
     if (!Number.isInteger(frame) || frame < 0) { res.status(400).json({ error: 'Invalid frame.' }); return; }
-    const r = await render.runStill(frame);
+    const r = await ctx.render.runStill(frame);
     if (r.ok) res.json({ url: `/api/still-file?path=${encodeURIComponent(stillRelPath(frame))}&t=${Date.now()}` });
     else if (r.busy) res.status(409).json({ error: r.busy });
     else res.status(500).json({ error: r.error });
   });
   app.get('/api/still-file', (req, res) => {
-    const file = resolveStillFile(projectDir, req.query.path);
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const file = resolveStillFile(ctx.dir, req.query.path);
     if (!file) { res.status(404).end(); return; }
     res.setHeader('Cache-Control', 'no-store');
     res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).end(); });
@@ -71,32 +249,42 @@ async function main() {
 
   // studio.json and the SRT are read as files: project modules are never evaluated in this process.
   app.get('/api/manifest', async (_req, res) => {
-    try { res.json(await readManifestFile(projectDir)); }
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try { res.json(await readManifestFile(ctx.dir)); }
     catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
   app.get('/api/subtitles', async (_req, res) => {
-    const srt = await readSubtitlesFile(projectDir);
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const srt = await readSubtitlesFile(ctx.dir);
     if (srt === null) { res.status(404).end(); return; }
     res.type('text/plain').send(srt);
   });
 
-  app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}/${previewSecret}/` }));
+  // Versions are read from package.json files as data (never imported); Remotion is resolved like the project would.
+  const readVersion = async (file: string): Promise<string | null> => {
+    try { const v = JSON.parse(await readFile(file, 'utf8')).version; return typeof v === 'string' ? v : null; } catch { return null; }
+  };
+  app.get('/api/about', async (_req, res) => {
+    const ctx = host.current();
+    const studio = await readVersion(path.join(studioDir, 'package.json'));
+    let remotion: string | null = null;
+    for (const dir of [ctx?.dir, studioDir, repoDir]) {
+      if (!dir || remotion) continue;
+      remotion = await readVersion(path.join(dir, 'node_modules/remotion/package.json'));
+    }
+    res.json({ studio, remotion, project: ctx?.name ?? null, projectPath: ctx?.dir ?? null });
+  });
+
+  app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}/${previewSecret}/`, project: host.current()?.name ?? null }));
 
   app.use(vite.middlewares);
 
-  // The sandboxed preview: project code is bundled and run ONLY here, on its own origin (port). This server has
-  // no auth, API or WebSocket of Studio; the shell frames it with sandbox="allow-scripts" (opaque origin).
-  const previewApp = express();
-  const previewServer = http.createServer(previewApp);
   previewApp.use(previewGuard(previewSecret)); // 404 for anything outside /<secret>/ (incl. /@fs, /__open-in-editor)
-  const previewVite = await createVite({
-    configFile: path.join(studioDir, 'vite.preview.config.ts'),
-    server: { middlewareMode: true, hmr: { server: previewServer } },
-    appType: 'spa',
-  });
   // Runs before Vite's own upgrade handler: HMR sockets outside the prefix are dropped.
   previewServer.prependListener('upgrade', (req, socket) => { if (!previewPathOk(req.url ?? '', previewSecret)) socket.destroy(); });
-  previewApp.use(previewVite.middlewares);
+  previewApp.use((req, res, next) => (previewVite ? previewVite.middlewares(req, res, next) : res.status(503).end()));
 
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
@@ -107,24 +295,19 @@ async function main() {
     if (!auth.checkUpgrade(req)) { wss.handleUpgrade(req, socket, head, (ws) => ws.close(WS_UNAUTHORIZED, 'unauthorized')); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
-  const repoDir = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: projectDir, encoding: 'utf8' }).trim();
-  // One session for all browser tabs: only one agent turn may run at a time.
-  session = new Session({
-    repoDir,
-    projectDir,
-    runAgent,
-    send: broadcast,
-    externalBusy: () => render.busyReason(),
-  });
   wss.on('connection', (ws) => {
+    const ctx = host.current();
     ws.send(JSON.stringify({ type: 'hello' }));
-    ws.send(JSON.stringify(session.state()));
-    ws.send(JSON.stringify(render.state()));
+    ws.send(JSON.stringify(ctx?.session.state() ?? { type: 'state', working: false, pendingApprovals: [] }));
+    ws.send(JSON.stringify(ctx?.render.state() ?? { type: 'render-state', running: null, done: 0, total: 0 }));
     ws.on('message', (raw) => {
       let msg: ClientMsg;
       try { msg = JSON.parse(String(raw)); } catch { return; }
-      if ((msg as { type?: string })?.type === 'cancel-render') { render.cancel(); return; }
-      session.handle(msg, (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }).catch((e) => console.error(e));
+      const reply = (m: unknown) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+      const c = host.current();
+      if ((msg as { type?: string })?.type === 'cancel-render') { c?.render.cancel(); return; }
+      if (!c) { if (msg?.type === 'ask' || msg?.type === 'undo') reply({ type: 'error', message: NO_PROJECT }); return; }
+      c.session.handle(msg, reply).catch((e) => console.error(e));
     });
   });
 
@@ -132,17 +315,25 @@ async function main() {
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
-    session.handle({ type: 'cancel' }).catch(() => {});
-    await render.dispose();
-    await Promise.allSettled([vite.close(), previewVite.close()]);
+    host.dispose();
+    const ctx = host.current();
+    ctx?.session.handle({ type: 'cancel' }).catch(() => {});
+    await ctx?.render.dispose();
+    await Promise.allSettled([vite.close(), stopPreview()]);
     process.exit(0);
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
-  process.on('exit', () => render.killNow());
+  process.on('exit', () => host.current()?.render.killNow());
+
+  // Startup honours STUDIO_PROJECT (default projects/escalator); it must be a folder directly under projects/.
+  const first = path.dirname(startProjectDir) === projectsDir
+    ? await host.open(path.basename(startProjectDir))
+    : { ok: false as const, error: `${startProjectDir} is not a folder directly under ${projectsDir}.` };
+  if (!first.ok) console.error(`Could not open the start project: ${first.error}`);
 
   previewServer.listen(PREVIEW_PORT, HOST);
-  server.listen(PORT, HOST, () => console.log(`Studio: open ${auth.url}\nProject: ${projectDir}\nSandboxed preview on http://127.0.0.1:${PREVIEW_PORT} (separate origin, secret path, framed by Studio)`));
+  server.listen(PORT, HOST, () => console.log(`Studio: open ${auth.url}\nProject: ${host.current()?.dir ?? '(none)'}\nSandboxed preview on http://127.0.0.1:${PREVIEW_PORT} (separate origin, secret path, framed by Studio)`));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

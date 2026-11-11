@@ -17,7 +17,7 @@ if (process.env.REMOUNT) {
   await page.evaluate(() => window.__studioRemountPreview());
   await page.waitForTimeout(3000);
   const f = await page.evaluate(() => window.__studioPlayer.getCurrentFrame());
-  const s = await page.evaluate(() => sessionStorage.getItem('studio.frame'));
+  const s = await page.evaluate(() => JSON.parse(sessionStorage.getItem('studio.frame') ?? 'null')?.frame); // { project, frame }
   console.log('after Preview-only remount: frame', f, 'stored', s, f === frame && Number(s) === frame ? 'OK' : 'FAIL');
 }
 if (process.env.FPS) {

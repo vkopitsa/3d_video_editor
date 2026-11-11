@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTags } from '../tags/store';
 import { tagLabel, useChat, type ChatItem } from './useChat';
 import { AUTH_MESSAGE } from '../session';
+import { checkPending, kindOf, type Pending } from './attachments';
+import { AttachmentCards } from './AttachmentCards';
 import type { ApprovalDetail } from '../../server/approvalDetail';
 
 /** The complete content of what will run or change, scrollable, never truncated. */
@@ -32,6 +34,7 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
       return (
         <div className="msg user">
           {it.tags.length > 0 && <div className="chips">{it.tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}</span>)}</div>}
+          {it.attachments && it.attachments.length > 0 && <AttachmentCards items={it.attachments} />}
           {it.text}
         </div>
       );
@@ -70,16 +73,53 @@ export const ChatPanel: React.FC = () => {
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [items]);
 
-  const submit = () => {
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const keyN = useRef(1);
+  // Previews still pending at unmount are ours to free (sent ones belong to the chat bubble).
+  useEffect(() => () => { for (const p of pendingRef.current) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); }, []);
+
+  const addFiles = (files: File[]) => {
+    if (!files.length) return;
+    const cur = pendingRef.current;
+    const { accepted, errors } = checkPending([...cur.map((p) => ({ name: p.name, size: p.size, type: p.blob.type })), ...files.map((f) => ({ name: f.name, size: f.size, type: f.type }))]);
+    const add: Pending[] = accepted.filter((i) => i >= cur.length).map((i) => {
+      const f = files[i - cur.length];
+      const kind = kindOf(f)!;
+      return { key: `a${keyN.current++}`, name: f.name, size: f.size, kind, blob: f, previewUrl: kind === 'image' ? URL.createObjectURL(f) : undefined };
+    });
+    setPending([...cur, ...add]);
+    setProblems(errors);
+  };
+  const removePending = (i: number) => {
+    const p = pending[i];
+    if (p?.previewUrl) URL.revokeObjectURL(p.previewUrl);
+    setPending(pending.filter((_, j) => j !== i));
+    setProblems([]);
+  };
+
+  const submit = async () => {
     const t = text.trim();
     if (!t || busy || !connected) return;
-    ask(t, tags);
-    setText('');
-    clearTags();
+    if (await ask(t, tags, pending)) {
+      setText('');
+      clearTags();
+      setPending([]); // previews now belong to the sent bubble
+      setProblems([]);
+    }
   };
 
   return (
-    <div className="chat-panel">
+    <div
+      className={`chat-panel${dragging ? ' dragging' : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); addFiles([...e.dataTransfer.files]); }}
+    >
       <div className="chat-list">
         {authFailed && <div className="msg info error" role="alert">{AUTH_MESSAGE}</div>}
         {items.length === 0 && <p className="muted">Click parts in the preview to tag them, then describe the change.</p>}
@@ -93,14 +133,24 @@ export const ChatPanel: React.FC = () => {
             {tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}<button aria-label="Remove tag" onClick={() => removeTag(i)}>×</button></span>)}
           </div>
         )}
+        {pending.length > 0 && <AttachmentCards items={pending} onRemove={removePending} />}
         <textarea
           value={text}
           placeholder={connected ? 'Describe the change…' : authFailed ? AUTH_MESSAGE : 'Connecting…'}
           disabled={!connected}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const imgs = [...e.clipboardData.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter((f): f is File => !!f);
+            if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+          }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
         />
-        <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
+        {problems.length > 0 && <div className="att-errors" role="alert">{problems.map((p, i) => <div key={i}>{p}</div>)}</div>}
+        <div className="row">
+          <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+          <button disabled={!connected} title="Attach images, PDFs or text files" onClick={() => fileRef.current?.click()}>📎 Attach</button>
+          <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
+        </div>
       </div>
     </div>
   );

@@ -1,16 +1,36 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { promisify } from 'node:util';
+import { lfsReady } from './lfs';
 
 const run = promisify(execFile);
+
+/** Stage and commit only `paths` (pathspec commit, no trailer); null when they have no changes. */
+export async function commitPaths(repoDir: string, paths: string[], message: string): Promise<string | null> {
+  const git = async (...args: string[]) => (await run('git', args, { cwd: repoDir, maxBuffer: 64 * 1024 * 1024 })).stdout;
+  if ((await git('status', '--porcelain', '--', ...paths)).trim() === '') return null;
+  await git('add', '--', ...paths);
+  await git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', ...paths);
+  return (await git('rev-parse', 'HEAD')).trim();
+}
+
+/** Asset folders tracked by LFS (.gitattributes); never committed by turns/checkpoints until LFS is ready. */
+const LFS_DIRS = ['public/audio', 'public/images'];
 
 /**
  * Git-based checkpoints and undo for agent turns.
  * repoDir = git root; scopeDir = project folder whose changes are checkpointed
  * (only `git add -- scopeDir`, so dev files elsewhere are never swept in).
+ * While LFS is not ready (`lfsReady`), `<scope>/public/audio` and `<scope>/public/images` are excluded, so raw
+ * media never lands in history; they are saved on disk and committed once LFS is set up.
  */
 export class GitUndo {
-  constructor(private repoDir: string, private scopeDir: string) {}
+  constructor(
+    private repoDir: string,
+    private scopeDir: string,
+    private lfsIsReady: () => Promise<boolean> = () => lfsReady(repoDir),
+  ) {}
 
   private async git(...args: string[]): Promise<string> {
     const { stdout } = await run('git', args, { cwd: this.repoDir, maxBuffer: 64 * 1024 * 1024 });
@@ -21,16 +41,20 @@ export class GitUndo {
     return (await this.git('rev-parse', 'HEAD')).trim();
   }
 
-  private async scopeDirty(): Promise<boolean> {
-    return (await this.git('status', '--porcelain', '--', this.scopeDir)).trim() !== '';
+  /** Pathspecs of the scope to commit: all of it, minus the LFS asset folders while LFS is not ready. */
+  private async commitPathspecs(): Promise<string[]> {
+    if (await this.lfsIsReady()) return [this.scopeDir];
+    const rel = path.relative(this.repoDir, this.scopeDir);
+    return [this.scopeDir, ...LFS_DIRS.map((d) => `:(exclude)${rel ? `${rel}/` : ''}${d}`)];
   }
 
   /** Stage + commit everything in scope with the given message; null if nothing to commit. */
   private async commitScope(message: string): Promise<string | null> {
-    if (!(await this.scopeDirty())) return null;
-    await this.git('add', '--', this.scopeDir);
+    const specs = await this.commitPathspecs();
+    if ((await this.git('status', '--porcelain', '--', ...specs)).trim() === '') return null;
+    await this.git('add', '--', ...specs);
     // pathspec commit: only scope paths, even if something else is staged.
-    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', this.scopeDir);
+    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', ...specs);
     return this.head();
   }
 
@@ -41,6 +65,18 @@ export class GitUndo {
   async commitAgentTurn(request: string): Promise<string | null> {
     const first = request.split('\n')[0].trim() || 'agent turn';
     return this.commitScope(`studio: ${first}\n\nStudio-Turn: ${randomUUID()}`);
+  }
+
+  /** Newest Studio-Turn commit touching scope that no later commit has reverted; null when none. */
+  async lastUndoableTurn(): Promise<string | null> {
+    const reverts = await this.git('log', '--fixed-strings', '--grep=This reverts commit ', '--format=%B');
+    const undone = new Set([...reverts.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((x) => x[1]));
+    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', '--', this.scopeDir);
+    for (const r of log.split('\x01')) {
+      const [sha, trailer] = r.replace(/^\n/, '').split('\0');
+      if (sha?.trim() && trailer?.trim() && !undone.has(sha.trim())) return sha.trim();
+    }
+    return null;
   }
 
   /**
@@ -61,14 +97,17 @@ export class GitUndo {
     await this.checkpointUserEdits();
     const preHead = await this.head();
 
-    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`);
+    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`, '--', this.scopeDir);
+    const revertLog = await this.git('log', '--fixed-strings', '--grep=This reverts commit ', '--format=%B', `${target}..HEAD`);
+    const undone = new Set([...revertLog.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((x) => x[1]));
     const later = log
       .split('\x01')
       .map((r) => r.replace(/^\n/, ''))
       .filter((r) => r.trim())
       .map((r) => r.split('\0'))
       .filter(([, trailer]) => trailer.trim() !== '')
-      .map(([sha]) => sha);
+      .map(([sha]) => sha)
+      .filter((sha) => !undone.has(sha)); // already reverted: never revert twice
     const queue = [...later, target]; // newest first, target last
 
     const reverted: string[] = [];
