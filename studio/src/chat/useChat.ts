@@ -7,7 +7,7 @@ export type ChatItem =
   | { kind: 'tool'; name: string; summary: string }
   | { kind: 'approval'; id: string; tool: string; summary: string; answer?: boolean }
   | { kind: 'info'; text: string; error?: boolean }
-  | { kind: 'done'; commit: string | null; ok: boolean; seconds: number; files: number };
+  | { kind: 'done'; commit: string | null; ok: boolean; seconds: number; files: number; undone?: boolean };
 
 export function tagLabel(t: Tag): string {
   if (t.kind === 'part') return t.instance !== undefined ? `${t.label} #${t.instance}` : t.label;
@@ -67,7 +67,16 @@ export function useChat() {
           case 'approval': optimistic.current = null; push({ kind: 'approval', id: m.id, tool: m.tool, summary: m.summary }); break;
           case 'done': optimistic.current = null; setBusy(false); push({ kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }); break;
           case 'error': push({ kind: 'info', text: m.message, error: true }); setBusy(false); break;
-          case 'notice': push({ kind: 'info', text: m.message }); if (m.reverted) setBusy(false); break;
+          case 'notice':
+            if (m.reverted) {
+              setBusy(false);
+              // The undone turn and every later turn were reverted.
+              setItems((cur) => {
+                const at = cur.findIndex((it) => it.kind === 'done' && it.commit === m.undone);
+                return [...cur.map((it, i) => (at >= 0 && i >= at && it.kind === 'done' ? { ...it, undone: true } : it)), { kind: 'info' as const, text: m.message }];
+              });
+            } else push({ kind: 'info', text: m.message });
+            break;
           case 'busy': {
             const local = optimistic.current;
             optimistic.current = null;

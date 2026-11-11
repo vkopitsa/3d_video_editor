@@ -41,7 +41,7 @@ const readFrame = () => page.evaluate(() => window.__studioPlayer.getCurrentFram
 try {
   const pre = git('rev-parse', 'HEAD');
   console.log('pre-scenario HEAD', pre);
-  await page.goto(a.url);
+  await page.goto(((u) => (u.searchParams.set('debug', '1'), u.href))(new URL(a.url)));
   await page.waitForFunction(() => window.__studioPlayer, null, { timeout: 60000 });
   mark('studio loaded'); await burst();
 

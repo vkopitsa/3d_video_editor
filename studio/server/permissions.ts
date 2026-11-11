@@ -47,10 +47,35 @@ const BASH_ALLOWED = [
 ];
 const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]|\.\.|(?:^|[ =])\/|~/;
 
+const READONLY_PROGRAMS = new Set(['grep', 'rg', 'ls', 'cat', 'head', 'tail', 'wc', 'find']);
+const FIND_UNSAFE = /^-(?:exec|execdir|delete|ok|okdir|fprint\w*|fls)$/;
+const SHELL_META = /[;&|<>`$()\n\r\\]/;
+
+/** Read-only inspection inside the project: one program, no shell syntax, every path-like arg inside the project. */
+function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
+  if (SHELL_META.test(cmd)) return false;
+  // Tokenize with simple quote support (no escapes, no nested shell syntax).
+  const args: string[] = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let rest = cmd.replace(re, (_m, a, b, c) => { args.push(a ?? b ?? c); return ''; });
+  if (rest.trim() || args.length === 0) return false;
+  const [prog, ...params] = args;
+  if (!READONLY_PROGRAMS.has(prog)) return false;
+  if (prog === 'find' && params.some((p) => FIND_UNSAFE.test(p))) return false;
+  for (const p of params) {
+    if (p.startsWith('~')) return false;
+    if (!p.includes('/') && p !== '..') continue; // option, pattern or bare name
+    if (p.startsWith('-') || insideRel(projectDir, p) === null) return false;
+  }
+  return true;
+}
+
 export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string): Decision {
   if (tool === 'Bash') {
     const cmd = typeof input.command === 'string' ? input.command.trim() : '';
-    if (!cmd || BASH_META.test(cmd)) return 'ask';
+    if (!cmd) return 'ask';
+    if (isReadOnlyInspection(cmd, projectDir)) return 'allow';
+    if (BASH_META.test(cmd)) return 'ask';
     return BASH_ALLOWED.some((re) => re.test(cmd)) ? 'allow' : 'ask';
   }
   const isEdit = EDIT_TOOLS.has(tool);

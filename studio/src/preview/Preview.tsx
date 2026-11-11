@@ -9,6 +9,9 @@ import { RenderControls, StillOverlay } from '../render/RenderControls';
 
 type Props = { quality?: Quality; editor?: boolean; onPick?: (e: PickEvent) => void };
 
+/** Test hooks (window.__studio*) only exist with ?debug=1. */
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+
 const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPick }) => {
   const m = useManifest();
   const { playerRef, frameRef, rate, loop, sync } = usePlayerInternal();
@@ -46,7 +49,7 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
     p.addEventListener('play', onPlay);
     p.addEventListener('pause', onPause);
     p.addEventListener('ended', onPause);
-    (window as unknown as { __studioPlayer?: unknown }).__studioPlayer = p;
+    if (DEBUG) (window as unknown as { __studioPlayer?: unknown }).__studioPlayer = p;
     return () => {
       p.removeEventListener('frameupdate', onFrame);
       p.removeEventListener('play', onPlay);
@@ -87,6 +90,7 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
 export const Preview: React.FC<Props> = (props) => {
   const [key, setKey] = useState(0);
   useEffect(() => {
+    if (!DEBUG) return;
     (window as unknown as { __studioRemountPreview?: () => void }).__studioRemountPreview = () => setKey((k) => k + 1);
   }, []);
   return <PreviewInner key={key} {...props} />;

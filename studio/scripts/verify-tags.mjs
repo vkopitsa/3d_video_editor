@@ -5,7 +5,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(process.env.URL ?? 'http://localhost:5179');
+await page.goto(((u) => (u.searchParams.set('debug', '1'), u.href))(new URL(process.env.URL ?? 'http://localhost:5179')));
 await page.waitForFunction(() => window.__studioPlayer, null, { timeout: 60000 });
 await page.evaluate((f) => window.__studioPlayer.seekTo(f), Number(process.env.FRAME ?? 4590));
 await page.waitForTimeout(8000);

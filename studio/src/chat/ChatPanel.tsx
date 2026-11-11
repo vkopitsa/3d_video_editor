@@ -28,7 +28,11 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
       return (
         <div className="turn-end">
           <span className="muted">{it.ok ? '' : 'Failed. '}Worked for {it.seconds}s, {it.files} file{it.files === 1 ? '' : 's'}</span>
-          {it.commit && <button disabled={busy} onClick={() => undo(it.commit!)}>Go back to before this</button>}
+          {it.commit && (
+            <button disabled={busy || it.undone} title="Go back to before this change" onClick={() => undo(it.commit!)}>
+              {it.undone ? 'Undone' : '↶ Undo'}
+            </button>
+          )}
         </div>
       );
   }

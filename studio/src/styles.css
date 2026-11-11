@@ -32,7 +32,7 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 .approval { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .approval code { background: #0e0f11; padding: 4px 6px; border-radius: 4px; word-break: break-all; }
 .row { display: flex; gap: 6px; }
-.turn-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; }
+.turn-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; }
 .chat-input { border-top: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .chat-input textarea { background: #0e0f11; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-height: 64px; resize: vertical; font: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }

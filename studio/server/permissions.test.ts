@@ -61,4 +61,22 @@ describe('decideTool', () => {
   it('unknown tools ask', () => {
     expect(decideTool('WebFetch', {}, proj)).toBe('ask');
   });
+  it.each([
+    ['grep -rn "Gear" src', 'allow'],
+    ['ls src/look', 'allow'],
+    ['find src -name "*.tsx"', 'allow'],
+    ['cat studio.json', 'allow'],
+    ['grep -r x /etc', 'ask'],
+    ['find . -delete', 'ask'],
+    ['find src -exec rm {} +', 'ask'],
+    ['cat ../../.ssh/id_rsa', 'ask'],
+    ['grep x src | head', 'ask'],
+    ['ls ~', 'ask'],
+    ['cat link/x.ts', 'ask'],
+    ['cd src && ls', 'ask'],
+    ['cat $(echo a)', 'ask'],
+    ['rm -rf src', 'ask'],
+  ])('bash read-only: %s -> %s', (command, want) => {
+    expect(decideTool('Bash', { command }, proj)).toBe(want);
+  });
 });

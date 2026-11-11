@@ -27,7 +27,7 @@ export type ServerMsg =
   | { type: 'state'; working: boolean; pendingApprovals: PendingApproval[]; turnStartedAt?: number }
   | { type: 'done'; commit: string | null; ok: boolean; seconds: number; files: number }
   | { type: 'error'; message: string }
-  | { type: 'notice'; message: string; reverted?: string[] }
+  | { type: 'notice'; message: string; reverted?: string[]; undone?: string }
   | { type: 'busy'; message: string; working: boolean };
 
 export type PendingApproval = { id: string; tool: string; summary: string };
@@ -182,7 +182,8 @@ export class Session {
   private async undo(commit: string): Promise<void> {
     if (typeof commit !== 'string' || !SHA.test(commit)) throw new Error('Invalid commit id.');
     const r = await this.git.revertTo(commit);
-    if (r.ok) this.o.send({ type: 'notice', message: 'Went back to before that change.', reverted: r.reverted });
+    if (r.ok) this.o.send({ type: 'notice', message: 'Went back to before that change.', reverted: r.reverted, undone: commit });
+    else if ('alreadyUndone' in r) this.o.send({ type: 'error', message: 'That change was already undone.' });
     else this.o.send({ type: 'error', message: `Could not undo: your edits conflict in ${r.conflict.join(', ')}. Nothing was changed.` });
   }
 }
