@@ -20,6 +20,7 @@ import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
 import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTracks';
 import { listSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths } from './skills';
+import { addServer, deleteServer, listMasked, setServerFlags, updateServer } from './mcp';
 import { lfsReady } from './lfs';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
@@ -266,6 +267,39 @@ async function main() {
     const ctx = needProject(res);
     if (!ctx) return;
     await captionChange(res, ctx, `studio: remove ${req.params.lang} captions`, () => removeLanguage(ctx.dir, req.params.lang));
+  });
+  // MCP servers: per-project .studio/mcp.json (gitignored, agent-uneditable). Held like asset changes; secrets are masked.
+  app.get('/api/mcp', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try { res.json({ servers: await listMasked(ctx.dir) }); } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  const mcpChange = async (res: express.Response, ctx: ProjectContext, fn: () => Promise<{ ok: true; value: unknown } | { ok: false; error: string }>) => {
+    await assetChange(res, ctx, async () => {
+      const r = await fn();
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json({ ok: true, server: r.value, servers: await listMasked(ctx.dir) });
+    });
+  };
+  app.post('/api/mcp', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await mcpChange(res, ctx, () => addServer(ctx.dir, req.body));
+  });
+  app.put('/api/mcp/:name', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await mcpChange(res, ctx, () => updateServer(ctx.dir, req.params.name, req.body));
+  });
+  app.post('/api/mcp/:name/flags', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await mcpChange(res, ctx, () => setServerFlags(ctx.dir, req.params.name, { enabled: req.body?.enabled, trusted: req.body?.trusted }));
+  });
+  app.delete('/api/mcp/:name', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await mcpChange(res, ctx, () => deleteServer(ctx.dir, req.params.name));
   });
   app.post('/api/assets/delete', express.json(), async (req, res) => {
     const ctx = needProject(res);
