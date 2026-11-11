@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tag } from '../../shared/tags';
+import type { ApprovalDetail } from '../../server/approvalDetail';
+import { studioToken, WS_UNAUTHORIZED } from '../session';
+import { PROJECT_CHANGED } from '../manifest';
 
 export type ChatItem =
   | { kind: 'user'; text: string; tags: Tag[]; local?: number }
   | { kind: 'assistant'; text: string }
   | { kind: 'tool'; name: string; summary: string }
-  | { kind: 'approval'; id: string; tool: string; summary: string; answer?: boolean }
+  | { kind: 'approval'; id: string; tool: string; summary: string; detail?: ApprovalDetail; answer?: boolean }
   | { kind: 'info'; text: string; error?: boolean }
   | { kind: 'done'; commit: string | null; ok: boolean; seconds: number; files: number; undone?: boolean };
 
@@ -15,19 +18,11 @@ export function tagLabel(t: Tag): string {
   return `${t.start.toFixed(1)}s–${t.end.toFixed(1)}s`;
 }
 
-const TOKEN_KEY = 'studio.token';
-function studioToken(): string {
-  try {
-    const t = new URLSearchParams(location.search).get('token');
-    if (t) sessionStorage.setItem(TOKEN_KEY, t);
-    return t ?? sessionStorage.getItem(TOKEN_KEY) ?? '';
-  } catch { return ''; }
-}
-
 export function useChat() {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const optimistic = useRef<number | null>(null); // local id of the ask bubble awaiting acceptance
   const nextLocal = useRef(1);
@@ -39,8 +34,13 @@ export function useChat() {
     const connect = () => {
       const ws = new WebSocket(`ws://${location.host}/ws?token=${encodeURIComponent(studioToken())}`);
       wsRef.current = ws;
-      ws.onopen = () => setConnected(true);
-      ws.onclose = () => { setConnected(false); if (!closed) timer = setTimeout(connect, 1000); };
+      ws.onopen = () => { setConnected(true); setAuthFailed(false); };
+      ws.onclose = (ev) => {
+        setConnected(false);
+        // A missing/stale token will never work on retry: say what to do instead of "Connecting…" forever.
+        if (ev.code === WS_UNAUTHORIZED) { setAuthFailed(true); return; }
+        if (!closed) timer = setTimeout(connect, 1000);
+      };
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         switch (m.type) {
@@ -48,7 +48,7 @@ export function useChat() {
             setBusy(!!m.working);
             setItems((cur) => {
               const have = new Set(cur.filter((i) => i.kind === 'approval').map((i) => (i as { id: string }).id));
-              const add = (m.pendingApprovals as { id: string; tool: string; summary: string }[])
+              const add = (m.pendingApprovals as { id: string; tool: string; summary: string; detail?: ApprovalDetail }[])
                 .filter((a) => !have.has(a.id)).map((a) => ({ kind: 'approval' as const, ...a }));
               return add.length ? [...cur, ...add] : cur;
             });
@@ -64,12 +64,13 @@ export function useChat() {
             });
             break;
           case 'tool': push({ kind: 'tool', name: m.name, summary: m.summary }); break;
-          case 'approval': optimistic.current = null; push({ kind: 'approval', id: m.id, tool: m.tool, summary: m.summary }); break;
-          case 'done': optimistic.current = null; setBusy(false); push({ kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }); break;
+          case 'approval': optimistic.current = null; push({ kind: 'approval', id: m.id, tool: m.tool, summary: m.summary, detail: m.detail }); break;
+          case 'done': optimistic.current = null; setBusy(false); window.dispatchEvent(new Event(PROJECT_CHANGED)); push({ kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }); break;
           case 'error': push({ kind: 'info', text: m.message, error: true }); setBusy(false); break;
           case 'notice':
             if (m.reverted) {
               setBusy(false);
+              window.dispatchEvent(new Event(PROJECT_CHANGED));
               // The undone turn and every later turn were reverted.
               setItems((cur) => {
                 const at = cur.findIndex((it) => it.kind === 'done' && it.commit === m.undone);
@@ -91,21 +92,35 @@ export function useChat() {
     return () => { closed = true; clearTimeout(timer); wsRef.current?.close(); };
   }, []);
 
-  const send = (msg: unknown) => wsRef.current?.readyState === 1 && wsRef.current.send(JSON.stringify(msg));
+  /** False when the socket is down: nothing was sent. */
+  const send = (msg: unknown): boolean => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== 1) return false;
+    ws.send(JSON.stringify(msg));
+    return true;
+  };
 
   const ask = useCallback((text: string, tags: Tag[]) => {
     const local = nextLocal.current++;
     optimistic.current = local;
     setItems((cur) => [...cur, { kind: 'user', text, tags, local }]);
     setBusy(true);
-    send({ type: 'ask', text, tags });
+    if (!send({ type: 'ask', text, tags })) {
+      setBusy(false);
+      setItems((cur) => [...cur.filter((it) => !(it.kind === 'user' && it.local === local)), { kind: 'info', text: 'Not connected to Studio, so your message was not sent.', error: true }]);
+    }
   }, []);
   const approve = useCallback((id: string, allow: boolean) => {
+    // Never mark the card answered unless the answer actually left: otherwise the server waits on a card the user
+    // believes is done. The card stays pending and the answer can be repeated once the socket is back.
+    if (!send({ type: 'approve', id, allow })) {
+      setItems((cur) => [...cur, { kind: 'info', text: 'Not connected to Studio, so your answer was not sent. Wait for it to reconnect and answer again.', error: true }]);
+      return;
+    }
     setItems((cur) => cur.map((it) => (it.kind === 'approval' && it.id === id ? { ...it, answer: allow } : it)));
-    send({ type: 'approve', id, allow });
   }, []);
   const cancel = useCallback(() => { send({ type: 'cancel' }); }, []);
   const undo = useCallback((commit: string) => { setBusy(true); send({ type: 'undo', commit }); }, []);
 
-  return { items, busy, connected, ask, approve, undo, cancel };
+  return { items, busy, connected, authFailed, ask, approve, undo, cancel };
 }

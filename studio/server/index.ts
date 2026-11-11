@@ -14,7 +14,9 @@ import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from '.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studioDir = path.resolve(here, '..');
 const projectDir = path.resolve(studioDir, process.env.STUDIO_PROJECT ?? '../projects/escalator');
+const WS_UNAUTHORIZED = 4401;
 const PORT = Number(process.env.STUDIO_PORT ?? 5179);
+const PREVIEW_PORT = Number(process.env.STUDIO_PREVIEW_PORT ?? PORT + 1);
 const HOST = process.env.STUDIO_HOST || '127.0.0.1';
 
 async function main() {
@@ -75,12 +77,28 @@ async function main() {
     res.type('text/plain').send(srt);
   });
 
+  app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}` }));
+
   app.use(vite.middlewares);
+
+  // The sandboxed preview: project code is bundled and run ONLY here, on its own origin (port). This server has
+  // no auth, API or WebSocket of Studio; the shell frames it with sandbox="allow-scripts" (opaque origin).
+  const previewApp = express();
+  const previewServer = http.createServer(previewApp);
+  const previewVite = await createVite({
+    configFile: path.join(studioDir, 'vite.preview.config.ts'),
+    server: { middlewareMode: true, hmr: { server: previewServer } },
+    appType: 'spa',
+  });
+  previewApp.use(previewVite.middlewares);
 
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/ws')) return; // Vite HMR upgrades are handled by Vite itself
-    if (!auth.checkUpgrade(req)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return; }
+    if (!auth.checkOrigin(req)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return; }
+    // Same-origin page with a missing/stale token: accept, then close with 4401 so the UI can say what to do
+    // (a plain 403 looks like "Connecting…" forever). Nothing is sent to an unauthenticated socket.
+    if (!auth.checkUpgrade(req)) { wss.handleUpgrade(req, socket, head, (ws) => ws.close(WS_UNAUTHORIZED, 'unauthorized')); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   const repoDir = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: projectDir, encoding: 'utf8' }).trim();
@@ -110,13 +128,15 @@ async function main() {
     stopping = true;
     session.handle({ type: 'cancel' }).catch(() => {});
     await render.dispose();
+    await Promise.allSettled([vite.close(), previewVite.close()]);
     process.exit(0);
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
   process.on('exit', () => render.killNow());
 
-  server.listen(PORT, HOST, () => console.log(`Studio on ${auth.url} (project: ${projectDir})`));
+  previewServer.listen(PREVIEW_PORT, HOST);
+  server.listen(PORT, HOST, () => console.log(`Studio: open ${auth.url}\nProject: ${projectDir}\nSandboxed preview on http://127.0.0.1:${PREVIEW_PORT} (separate origin, framed by Studio)`));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

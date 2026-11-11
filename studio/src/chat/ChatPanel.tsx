@@ -1,6 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTags } from '../tags/store';
 import { tagLabel, useChat, type ChatItem } from './useChat';
+import { AUTH_MESSAGE } from '../session';
+import type { ApprovalDetail } from '../../server/approvalDetail';
+
+/** The complete content of what will run or change, scrollable, never truncated. */
+const Detail: React.FC<{ d: ApprovalDetail }> = ({ d }) => {
+  const warn = d.sensitive && <div className="approval-warn">This changes a project script or package file. Read all of it.</div>;
+  if (d.kind === 'bash') return <>{warn}<pre className="approval-full" aria-label="Command">{d.command}</pre></>;
+  if (d.kind === 'write') return <>{warn}<div className="muted">Write {d.file} with this content:</div><pre className="approval-full" aria-label="New file content">{d.content}</pre></>;
+  if (d.kind === 'edit') {
+    return (
+      <>
+        {warn}
+        <div className="muted">Edit {d.file}</div>
+        {d.edits.map((e, i) => (
+          <pre key={i} className="approval-full diff" aria-label="Change">
+            {e.old.split('\n').map((l, j) => <div key={`o${j}`} className="del">{`- ${l}`}</div>)}
+            {e.new.split('\n').map((l, j) => <div key={`n${j}`} className="add">{`+ ${l}`}</div>)}
+          </pre>
+        ))}
+      </>
+    );
+  }
+  return <>{warn}<pre className="approval-full">{d.json}</pre></>;
+};
 
 const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boolean): void; undo(c: string): void }> = ({ it, busy, approve, undo }) => {
   switch (it.kind) {
@@ -18,6 +42,7 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
         <div className="approval">
           <div><b>{it.tool}</b> needs your approval</div>
           <code>{it.summary}</code>
+          {it.detail && <Detail d={it.detail} />}
           {it.answer === undefined
             ? <div className="row"><button className="on" onClick={() => approve(it.id, true)}>Approve</button><button onClick={() => approve(it.id, false)}>Deny</button></div>
             : <div className="muted">{it.answer ? 'Approved' : 'Denied'}</div>}
@@ -39,7 +64,7 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
 };
 
 export const ChatPanel: React.FC = () => {
-  const { items, busy, connected, ask, approve, undo, cancel } = useChat();
+  const { items, busy, connected, authFailed, ask, approve, undo, cancel } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -56,6 +81,7 @@ export const ChatPanel: React.FC = () => {
   return (
     <div className="chat-panel">
       <div className="chat-list">
+        {authFailed && <div className="msg info error" role="alert">{AUTH_MESSAGE}</div>}
         {items.length === 0 && <p className="muted">Click parts in the preview to tag them, then describe the change.</p>}
         {items.map((it, i) => <Item key={i} it={it} busy={busy} approve={approve} undo={undo} />)}
         {busy && <div className="working"><span className="spinner" /> Claude is working… <button onClick={cancel}>Stop</button></div>}
@@ -69,7 +95,7 @@ export const ChatPanel: React.FC = () => {
         )}
         <textarea
           value={text}
-          placeholder={connected ? 'Describe the change…' : 'Connecting…'}
+          placeholder={connected ? 'Describe the change…' : authFailed ? AUTH_MESSAGE : 'Connecting…'}
           disabled={!connected}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}

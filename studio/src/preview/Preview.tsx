@@ -1,82 +1,102 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Player } from '@remotion/player';
-import type { HoverEvent, PickEvent, Quality } from '@studio/contract';
-import { Video } from '@project';
-import { useManifest } from '../manifest';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { PickEvent, Quality } from '@studio/contract';
+import { useManifest, usePreviewOrigin } from '../manifest';
 import { usePlayerInternal } from './usePlayer';
 import { Controls } from './Controls';
 import { RenderControls, StillOverlay } from '../render/RenderControls';
+import { partText } from '../tags/partTag';
+import { parseFromPreview, post, type FromPreview } from '../../shared/bridge';
 
 type Props = { quality?: Quality; editor?: boolean; onPick?: (e: PickEvent) => void };
 
 /** Test hooks (window.__studio*) only exist with ?debug=1. */
 const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
 
+/** The preview is served on another origin (port) and sandboxed without allow-same-origin: no token, no cookie, no /api or WS. */
 const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPick }) => {
   const m = useManifest();
-  const { playerRef, frameRef, rate, loop, sync } = usePlayerInternal();
-  const initialFrame = useRef(frameRef.current).current; // captured once per Preview mount
+  const previewOrigin = usePreviewOrigin();
+  const { sendRef, frameRef, rateRef, loopRef, sync } = usePlayerInternal();
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
-  const tip = useRef<HTMLDivElement>(null);
-  // Hover is handled imperatively (DOM only) so it never re-renders the Player.
-  const onHover = useCallback((h: HoverEvent | null) => {
-    const el = tip.current;
-    if (!el) return;
-    const label = h ? (m.parts.find((p) => p.id === h.partId)?.label ?? h.partId) : '';
-    el.textContent = h ? (h.instance !== undefined ? `${label} #${h.instance}` : label) : '';
-    el.style.display = h ? 'block' : 'none';
-    if (box.current) box.current.style.cursor = h ? 'pointer' : '';
-  }, [m]);
-  const onMove = (e: React.PointerEvent) => {
-    const el = tip.current;
-    const r = box.current?.getBoundingClientRect();
-    if (el && r && el.style.display === 'block') el.style.transform = `translate(${e.clientX - r.left + 14}px, ${e.clientY - r.top + 16}px)`;
-  };
-  const inputProps = useMemo(
-    () => ({ editor, quality, onPick: (e: PickEvent) => onPickRef.current?.(e), onHover: editor ? onHover : undefined }),
-    [editor, quality, onHover],
-  );
+  const mRef = useRef(m);
+  mRef.current = m;
+  const settings = useRef({ quality, editor });
+  settings.current = { quality, editor };
+
+  const src = useMemo(() => {
+    const u = new URL(previewOrigin);
+    // Always a different host name than the shell's, so even cookies cannot be shared.
+    u.hostname = location.hostname === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+    u.searchParams.set('parent', location.origin);
+    if (DEBUG) u.searchParams.set('debug', '1');
+    return u.href;
+  }, [previewOrigin]);
 
   useEffect(() => {
-    const p = playerRef.current;
-    if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => sync({ frame: e.detail.frame });
-    const onPlay = () => sync({ playing: true });
-    const onPause = () => sync({ playing: false });
-    p.addEventListener('frameupdate', onFrame);
-    p.addEventListener('play', onPlay);
-    p.addEventListener('pause', onPause);
-    p.addEventListener('ended', onPause);
-    if (DEBUG) (window as unknown as { __studioPlayer?: unknown }).__studioPlayer = p;
-    return () => {
-      p.removeEventListener('frameupdate', onFrame);
-      p.removeEventListener('play', onPlay);
-      p.removeEventListener('pause', onPause);
-      p.removeEventListener('ended', onPause);
+    const send = (msg: Parameters<typeof post>[1]) => {
+      const w = frame.current?.contentWindow;
+      // A sandboxed (opaque-origin) document can only be addressed with '*'. Commands carry no secrets.
+      if (w) post(w, msg, '*');
     };
-  }, [playerRef, sync]);
+    sendRef.current = send;
+    const hideTip = () => { if (tip.current) { tip.current.style.display = 'none'; tip.current.textContent = ''; } };
+    // Debug proxy, exposed once the Player inside the iframe reported in (so scripts never seek into the void).
+    const exposeDebug = () => {
+      if (!DEBUG) return;
+      (window as unknown as { __studioPlayer?: unknown }).__studioPlayer = {
+        seekTo: (f: number) => send({ type: 'seek', frame: f }),
+        play: () => send({ type: 'play' }), pause: () => send({ type: 'pause' }),
+        getCurrentFrame: () => frameRef.current,
+      };
+    };
+    const onMessage = (ev: MessageEvent) => {
+      // Sandboxed documents have the opaque origin "null"; the source window pins it to OUR iframe.
+      if (ev.source !== frame.current?.contentWindow || ev.origin !== 'null') return;
+      const man = mRef.current;
+      const msg: FromPreview | null = parseFromPreview(ev.data, { durationInFrames: man.durationInFrames, partIds: new Set(man.parts.map((p) => p.id)) });
+      if (!msg) return;
+      switch (msg.type) {
+        case 'ready':
+          send({ type: 'init', frame: frameRef.current, rate: rateRef.current, loop: loopRef.current, ...settings.current });
+          break;
+        case 'state': sync({ frame: msg.frame, playing: msg.playing }); exposeDebug(); break;
+        case 'pick': onPickRef.current?.(msg.event); break;
+        case 'hover': {
+          const el = tip.current;
+          if (!el) break;
+          if (!msg.event) { hideTip(); break; }
+          el.textContent = partText(man, msg.event.partId, msg.event.instance);
+          el.style.display = 'block';
+          el.style.transform = `translate(${msg.x + 14}px, ${msg.y + 16}px)`;
+          break;
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      sendRef.current = null;
+      if (DEBUG) delete (window as unknown as { __studioPlayer?: unknown }).__studioPlayer;
+    };
+  }, [sendRef, frameRef, rateRef, loopRef, sync]);
+
+  useEffect(() => { sendRef.current?.({ type: 'quality', quality }); }, [quality, sendRef]);
 
   return (
     <div className="preview">
-      <div className="preview-stage" ref={box} onPointerMove={onMove}>
+      <div className="preview-stage" ref={box}>
         <div className="hover-tip" ref={tip} />
-        <Player
-          ref={playerRef}
-          component={Video}
-          inputProps={inputProps}
-          compositionWidth={m.width}
-          compositionHeight={m.height}
-          fps={m.fps}
-          durationInFrames={m.durationInFrames}
-          initialFrame={initialFrame}
-          playbackRate={rate}
-          loop={loop}
-          controls={false}
-          clickToPlay={false}
-          acknowledgeRemotionLicense
-          style={{ width: '100%', height: '100%' }}
+        <iframe
+          ref={frame}
+          className="preview-frame"
+          title="Preview"
+          src={src}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
         />
         <StillOverlay />
       </div>

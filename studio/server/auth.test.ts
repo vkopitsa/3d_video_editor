@@ -21,6 +21,17 @@ describe('auth', () => {
   it('rejects a foreign Host (DNS rebinding)', () => {
     expect(a.checkUpgrade(req('/ws?token=tok', { host: 'evil.example' }))).toBe(false);
   });
+  it('rejects the preview origin and sandboxed (null) origins on WS and API, even with token and cookie', () => {
+    for (const origin of ['null', 'http://127.0.0.1:5180', 'http://localhost:5180']) {
+      expect(a.checkUpgrade(req('/ws?token=tok', { origin }))).toBe(false);
+      expect(a.checkApi(req('/api/manifest', { cookie: 'studio_token=tok', 'x-studio-token': 'tok', origin }))).toBe(false);
+      expect(a.checkOrigin(req('/ws', { origin }))).toBe(false);
+    }
+  });
+  it('checkOrigin ignores the token (used to tell a stale token from a hostile page)', () => {
+    expect(a.checkOrigin(req('/ws', { origin: 'http://localhost:5179' }))).toBe(true);
+    expect(a.checkOrigin(req('/ws', { origin: 'http://localhost:5179', host: 'evil.example' }))).toBe(false);
+  });
   it('protects /api via cookie or header', () => {
     expect(a.checkApi(req('/api/manifest'))).toBe(false);
     expect(a.checkApi(req('/api/manifest', { cookie: 'studio_token=tok' }))).toBe(true);

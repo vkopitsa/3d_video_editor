@@ -1,7 +1,7 @@
 import React from 'react';
 import { PlayerProvider } from './preview/usePlayer';
 import { Preview } from './preview/Preview';
-import { useManifest } from './manifest';
+import { ManifestProvider, useManifest } from './manifest';
 import { ChatPanel } from './chat/ChatPanel';
 import { Timeline } from './timeline/Timeline';
 import { Layers } from './layers/Layers';
@@ -10,7 +10,7 @@ import { addTag } from './tags/store';
 import { makePartTag } from './tags/partTag';
 import type { PickEvent } from '@studio/contract';
 
-export const App: React.FC = () => {
+const Shell: React.FC = () => {
   const m = useManifest();
   return (
     <PlayerProvider>
@@ -26,3 +26,5 @@ export const App: React.FC = () => {
     </PlayerProvider>
   );
 };
+
+export const App: React.FC = () => <ManifestProvider><Shell /></ManifestProvider>;

@@ -1,4 +1,5 @@
-// Headless check (server must be running). Env: FRAME (default 0), WAIT ms, FPS=1, RELOAD=1, REMOUNT=1, SOFTWARE=1, URL.
+// Headless check (server must be running; URL must carry ?token=...). The Player is in a sandboxed iframe on another port;
+// window.__studioPlayer in the shell is a bridge proxy (seekTo/getCurrentFrame). Env: FRAME (default 0), WAIT ms, FPS=1, RELOAD=1, REMOUNT=1, SOFTWARE=1, URL.
 import { chromium } from 'playwright-core';
 const GPU_ARGS = ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'];
 const SOFT_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
@@ -20,7 +21,9 @@ if (process.env.REMOUNT) {
   console.log('after Preview-only remount: frame', f, 'stored', s, f === frame && Number(s) === frame ? 'OK' : 'FAIL');
 }
 if (process.env.FPS) {
-  const n = await page.evaluate(() => new Promise((res) => {
+  // The Player lives in the sandboxed iframe: measure inside it.
+  const inner = page.frames().find((f) => f !== page.mainFrame());
+  const n = await inner.evaluate(() => new Promise((res) => {
     const p = window.__studioPlayer; let c = 0;
     const h = () => c++; p.addEventListener('frameupdate', h); p.play();
     setTimeout(() => { p.pause(); p.removeEventListener('frameupdate', h); res(c); }, 5000);

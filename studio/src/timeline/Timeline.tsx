@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useManifest } from '../manifest';
+import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
@@ -16,7 +17,7 @@ function useSubtitles(): Cue[] {
   useEffect(() => {
     if (!m.subtitles) return;
     let live = true;
-    fetch('/api/subtitles').then((r) => (r.ok ? r.text() : '')).then((t) => live && setCues(parseSrt(t))).catch(() => {});
+    api('/api/subtitles').then((r) => (r.ok ? r.text() : '')).then((t) => live && setCues(parseSrt(t))).catch(() => {});
     return () => { live = false; };
   }, [m.subtitles]);
   return cues;
