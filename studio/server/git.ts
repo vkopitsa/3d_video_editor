@@ -30,7 +30,7 @@ export class GitUndo {
     if (!(await this.scopeDirty())) return null;
     await this.git('add', '--', this.scopeDir);
     // pathspec commit: only scope paths, even if something else is staged.
-    await this.git('commit', '-m', message, '--', this.scopeDir);
+    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', this.scopeDir);
     return this.head();
   }
 

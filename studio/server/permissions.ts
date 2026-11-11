@@ -28,7 +28,7 @@ function insideRel(projectDir: string, p: string): string | null {
   const abs = realish(path.isAbsolute(p) ? p : path.join(projectDir, p));
   const rel = path.relative(root, abs);
   if (rel === '' ) return '';
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  if (rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return null;
   return rel.split(path.sep).join('/');
 }
 
@@ -45,7 +45,7 @@ const BASH_ALLOWED = [
   new RegExp(`^npm (?:-w ${WS} )?run still -- ${ARG}(?: ${ARG})*(?: -w ${WS})?$`),
   new RegExp(`^npm (?:-w ${WS} )?test(?: -w ${WS})?$`),
 ];
-const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]/;
+const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]|\.\.|(?:^|[ =])\/|~/;
 
 export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string): Decision {
   if (tool === 'Bash') {
@@ -56,14 +56,25 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
   const isEdit = EDIT_TOOLS.has(tool);
   if (!isEdit && !READ_TOOLS.has(tool)) return 'ask';
 
+  // Glob `pattern` / Grep `glob` carry a location too: no absolute, `~` or `..` escapes.
+  for (const f of ['pattern', 'glob'] as const) {
+    const v = input[f];
+    if (tool === 'Glob' || (tool === 'Grep' && f === 'glob')) {
+      if (typeof v === 'string' && (path.isAbsolute(v) || v.startsWith('~') || v.split(/[\\/]/).includes('..'))) return 'deny';
+    }
+  }
+
   let decision: Decision = 'allow';
+  let hasPath = false;
   for (const f of PATH_FIELDS) {
     const v = input[f];
     if (v === undefined) continue;
+    hasPath = true;
     if (typeof v !== 'string') return 'deny';
     const rel = insideRel(projectDir, v);
     if (rel === null) return 'deny';
     if (isEdit && isProtected(rel)) decision = 'ask';
   }
+  if (isEdit && !hasPath) return 'ask';
   return decision;
 }

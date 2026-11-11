@@ -34,6 +34,19 @@ describe('decideTool', () => {
     expect(decideTool('Glob', { pattern: '**/*.tsx' }, proj)).toBe('allow');
     expect(decideTool('Grep', { pattern: 'x', path: 'src' }, proj)).toBe('allow');
   });
+  it('denies Glob/Grep pattern escapes', () => {
+    expect(decideTool('Glob', { pattern: '/home/**' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: '../../**' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: 'src/../../**' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', glob: '../../**' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', path: '/etc' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: 'src/**/*.tsx' }, proj)).toBe('allow');
+    expect(decideTool('Grep', { pattern: '/abs-looking-regex', glob: '*.tsx' }, proj)).toBe('allow');
+  });
+  it('edit without a path asks; ..foo is a legit name', () => {
+    expect(decideTool('Edit', {}, proj)).toBe('ask');
+    expect(decideTool('Write', { file_path: '..foo.ts' }, proj)).toBe('allow');
+  });
   it('bash allowlist', () => {
     const b = (command: string) => decideTool('Bash', { command }, proj);
     expect(b('npm run typecheck')).toBe('allow');
@@ -42,7 +55,7 @@ describe('decideTool', () => {
     expect(b('npm run typecheck -w projects/escalator')).toBe('allow');
     expect(b('npm -w projects/escalator test')).toBe('allow');
     for (const c of ['npm install x', 'rm -rf /', 'git push', 'npm run typecheck; rm -rf x', 'npm test && ls',
-      'npm test | cat', 'npm run still -- `id`', 'npm run still -- $(id)', 'npm run render'])
+      'npm test | cat', 'npm run still -- `id`', 'npm run still -- $(id)', 'npm run render', 'npm run still -- --out=/home/u/x.png', 'npm run still -- ../../x'])
       expect(b(c)).toBe('ask');
   });
   it('unknown tools ask', () => {

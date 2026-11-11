@@ -22,19 +22,20 @@ export function buildPrompt(
   sources: Record<string, Source>,
 ): string {
   const scene = (id: string) => manifest.scenes.find((s) => s.id === id);
+  const one = (x: string) => x.replace(/\s+/g, ' ');
   const lines = tags.map((t) => {
     if (t.kind === 'part') {
       const src = sources[t.partId];
       const sc = scene(t.sceneId);
       return (
-        `- Part "${t.label}" (${t.partId})` +
+        `- Part "${one(t.label)}" (${t.partId})` +
         (t.instance !== undefined ? `, instance ${t.instance}` : '') +
         `, at ${mmss(t.time)} (frame ${t.frame})` +
         `, scene ${t.sceneId}` + (sc ? ` ${sc.start}–${sc.end}s` : '') +
         `, source ${src ? `${src.file}:${src.line}` : 'unknown'}`
       );
     }
-    if (t.kind === 'scene') return `- Scene "${t.label}" (${t.sceneId}), ${t.start}–${t.end}s`;
+    if (t.kind === 'scene') return `- Scene "${one(t.label)}" (${t.sceneId}), ${t.start}–${t.end}s`;
     return `- Time range ${t.start}–${t.end}s (${mmss(t.start)}–${mmss(t.end)})`;
   });
   const parts = [text, ''];
