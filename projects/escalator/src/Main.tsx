@@ -474,7 +474,7 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
         <group position={[7.6, ay, 0]}>
           <mesh rotation={[aMotor, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.17, 0.17, 0.03, 28]} />
-            <M c="#c0392b" h={hBrake} metal={0.6} rough={0.3} />
+            <M c="#a53125" h={hBrake} metal={0.6} rough={0.3} />
           </mesh>
           <mesh rotation={[aMotor, 0, 0]}>
             <boxGeometry args={[0.035, 0.3, 0.04]} />
