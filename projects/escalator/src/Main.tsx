@@ -360,7 +360,7 @@ const Shell: React.FC<{ clad: number }> = ({ clad }) => {
 };
 
 // ---------- drive ----------
-const Gear: React.FC<{ r: number; teeth: number; w?: number; c?: string; h?: number; sharp?: boolean }> = ({ r, teeth, w = 0.04, c = "#d9822b", h = 0, sharp = false }) => (
+const Gear: React.FC<{ r: number; teeth: number; w?: number; c?: string; h?: number }> = ({ r, teeth, w = 0.04, c = "#d9822b", h = 0 }) => (
   <group>
     <mesh rotation={[Math.PI / 2, 0, 0]}>
       <cylinderGeometry args={[r, r, w, 32]} />
@@ -368,23 +368,6 @@ const Gear: React.FC<{ r: number; teeth: number; w?: number; c?: string; h?: num
     </mesh>
     {Array.from({ length: teeth }).map((_, k) => {
       const a = (k * 2 * Math.PI) / teeth;
-      if (sharp) {
-        // Pointed triangular tooth: wide base on the rim, tip pointing outward.
-        const baseHalf = Math.max(0.0125, (Math.PI * r) / teeth / 2) * 0.95;
-        const x0 = r * 0.9;
-        const tip = r + Math.max(0.045, r * 0.3);
-        const shape = new THREE.Shape();
-        shape.moveTo(x0, -baseHalf);
-        shape.lineTo(tip, 0);
-        shape.lineTo(x0, baseHalf);
-        shape.closePath();
-        return (
-          <mesh key={k} rotation={[0, 0, a]} position={[0, 0, -w / 2]}>
-            <extrudeGeometry args={[shape, { depth: w, bevelEnabled: false }]} />
-            <M c={c} h={h} metal={0.45} rough={0.4} />
-          </mesh>
-        );
-      }
       return (
         <mesh key={k} position={[Math.cos(a) * r, Math.sin(a) * r, 0]} rotation={[0, 0, a]}>
           <boxGeometry args={[Math.max(0.03, r * 0.25), Math.max(0.025, (Math.PI * r) / teeth), w]} />
@@ -533,7 +516,7 @@ const DriveUnit: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
         <group rotation={[0, 0, aMain]}>
           <Part id="main-drive-sprocket">
             <group position={[0, 0, zDC]}>
-              <Gear r={rBig} teeth={22} h={Math.max(hDC, hSp)} sharp />
+              <Gear r={rBig} teeth={22} h={Math.max(hDC, hSp)} />
             </group>
           </Part>
           <Part id="handrail-drive-sprocket">
