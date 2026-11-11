@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+out/
+chunks/
+renders/
+*.mp4
+*.mov
+.superpowers/
+.DS_Store
+*.log
