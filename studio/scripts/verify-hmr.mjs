@@ -1,4 +1,4 @@
-// Usage: FRAME=<n> node verify-hmr.mjs <file> <search> <replace>
+// Usage: URL=<shell url with ?token=> FRAME=<n> node verify-hmr.mjs <file> <search> <replace>
 // Seeks to FRAME, edits <file> (search -> replace), expects the frame to survive HMR and reload; reverts the file.
 // Set BREAK=1 to replace with a syntax error instead and check the Vite error overlay, then fix and check the frame.
 import { chromium } from 'playwright-core';
@@ -8,8 +8,10 @@ const frame = Number(process.env.FRAME ?? 100);
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
 const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
 const cur = () => page.evaluate(() => window.__studioPlayer?.getCurrentFrame());
-const overlay = () => page.evaluate(() => !!document.querySelector('vite-error-overlay'));
-await page.goto('http://localhost:5179/?debug=1');
+// The project runs in the sandboxed preview iframe, so HMR and the Vite error overlay live there.
+const overlay = () => (page.frames().find((f) => f !== page.mainFrame()))?.evaluate(() => !!document.querySelector('vite-error-overlay'));
+const u = new URL(process.env.URL ?? 'http://localhost:5179/'); u.searchParams.set('debug', '1');
+await page.goto(u.href);
 await page.waitForFunction(() => window.__studioPlayer, null, { timeout: 60000 });
 await page.evaluate((f) => window.__studioPlayer.seekTo(f), frame);
 await page.waitForTimeout(3000);

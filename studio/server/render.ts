@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { readFile, mkdir } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -15,14 +15,49 @@ export type RenderOptions = {
   send: (m: RenderMsg) => void;
   /** Reason a render/still cannot start now (e.g. an agent turn is running), else null. */
   externalBusy?: () => string | null;
+  /** Clock for output names (tests). */
+  now?: () => Date;
 };
 
 export type StartResult = { ok: true } | { ok: false; busy: string };
 export type StillResult = { ok: true; file: string } | { ok: false; busy?: string; error?: string };
 
-const SCRIPT_NAME = /^[A-Za-z0-9:_.-]+$/;
 const FRAMES = /^\d+-\d+$/;
 const TAIL_BYTES = 4000;
+
+/** Fixed npm script names: never read from studio.json, which the agent can edit without approval. */
+const SCRIPTS = { render: 'render', still: 'still' } as const;
+const LOCK_FILE = 'renders/.render.lock';
+
+type Lock = { pid: number; out?: string; startedAt?: string | number }; // render.mjs writes an ISO string
+
+/** The live process holding the CLI render lock (`renders/.render.lock`, JSON {pid,out,startedAt}), or null if absent/stale/malformed. */
+export async function liveRenderLock(projectDir: string): Promise<Lock | null> {
+  let l: Lock;
+  try { l = JSON.parse(await readFile(path.join(projectDir, LOCK_FILE), 'utf8')); } catch { return null; }
+  if (!l || !Number.isInteger(l.pid) || l.pid <= 0) return null;
+  try { process.kill(l.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EPERM') return null; }
+  return l;
+}
+
+/** Every descendant pid of `root` (Chrome etc. may have left the process group). Best effort. */
+function descendants(root: number): number[] {
+  try {
+    const kids = new Map<number, number[]>();
+    for (const line of execFileSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' }).split('\n')) {
+      const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+      if (Number.isInteger(pid) && Number.isInteger(ppid)) kids.set(ppid, [...(kids.get(ppid) ?? []), pid]);
+    }
+    const out: number[] = [];
+    for (const q = [root]; q.length;) for (const k of kids.get(q.pop()!) ?? []) { out.push(k); q.push(k); }
+    return out;
+  } catch { return []; }
+}
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const sigAll = (pid: number, others: number[], sig: NodeJS.Signals) => {
+  try { process.kill(-pid, sig); } catch { /* group gone */ }
+  for (const o of others) try { process.kill(o, sig); } catch { /* gone */ }
+};
 
 export const stillRelPath = (frame: number) => `out/studio-still-${frame}.png`;
 
@@ -58,13 +93,6 @@ export class RenderManager {
 
   state(): RenderMsg {
     return { type: 'render-state', running: this.job?.kind ?? null, ...this.progress, startedAt: this.job?.startedAt };
-  }
-
-  private async scriptName(kind: 'render' | 'still'): Promise<string> {
-    const m = JSON.parse(await readFile(path.join(this.o.projectDir, 'studio.json'), 'utf8'));
-    const name = m.scripts?.[kind];
-    if (typeof name !== 'string' || !SCRIPT_NAME.test(name)) throw new Error(`studio.json has no valid "${kind}" script.`);
-    return name;
   }
 
   private exec(kind: 'render' | 'still', script: string, args: string[], onProgress?: (d: number, t: number) => void): Promise<Outcome> {
@@ -115,9 +143,14 @@ export class RenderManager {
         if (!FRAMES.test(opts.frames)) throw new Error('Frames must look like 0-299.');
         args.push(`--frames=${opts.frames}`);
       }
-      const script = await this.scriptName('render');
+      const lock = await liveRenderLock(this.o.projectDir);
+      if (lock) return { ok: false, busy: `Another render is already rendering${lock.out ? ` to ${lock.out}` : ''} (process ${lock.pid}). Wait for it to finish, or stop it, then try again.` };
+      // Studio-only output: the CLI's default output, work dir and bundle stay untouched.
+      const stamp = (this.o.now?.() ?? new Date()).toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-');
+      const name = opts.frames !== undefined ? `studio-frames-${opts.frames}-${stamp}` : `studio-${stamp}`;
+      args.push(`--out=renders/${name}.mp4`);
       this.progress = { done: 0, total: 0 };
-      p = this.exec('render', script, args, (done, total) => {
+      p = this.exec('render', SCRIPTS.render, args, (done, total) => {
         this.progress = { done, total };
         this.o.send({ type: 'render-progress', done, total });
       });
@@ -142,9 +175,8 @@ export class RenderManager {
     const rel = stillRelPath(frame);
     let p: Promise<Outcome>;
     try {
-      const script = await this.scriptName('still');
       await mkdir(path.join(this.o.projectDir, 'out'), { recursive: true });
-      p = this.exec('still', script, [`--frame=${frame}`, '--quality=final', `--out=${rel}`]);
+      p = this.exec('still', SCRIPTS.still, [`--frame=${frame}`, '--quality=final', `--out=${rel}`]);
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     } finally {
@@ -157,35 +189,38 @@ export class RenderManager {
     return { ok: false, error: `${r.failed ?? `The still failed (exit ${r.code}).`}${r.stderr ? `\n${r.stderr}` : ''}` };
   }
 
-  /** Kills only the process group this manager spawned. */
+  /** Kills only the process group this manager spawned (plus any descendants that left it, such as Chrome). */
   cancel(): void {
     const j = this.job;
     if (!j || j.cancelled || j.child.pid === undefined) return;
     j.cancelled = true;
     const pid = j.child.pid;
-    const kill = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { /* already gone */ } };
-    kill('SIGTERM');
-    setTimeout(() => { if (this.job === j) kill('SIGKILL'); }, 5000).unref();
+    const kids = descendants(pid);
+    sigAll(pid, kids, 'SIGTERM');
+    setTimeout(() => { if (this.job === j) sigAll(pid, [...kids, ...descendants(pid)], 'SIGKILL'); }, 5000).unref();
   }
 
-  /** Shutdown: kill the running job's process group and wait (briefly) for it to end. */
+  /**
+   * Shutdown: SIGTERM the job's process group so Remotion can close Chrome itself, wait up to ~8 s for it to
+   * end, then SIGKILL the group and every descendant (Chrome runs in its own process group).
+   */
   async dispose(): Promise<void> {
     const j = this.job;
     if (!j || j.child.pid === undefined) return;
     j.cancelled = true;
     const pid = j.child.pid;
-    const kill = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { /* already gone */ } };
+    const kids = new Set(descendants(pid));
     const closed = new Promise<void>((r) => j.child.once('close', () => r()));
-    kill('SIGTERM');
-    const timer = setTimeout(() => kill('SIGKILL'), 2000);
-    await Promise.race([closed, new Promise<void>((r) => setTimeout(r, 4000).unref())]);
-    clearTimeout(timer);
-    kill('SIGKILL'); // stragglers in the group (the leader may be gone already)
+    sigAll(pid, [...kids], 'SIGTERM');
+    await Promise.race([closed, new Promise<void>((r) => setTimeout(r, 8000).unref())]);
+    // The leader is gone: give its Chrome a moment to exit on its own, then kill what is left.
+    for (let i = 0; i < 15 && [...kids].some(alive); i++) await new Promise((r) => setTimeout(r, 100));
+    sigAll(pid, [...new Set([...kids, ...descendants(pid)])].filter(alive), 'SIGKILL');
   }
 
   /** Last-resort synchronous kill for process 'exit'. */
   killNow(): void {
     const pid = this.job?.child.pid;
-    if (pid !== undefined) try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ }
+    if (pid !== undefined) sigAll(pid, descendants(pid), 'SIGKILL');
   }
 }

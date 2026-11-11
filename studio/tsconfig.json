@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noEmit": true, "skipLibCheck": true,
     "types": ["node", "vite/client"], "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["server", "shared", "src", "vite.config.ts"]
+  "include": ["server", "shared", "src", "preview", "vite.config.ts", "vite.preview.config.ts"]
 }

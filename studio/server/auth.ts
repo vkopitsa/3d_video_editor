@@ -24,6 +24,8 @@ export function makeAuth(port: number, token: string = process.env.STUDIO_TOKEN 
   return {
     token,
     url: `http://localhost:${port}/?token=${token}`,
+    /** Origin/Host allowlist only (no token). */
+    checkOrigin: originOk,
     /** WebSocket upgrade: token in the URL (or cookie) AND a same-origin Origin when one is sent. */
     checkUpgrade: (req: Req): boolean => originOk(req) && (eq(query(req)) || eq(cookie(req))),
     /** /api/*: cookie or x-studio-token header. */

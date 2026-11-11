@@ -1,3 +1,4 @@
+import { api, studioToken, WS_UNAUTHORIZED } from '../session';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export type RenderUi = {
@@ -18,16 +19,14 @@ export type RenderUi = {
 
 const Ctx = createContext<RenderUi | null>(null);
 
-const TOKEN_KEY = 'studio.token';
-const token = () => { try { return sessionStorage.getItem(TOKEN_KEY) ?? new URLSearchParams(location.search).get('token') ?? ''; } catch { return ''; } };
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; data: Record<string, string> }> {
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-studio-token': token() },
-    body: JSON.stringify(body),
-  });
-  return { ok: r.ok, data: await r.json().catch(() => ({})) };
+  try {
+    const r = await api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { ok: r.ok, data: await r.json().catch(() => ({})) };
+  } catch (e) {
+    return { ok: false, data: { error: e instanceof Error ? e.message : String(e) } };
+  }
 }
 
 export const RenderProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -42,9 +41,9 @@ export const RenderProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let closed = false;
     let timer: ReturnType<typeof setTimeout>;
     const connect = () => {
-      const ws = new WebSocket(`ws://${location.host}/ws?token=${encodeURIComponent(token())}`);
+      const ws = new WebSocket(`ws://${location.host}/ws?token=${encodeURIComponent(studioToken())}`);
       wsRef.current = ws;
-      ws.onclose = () => { if (!closed) timer = setTimeout(connect, 1000); };
+      ws.onclose = (ev) => { if (!closed && ev.code !== WS_UNAUTHORIZED) timer = setTimeout(connect, 1000); };
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         switch (m.type) {

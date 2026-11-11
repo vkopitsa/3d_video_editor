@@ -35,7 +35,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: d,
-        permissionDecisionReason: d === 'deny' ? `${input.tool_name} is not allowed outside the project folder.` : 'Needs the user approval.',
+        permissionDecisionReason: d === 'deny' ? `${input.tool_name} is not allowed (outside the project folder or inside .git).` : 'Needs the user approval.',
       },
     };
   };

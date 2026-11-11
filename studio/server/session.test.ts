@@ -100,6 +100,26 @@ describe('Session', () => {
     expect(results).toEqual([false]);
   });
 
+  it('sends the full content of what will run, not a truncated summary', async () => {
+    const command = `npm install ${'y'.repeat(900)}`;
+    const agent: RunAgent = async ({ canUseTool }) => {
+      void canUseTool('Bash', { command });
+      void canUseTool('Edit', { file_path: 'package.json', old_string: 'a', new_string: 'b' });
+      await new Promise((r) => setTimeout(r, 200));
+      return { ok: true };
+    };
+    const { s, out } = setup(agent);
+    const turn = s.handle({ type: 'ask', text: 'go', tags: [] });
+    await new Promise((r) => setTimeout(r, 60));
+    const aps = out.filter((m) => m.type === 'approval') as Extract<ServerMsg, { type: 'approval' }>[];
+    expect(aps[0].summary).toBe(command);
+    expect(aps[0].detail).toEqual({ kind: 'bash', command, sensitive: false });
+    expect(aps[1].detail).toMatchObject({ kind: 'edit', file: 'package.json', sensitive: true });
+    expect((s.state() as Extract<ServerMsg, { type: 'state' }>).pendingApprovals[0].detail).toEqual(aps[0].detail);
+    await s.handle({ type: 'cancel' });
+    await turn;
+  });
+
   it('undoes a turn, and reports a conflict as an error', async () => {
     const agent: RunAgent = async ({ cwd }) => { writeFileSync(path.join(cwd, 'src/x.ts'), 'v2\n'); return { ok: true }; };
     const { s, out } = setup(agent);
