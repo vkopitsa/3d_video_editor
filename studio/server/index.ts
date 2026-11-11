@@ -13,6 +13,9 @@ import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
 import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
+import { addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
+import { hasGitLfs } from './lfs';
+import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -129,6 +132,63 @@ async function main() {
   app.post('/api/project/close', async (_req, res) => {
     const r = await host.close();
     if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
+  });
+
+  // Assets live in <project>/public. Changes are refused while busy and committed only when git-lfs is installed.
+  const LFS_WARNING = 'Git LFS is not installed, so this asset was saved but not committed. Install it with: sudo apt install git-lfs';
+  const afterAssetChange = async (ctx: ProjectContext, message: string, path: string) => {
+    broadcast({ type: 'assets-changed' });
+    if (!(await hasGitLfs(repoDir))) return { ok: true, path, warning: LFS_WARNING };
+    await commitPaths(repoDir, [`${ctx.dir}/public`], message);
+    return { ok: true, path };
+  };
+  const assetError = (res: express.Response, e: unknown) => res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  app.get('/api/assets', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    res.json(await listAssets(ctx.dir));
+  });
+  app.get('/api/assets/file', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const file = await resolveAsset(ctx.dir, req.query.path);
+    if (!file) { res.status(404).end(); return; }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).end(); });
+  });
+  app.post('/api/assets', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const busy = await host.busyReason();
+    if (busy) { res.status(409).json({ error: busy }); return; }
+    try {
+      const r = await addAsset(ctx.dir, typeof req.query.name === 'string' ? req.query.name : '', req);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json(await afterAssetChange(ctx, `studio: add asset ${r.path}`, r.path));
+    } catch (e) { assetError(res, e); }
+  });
+  app.post('/api/assets/rename', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const busy = await host.busyReason();
+    if (busy) { res.status(409).json({ error: busy }); return; }
+    try {
+      const r = await renameAsset(ctx.dir, String(req.body?.path ?? ''), String(req.body?.newName ?? ''));
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json(await afterAssetChange(ctx, `studio: rename asset ${req.body.path} to ${r.path}`, r.path));
+    } catch (e) { assetError(res, e); }
+  });
+  app.post('/api/assets/delete', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const busy = await host.busyReason();
+    if (busy) { res.status(409).json({ error: busy }); return; }
+    try {
+      const r = await deleteAsset(ctx.dir, String(req.body?.path ?? ''));
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json(await afterAssetChange(ctx, `studio: delete asset ${r.path}`, r.path));
+    } catch (e) { assetError(res, e); }
   });
 
   app.post('/api/render', express.json(), async (req, res) => {

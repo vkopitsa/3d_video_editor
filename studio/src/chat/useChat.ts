@@ -15,6 +15,7 @@ export type ChatItem =
 export function tagLabel(t: Tag): string {
   if (t.kind === 'part') return t.instance !== undefined ? `${t.label} #${t.instance}` : t.label;
   if (t.kind === 'scene') return `Scene: ${t.label}`;
+  if (t.kind === 'asset') return t.path.split('/').pop() ?? t.path;
   return `${t.start.toFixed(1)}s–${t.end.toFixed(1)}s`;
 }
 

@@ -36,6 +36,7 @@ export function buildPrompt(
       );
     }
     if (t.kind === 'scene') return `- Scene "${one(t.label)}" (${t.sceneId}), ${t.start}–${t.end}s`;
+    if (t.kind === 'asset') return `- Asset: ${t.path} (use staticFile("${t.path.replace(/^public\//, '')}"))`;
     return `- Time range ${t.start}–${t.end}s (${mmss(t.start)}–${mmss(t.end)})`;
   });
   const parts = [text, ''];
