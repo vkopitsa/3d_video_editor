@@ -29,7 +29,7 @@ const TAIL_BYTES = 4000;
 const SCRIPTS = { render: 'render', still: 'still' } as const;
 const LOCK_FILE = 'renders/.render.lock';
 
-type Lock = { pid: number; out?: string; startedAt?: number };
+type Lock = { pid: number; out?: string; startedAt?: string | number }; // render.mjs writes an ISO string
 
 /** The live process holding the CLI render lock (`renders/.render.lock`, JSON {pid,out,startedAt}), or null if absent/stale/malformed. */
 export async function liveRenderLock(projectDir: string): Promise<Lock | null> {

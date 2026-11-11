@@ -11,6 +11,8 @@ const projectDir = path.resolve(here, process.env.STUDIO_PROJECT ?? '../projects
  * bundled for the browser; the Studio shell (vite.config.ts) never sees it.
  */
 export default defineConfig({
+  // Everything is served under /<secret>/ (set by server/index.ts); assets and HMR follow the base.
+  base: `/${process.env.STUDIO_PREVIEW_SECRET ?? 'preview'}/`,
   root: path.join(here, 'preview'),
   // Remotion staticFile() resolves against the project's public/ folder (may not exist yet).
   publicDir: path.join(projectDir, 'public'),

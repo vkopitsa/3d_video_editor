@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { runAgent } from './agent';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
+import { makePreviewSecret, previewGuard, previewPathOk } from './previewGuard';
 import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
 
@@ -20,6 +21,8 @@ const PREVIEW_PORT = Number(process.env.STUDIO_PREVIEW_PORT ?? PORT + 1);
 const HOST = process.env.STUDIO_HOST || '127.0.0.1';
 
 async function main() {
+  const previewSecret = makePreviewSecret();
+  process.env.STUDIO_PREVIEW_SECRET = previewSecret; // read by vite.preview.config.ts (base path)
   const auth = makeAuth(PORT);
   const app = express();
   app.use((req, res, next) => {
@@ -77,7 +80,7 @@ async function main() {
     res.type('text/plain').send(srt);
   });
 
-  app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}` }));
+  app.get('/api/config', (_req, res) => res.json({ previewOrigin: `http://127.0.0.1:${PREVIEW_PORT}/${previewSecret}/` }));
 
   app.use(vite.middlewares);
 
@@ -85,11 +88,14 @@ async function main() {
   // no auth, API or WebSocket of Studio; the shell frames it with sandbox="allow-scripts" (opaque origin).
   const previewApp = express();
   const previewServer = http.createServer(previewApp);
+  previewApp.use(previewGuard(previewSecret)); // 404 for anything outside /<secret>/ (incl. /@fs, /__open-in-editor)
   const previewVite = await createVite({
     configFile: path.join(studioDir, 'vite.preview.config.ts'),
     server: { middlewareMode: true, hmr: { server: previewServer } },
     appType: 'spa',
   });
+  // Runs before Vite's own upgrade handler: HMR sockets outside the prefix are dropped.
+  previewServer.prependListener('upgrade', (req, socket) => { if (!previewPathOk(req.url ?? '', previewSecret)) socket.destroy(); });
   previewApp.use(previewVite.middlewares);
 
   const wss = new WebSocketServer({ noServer: true });
@@ -136,7 +142,7 @@ async function main() {
   process.on('exit', () => render.killNow());
 
   previewServer.listen(PREVIEW_PORT, HOST);
-  server.listen(PORT, HOST, () => console.log(`Studio: open ${auth.url}\nProject: ${projectDir}\nSandboxed preview on http://127.0.0.1:${PREVIEW_PORT} (separate origin, framed by Studio)`));
+  server.listen(PORT, HOST, () => console.log(`Studio: open ${auth.url}\nProject: ${projectDir}\nSandboxed preview on http://127.0.0.1:${PREVIEW_PORT} (separate origin, secret path, framed by Studio)`));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

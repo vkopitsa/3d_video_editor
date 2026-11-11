@@ -69,6 +69,27 @@ try {
   check('no-cors fetch yields an unreadable response, not data', probe.fetchNoCors.rejected || (probe.fetchNoCors.status === 0 && probe.fetchNoCors.text === ''), JSON.stringify(probe.fetchNoCors));
   check('Studio WebSocket cannot be opened from the iframe', probe.ws.opened === false, JSON.stringify(probe.ws));
 
+  // --- 2b. the preview port serves ONLY under its secret prefix (a website must not be able to read the repo) ---
+  const secretUrl = new URL(inner.url());
+  const noPrefix = ['/main.tsx', '/@fs/etc/hostname', '/__open-in-editor?file=/etc/hostname', '/@vite/client', '/'];
+  const fromIframe = await inner.evaluate(async ({ origin, paths }) => {
+    const out = {};
+    for (const p of paths) { try { out[p] = (await fetch(origin + p)).status; } catch (e) { out[p] = e.name; } }
+    return out;
+  }, { origin: secretUrl.origin, paths: noPrefix });
+  check('iframe fetches on the preview port WITHOUT the secret prefix fail', Object.values(fromIframe).every((v) => v === 'TypeError'), JSON.stringify(fromIframe));
+  for (const p of noPrefix) {
+    const r = await fetch(secretUrl.origin + p, { headers: { origin: 'null' } });
+    check(`preview ${p} without prefix -> 404, no CORS header`, r.status === 404 && r.headers.get('access-control-allow-origin') === null, String(r.status));
+  }
+  const wsNo = await new Promise((resolve) => {
+    const ws = new WebSocket(secretUrl.origin.replace('http', 'ws') + '/', 'vite-hmr', { headers: { origin: 'null' } });
+    ws.on('open', () => resolve('open')); ws.on('unexpected-response', (_q, r) => resolve(`http ${r.statusCode}`)); ws.on('error', () => resolve('error'));
+  });
+  check('preview HMR socket outside the prefix is refused', wsNo !== 'open', wsNo);
+  const okFile = await fetch(secretUrl.origin + secretUrl.pathname, { headers: { origin: 'null' } });
+  check('control: the prefixed page is served', okFile.status === 200, String(okFile.status));
+
   // --- 3. server side, with the REAL token and cookie, Origin spoofed as the iframe would send it ---------------
   for (const origin of ['null', 'http://127.0.0.1:' + (Number(shell.port) + 1)]) {
     const res = await fetch(`${shell.origin}/api/manifest`, { headers: { origin, 'x-studio-token': token, cookie: `studio_token=${token}` } });
