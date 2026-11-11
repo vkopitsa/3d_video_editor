@@ -1,0 +1,69 @@
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
+
+export type Decision = 'allow' | 'deny' | 'ask';
+
+const PATH_FIELDS = ['file_path', 'path', 'notebook_path'] as const;
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const READ_TOOLS = new Set(['Read', 'Glob', 'Grep']);
+
+/** Real path of `p`; for not-yet-existing files, resolves the deepest existing ancestor (symlinks, `..`). */
+function realish(p: string): string {
+  let cur = path.resolve(p);
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      return path.join(realpathSync(cur), ...tail.reverse());
+    } catch {
+      const parent = path.dirname(cur);
+      if (parent === cur) return path.resolve(p);
+      tail.push(path.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+function insideRel(projectDir: string, p: string): string | null {
+  const root = realish(projectDir);
+  const abs = realish(path.isAbsolute(p) ? p : path.join(projectDir, p));
+  const rel = path.relative(root, abs);
+  if (rel === '' ) return '';
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  return rel.split(path.sep).join('/');
+}
+
+/** Files whose edits need the user's approval: render script / package manifests. */
+function isProtected(rel: string): boolean {
+  const base = rel.split('/').pop()!;
+  return rel.startsWith('scripts/') || base === 'package.json' || base === 'package-lock.json';
+}
+
+const WS = '[A-Za-z0-9@/_.-]+';
+const ARG = '[A-Za-z0-9@%+=:,./_-]+';
+const BASH_ALLOWED = [
+  new RegExp(`^npm (?:-w ${WS} )?run typecheck(?: -w ${WS})?$`),
+  new RegExp(`^npm (?:-w ${WS} )?run still -- ${ARG}(?: ${ARG})*(?: -w ${WS})?$`),
+  new RegExp(`^npm (?:-w ${WS} )?test(?: -w ${WS})?$`),
+];
+const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]/;
+
+export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string): Decision {
+  if (tool === 'Bash') {
+    const cmd = typeof input.command === 'string' ? input.command.trim() : '';
+    if (!cmd || BASH_META.test(cmd)) return 'ask';
+    return BASH_ALLOWED.some((re) => re.test(cmd)) ? 'allow' : 'ask';
+  }
+  const isEdit = EDIT_TOOLS.has(tool);
+  if (!isEdit && !READ_TOOLS.has(tool)) return 'ask';
+
+  let decision: Decision = 'allow';
+  for (const f of PATH_FIELDS) {
+    const v = input[f];
+    if (v === undefined) continue;
+    if (typeof v !== 'string') return 'deny';
+    const rel = insideRel(projectDir, v);
+    if (rel === null) return 'deny';
+    if (isEdit && isProtected(rel)) decision = 'ask';
+  }
+  return decision;
+}

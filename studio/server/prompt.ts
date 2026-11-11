@@ -1,0 +1,44 @@
+import type { StudioManifest } from '@studio/contract';
+import type { Tag } from '../shared/tags';
+
+type Source = { file: string; line: number } | null;
+
+function mmss(seconds: number): string {
+  const s = Math.floor(seconds);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const RULES = [
+  'Keep frames deterministic: every frame must be a pure function of the frame number (no Date.now, no Math.random, no physics stepping).',
+  "Do not move scene timings, camera keys or highlight windows unless the request asks for it.",
+  'Keep part ids stable: never rename or remove a part id unless the request asks for it.',
+  'Edit only inside the project folder.',
+];
+
+export function buildPrompt(
+  text: string,
+  tags: Tag[],
+  manifest: StudioManifest,
+  sources: Record<string, Source>,
+): string {
+  const scene = (id: string) => manifest.scenes.find((s) => s.id === id);
+  const lines = tags.map((t) => {
+    if (t.kind === 'part') {
+      const src = sources[t.partId];
+      const sc = scene(t.sceneId);
+      return (
+        `- Part "${t.label}" (${t.partId})` +
+        (t.instance !== undefined ? `, instance ${t.instance}` : '') +
+        `, at ${mmss(t.time)} (frame ${t.frame})` +
+        `, scene ${t.sceneId}` + (sc ? ` ${sc.start}–${sc.end}s` : '') +
+        `, source ${src ? `${src.file}:${src.line}` : 'unknown'}`
+      );
+    }
+    if (t.kind === 'scene') return `- Scene "${t.label}" (${t.sceneId}), ${t.start}–${t.end}s`;
+    return `- Time range ${t.start}–${t.end}s (${mmss(t.start)}–${mmss(t.end)})`;
+  });
+  const parts = [text, ''];
+  if (lines.length) parts.push('Context:', ...lines, '');
+  parts.push('Rules:', ...RULES.map((r) => `- ${r}`));
+  return parts.join('\n');
+}
