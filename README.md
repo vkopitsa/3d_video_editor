@@ -38,8 +38,9 @@ npm install
 claude login        # Studio uses your own Claude Code login (no API key)
 ```
 
-Requirements: Node 22+, git, Google Chrome at `/usr/bin/google-chrome` (or set `CHROME=/path/to/chrome`) for
-stills and renders, and ffmpeg with NVENC for the final MP4.
+Requirements: Node 22+, git, Git LFS (for asset commits, see [Assets](#assets)), Google Chrome at
+`/usr/bin/google-chrome` (or set `CHROME=/path/to/chrome`) for stills and renders, and ffmpeg with NVENC for the final
+MP4.
 
 ## Run Studio
 
@@ -58,7 +59,65 @@ without it, or left open across a restart, shows "Session token missing or expir
 terminal".
 
 Settings (environment variables): `STUDIO_PORT` (default 5179), `STUDIO_PREVIEW_PORT` (default port + 1),
-`STUDIO_HOST` (default 127.0.0.1), `STUDIO_PROJECT` (default `../projects/escalator`), `STUDIO_MODEL`.
+`STUDIO_HOST` (default 127.0.0.1), `STUDIO_PROJECT` (project opened at startup, default `../projects/escalator`;
+switch projects from the File menu), `STUDIO_MODEL`.
+
+## Menus and projects
+
+The menu bar has File, Edit, Render and Help. Ctrl+N (new project) and Ctrl+O (open project) are global shortcuts.
+Ctrl+Z is left to text editing.
+
+- **New project…** creates `projects/<name>` from `studio/templates/empty/`: 1920×1080, 30 fps, 10 s, one scene and no
+  parts. It runs `npm install` at the repo root, commits `studio: new project <name>` and opens the project. Names are
+  lowercase letters, digits and dashes, starting with a letter (2–40 characters).
+- **Open project** lists the folders in `projects/` that contain a `studio.json`. Only those can be opened.
+- **Close project** shows the welcome screen. Agent, render and asset actions need an open project.
+- **Undo last Claude change** (Edit) reverts the newest agent turn in the open project that has not been reverted yet.
+  Repeat it to go further back. There is no redo. A conflicting revert is aborted with a message.
+- **Render** menu: Render video, Render range…, Final still (current frame) and Cancel render. These run the same
+  scripts as the toolbar buttons.
+
+Switching, creating or closing a project, starting a render and changing assets are refused while an agent turn is
+running, a render is running, or `renders/.render.lock` names a live process in **any** `projects/*` (the GPU is
+shared). The menu greys these out and says why.
+
+## Assets
+
+The **Assets** tab lists the open project's `public/` files as Audio, Images and Other, with size, duration or
+dimensions, and previews. Add files with **+ Add asset** or by dropping them on the tab (or File ▸ Add asset…).
+
+- Audio (`mp3 wav ogg m4a aac flac`) goes to `public/audio/`. Images (`png jpg jpeg webp gif svg`) go to
+  `public/images/`. Other types are refused.
+- Maximum 200 MB per file. Names are lowercased, characters outside `a-z 0-9 . _ -` become `-`, and a name already in
+  use gets `-2`, `-3`, and so on.
+- Per file: **Rename**, **Delete** (with confirmation) and **Ask Claude to use it**. Claude wires an asset into the
+  video only when you ask.
+- Each add, rename and delete is one commit with no `Studio-Turn:` trailer, so Undo does not revert it.
+
+Assets are stored with Git LFS (`.gitattributes` tracks `projects/*/public/audio/**` and `images/**`). Asset commits
+need LFS:
+
+```sh
+sudo apt install git-lfs
+git lfs install
+```
+
+Without LFS the asset is still saved, but not committed, and Studio shows a warning. The next asset change commits
+everything under `public/`. The existing escalator HDR is not migrated.
+
+## Chat attachments
+
+Attach files to a chat message with 📎 Attach, drag and drop, or paste (for screenshots). They go to Claude with that
+one message only and are never saved to the project.
+
+| Type | Limit |
+| --- | --- |
+| PNG, JPEG, GIF, WebP | 5 MB each (larger images are downscaled in the browser before sending) |
+| PDF | 20 MB |
+| Text (UTF-8, e.g. `txt md json csv srt ts`) | 300 KB |
+
+At most 10 files and 30 MB per message. Other types are refused with "Claude can't read .<ext> files". Attachments
+are not sent again on later turns.
 
 ### Security model
 

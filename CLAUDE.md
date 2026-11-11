@@ -19,8 +19,16 @@ npm workspaces monorepo (Node 22+, React 18, three 0.187, R3F 8, Remotion 4.0.54
   - `scripts/`: `render.mjs`, `still.mjs`, `gpu-check.mjs`, `render-lib.mjs`.
 - `studio/`: the editor.
   - `server/`: Express + ws, auth, agent bridge, permissions, git undo, render manager.
-  - `src/`: the editor UI.
-  - `preview/` + `vite.preview.config.ts`: the sandboxed preview app.
+    - `projectHost.ts`: `ProjectHost` owns the open project's state (`ProjectContext`: dir, session, render manager,
+      preview). Routes and the WebSocket get it from `host.current()`, never from a captured `projectDir`.
+    - `projects.ts`: project list, new project from the template, live-render-lock scan.
+    - `assets.ts`, `attachments.ts`, `lfs.ts`: `public/` assets (paths, limits), in-memory chat attachments, `git lfs` check.
+  - `src/`: the editor UI (`menu/`, `assets/`, `chat/`, `projects/`, ...).
+  - `preview/` + `vite.preview.config.ts`: the sandboxed preview app. `preview/static-base.ts` must stay the first
+    import in `preview/main.tsx`: it sets `remotion_staticBase` before any project code evaluates.
+  - `templates/empty/`: the new-project template. It is not a workspace; its files are copied, never imported. Its
+    `scripts/` are copies of escalator's `render.mjs`, `still.mjs`, `gpu-check.mjs` and `render-lib.mjs`: keep them
+    in sync by hand when those change.
   - `scripts/`: headless verify scripts.
 - `escalator-src/`: the original, pre-realism source. Reference only; do not edit.
 
@@ -76,11 +84,16 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
   written by `render.mjs`.
 - The render and still stdout protocol is `PROGRESS n/m`, then `DONE <path>` or `FAILED <reason>`. Keep it
   stable, because Studio parses it.
-- Only one agent turn or render runs at a time. Undo is `git revert` of commits that carry a `Studio-Turn:`
-  trailer.
+- Only one agent turn or render runs at a time, in any project. Busy also blocks switching, creating or closing
+  projects and asset changes (see `ProjectHost.busyReason`). Undo is `git revert` of commits that carry a
+  `Studio-Turn:` trailer.
+- Per-project state lives in `ProjectHost`. Switching is exclusive and refused while busy, so nothing is left
+  half on one project and half on another.
 
 ## Git
 
 - Keep full history: no history rewrites or force-pushes.
 - Commit in small logical commits, with tests and typecheck green.
 - `renders/`, `out/`, `*.mp4` and `.superpowers/` are gitignored. Don't commit videos or scratch output.
+- Asset and new-project commits carry no `Studio-Turn:` trailer. Asset commits need `git lfs` (`.gitattributes`
+  tracks `projects/*/public/audio/**` and `images/**`); without it, the asset is saved but not committed.
