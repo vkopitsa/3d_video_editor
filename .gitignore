@@ -10,3 +10,4 @@ renders/
 .DS_Store
 *.log
 projects/*/public/**/.upload-*
+.studio/
