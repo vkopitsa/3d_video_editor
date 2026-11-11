@@ -1,3 +1,4 @@
+import './static-base'; // first: sets remotion_staticBase before any project code evaluates
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Player, type PlayerRef } from '@remotion/player';
