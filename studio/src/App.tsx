@@ -5,6 +5,7 @@ import { useManifest } from './manifest';
 import { ChatPanel } from './chat/ChatPanel';
 import { Timeline } from './timeline/Timeline';
 import { Layers } from './layers/Layers';
+import { RenderProvider } from './render/useRender';
 import { addTag } from './tags/store';
 import { makePartTag } from './tags/partTag';
 import type { PickEvent } from '@studio/contract';
@@ -13,6 +14,7 @@ export const App: React.FC = () => {
   const m = useManifest();
   return (
     <PlayerProvider>
+      <RenderProvider>
       <div className="shell">
         <header className="top">{m.title}</header>
         <aside className="chat panel"><ChatPanel /></aside>
@@ -20,6 +22,7 @@ export const App: React.FC = () => {
         <aside className="layers panel"><Layers /></aside>
         <footer className="timeline panel"><Timeline /></footer>
       </div>
+      </RenderProvider>
     </PlayerProvider>
   );
 };

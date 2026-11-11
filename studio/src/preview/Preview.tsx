@@ -5,6 +5,7 @@ import { Video } from '@project';
 import { useManifest } from '../manifest';
 import { usePlayerInternal } from './usePlayer';
 import { Controls } from './Controls';
+import { RenderControls, StillOverlay } from '../render/RenderControls';
 
 type Props = { quality?: Quality; editor?: boolean; onPick?: (e: PickEvent) => void };
 
@@ -74,8 +75,10 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
           acknowledgeRemotionLicense
           style={{ width: '100%', height: '100%' }}
         />
+        <StillOverlay />
       </div>
       <Controls stageRef={box} />
+      <RenderControls />
     </div>
   );
 };
