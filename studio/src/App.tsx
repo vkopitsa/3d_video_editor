@@ -2,7 +2,7 @@ import React from 'react';
 import { PlayerProvider } from './preview/usePlayer';
 import { Preview } from './preview/Preview';
 import { ManifestProvider, useManifest, useProjectName } from './manifest';
-import { ChatPanel } from './chat/ChatPanel';
+import { LeftTabs } from './left/LeftTabs';
 import { Timeline } from './timeline/Timeline';
 import { Layers } from './layers/Layers';
 import { RenderProvider, useRender } from './render/useRender';
@@ -29,7 +29,7 @@ const Shell: React.FC = () => {
       <RenderProvider>
       <div className="shell">
         <header className="top"><ProjectMenuBar /></header>
-        <aside className="chat panel"><ChatPanel /></aside>
+        <aside className="chat panel"><LeftTabs /></aside>
         <main className="center"><Preview quality="draft" editor onPick={(e: PickEvent) => addTag(makePartTag(m, e.partId, e.frame, e.instance))} /></main>
         <aside className="layers panel"><Layers /></aside>
         <footer className="timeline panel"><Timeline /></footer>
