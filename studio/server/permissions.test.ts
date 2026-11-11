@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, symlinkSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +9,11 @@ const proj = path.join(root, 'projects', 'p');
 mkdirSync(path.join(proj, 'src'), { recursive: true });
 mkdirSync(path.join(root, 'studio'));
 symlinkSync(path.join(root, 'studio'), path.join(proj, 'link'));
+writeFileSync(path.join(root, 'secret.txt'), 'secret');
+symlinkSync(path.join(root, 'secret.txt'), path.join(proj, 'pw'));
+symlinkSync(path.join(root, 'nonexistent-target'), path.join(proj, 'pw-dangling'));
+writeFileSync(path.join(proj, 'studio.json'), '{}');
+writeFileSync(path.join(proj, 'src/a.tsx'), 'x');
 
 describe('decideTool', () => {
   it('allows edits inside project', () => {
@@ -66,6 +71,12 @@ describe('decideTool', () => {
     ['ls src/look', 'allow'],
     ['find src -name "*.tsx"', 'allow'],
     ['cat studio.json', 'allow'],
+    ['grep -rn --include="*.tsx" Gear src', 'allow'],
+    ['head -n 5 studio.json', 'allow'],
+    ['tail -20 studio.json', 'allow'],
+    ['wc -l studio.json', 'allow'],
+    ['rg -n -g "*.tsx" Gear src', 'allow'],
+    ['grep -rn "Gear|Step" src', 'allow'],
     ['grep -r x /etc', 'ask'],
     ['find . -delete', 'ask'],
     ['find src -exec rm {} +', 'ask'],
@@ -76,6 +87,52 @@ describe('decideTool', () => {
     ['cd src && ls', 'ask'],
     ['cat $(echo a)', 'ask'],
     ['rm -rf src', 'ask'],
+    ['cat {/etc/passwd,a}', 'ask'],
+    ['ls {/,x}', 'ask'],
+    ['cat src/*', 'ask'],
+    ['cat src/?', 'ask'],
+    ['cat sr[c]/a', 'ask'],
+    ['rg --pre=bash x src', 'ask'],
+    ['rg --pre sh x src', 'ask'],
+    ['rg -L x src', 'ask'],
+    ['rg --follow x src', 'ask'],
+    ['rg -z x src', 'ask'],
+    ['cat pw', 'ask'],
+    ['cat pw-dangling', 'ask'],
+    ['grep -R x src', 'ask'],
+    ['grep -R x .', 'ask'],
+    ['find -L . -name x', 'ask'],
+    ['find src -follow', 'ask'],
+    ['ls -L src', 'ask'],
+    ['find src -fprint out', 'ask'],
+    ['tail -f src/a.tsx', 'ask'],
+    ['tail -F src/a.tsx', 'ask'],
+    ['cat', 'ask'],
+    ['grep x', 'ask'],
+    ['grep x -r', 'ask'],
+    ['head -q', 'ask'],
+    ['wc --files0-from=-', 'ask'],
+    ['wc -l', 'ask'],
+    ['cat -', 'ask'],
+    ['rg x', 'ask'],
+    ['ls', 'ask'],
+    ['find -name x', 'ask'],
+    ['grep --file=/etc/passwd x src', 'ask'],
+    ['grep -f /etc/passwd src', 'ask'],
+    ['grep "-f/etc/passwd" src', 'ask'],
+    ['grep -d recurse x src', 'ask'],
+    ['cat /proc/self/root/etc/passwd', 'ask'],
+    ['grep "$HOME" src', 'ask'],
+    ['grep "a`id`" src', 'ask'],
+    ['grep x src/a.tsx ; ls', 'ask'],
+    ['cat src/a.tsx > /tmp/x', 'ask'],
+    ['cat "src/a.tsx"x', 'ask'],
+    ['/bin/cat studio.json', 'ask'],
+    ['FOO=1 cat studio.json', 'ask'],
+    ['find src -name x -print0', 'ask'],
+    ['find src -type f -ls', 'ask'],
+    ['ls -d src', 'ask'],
+    ['cat !x', 'ask'],
   ])('bash read-only: %s -> %s', (command, want) => {
     expect(decideTool('Bash', { command }, proj)).toBe(want);
   });

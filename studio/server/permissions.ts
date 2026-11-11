@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 export type Decision = 'allow' | 'deny' | 'ask';
@@ -47,27 +47,170 @@ const BASH_ALLOWED = [
 ];
 const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]|\.\.|(?:^|[ =])\/|~/;
 
-const READONLY_PROGRAMS = new Set(['grep', 'rg', 'ls', 'cat', 'head', 'tail', 'wc', 'find']);
-const FIND_UNSAFE = /^-(?:exec|execdir|delete|ok|okdir|fprint\w*|fls)$/;
-const SHELL_META = /[;&|<>`$()\n\r\\]/;
+// ---- Read-only inspection commands: strict allowlist, anything unrecognised -> ask ----
 
-/** Read-only inspection inside the project: one program, no shell syntax, every path-like arg inside the project. */
-function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
-  if (SHELL_META.test(cmd)) return false;
-  // Tokenize with simple quote support (no escapes, no nested shell syntax).
-  const args: string[] = [];
-  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
-  let rest = cmd.replace(re, (_m, a, b, c) => { args.push(a ?? b ?? c); return ''; });
-  if (rest.trim() || args.length === 0) return false;
-  const [prog, ...params] = args;
-  if (!READONLY_PROGRAMS.has(prog)) return false;
-  if (prog === 'find' && params.some((p) => FIND_UNSAFE.test(p))) return false;
-  for (const p of params) {
-    if (p.startsWith('~')) return false;
-    if (!p.includes('/') && p !== '..') continue; // option, pattern or bare name
-    if (p.startsWith('-') || insideRel(projectDir, p) === null) return false;
+type Tok = { bare: string; q?: string; quote?: '"' | "'" };
+const PLAIN = /^[A-Za-z0-9._/@:+=,-]*$/;
+const GLOB = /^[A-Za-z0-9._/@:+=,*?[\]-]+$/;
+const PATTERN = /^[A-Za-z0-9 ._/@:+=,*?[\]()|^$\\-]*$/;
+
+/** Splits on spaces/tabs; a token is bare chars optionally followed by one quoted segment (only after `name=`, or alone). */
+function tokenize(cmd: string): Tok[] | null {
+  const toks: Tok[] = [];
+  let i = 0;
+  while (i < cmd.length) {
+    if (cmd[i] === ' ' || cmd[i] === '\t') { i++; continue; }
+    let j = i;
+    while (j < cmd.length && !' \t"\''.includes(cmd[j])) j++;
+    const bare = cmd.slice(i, j);
+    if (j < cmd.length && (cmd[j] === '"' || cmd[j] === "'")) {
+      if (bare !== '' && !bare.endsWith('=')) return null;
+      const quote = cmd[j] as '"' | "'";
+      const end = cmd.indexOf(quote, j + 1);
+      if (end < 0) return null;
+      if (end + 1 < cmd.length && cmd[end + 1] !== ' ' && cmd[end + 1] !== '\t') return null;
+      toks.push({ bare, q: cmd.slice(j + 1, end), quote });
+      i = end + 1;
+    } else {
+      toks.push({ bare });
+      i = j;
+    }
   }
-  return true;
+  return toks;
+}
+
+const text = (t: Tok) => t.bare + (t.q ?? '');
+const isFlag = (t: Tok) => t.bare.startsWith('-') || (t.bare === '' && t.q !== undefined && t.q.startsWith('-'));
+
+/** A plain word (path, number, type): strict charset, quotes stripped, never a flag. */
+function plain(t: Tok): string | null {
+  const v = text(t);
+  return PLAIN.test(t.bare) && (t.q === undefined || PLAIN.test(t.q)) && v !== '' && !v.startsWith('-') ? v : null;
+}
+/** A glob value: `*?[]` only when quoted. */
+function glob(t: Tok): string | null {
+  const v = text(t);
+  if (t.q === undefined ? !PLAIN.test(t.bare) : !GLOB.test(t.q)) return null;
+  return v !== '' && !v.startsWith('-') && !v.split('/').includes('..') ? v : null;
+}
+/** The grep/rg pattern: regex chars only when quoted; `$` and `\` not inside double quotes; no `$(`. */
+function pattern(t: Tok): boolean {
+  if (t.bare !== '' && t.q !== undefined) return false;
+  if (t.q === undefined) return plain(t) !== null;
+  return PATTERN.test(t.q) && !t.q.startsWith('-') && !t.q.includes('$(') && !(t.quote === '"' && /[$\\]/.test(t.q));
+}
+
+/** `--name=value` long flag whose value is a glob. */
+function longGlob(t: Tok, names: string[]): boolean {
+  const m = /^(--[a-z]+)=(.*)$/.exec(t.bare);
+  if (!m || !names.includes(m[1])) return false;
+  if (t.q === undefined) return PLAIN.test(m[2]) && m[2] !== '' && !m[2].split('/').includes('..');
+  return m[2] === '' && glob({ bare: '', q: t.q, quote: t.quote }) !== null;
+}
+
+const shortFlags = (t: Tok, allowed: string) =>
+  t.q === undefined && new RegExp(`^-[${allowed}]+$`).test(t.bare);
+
+function pathsInside(paths: string[], projectDir: string): boolean {
+  if (paths.length === 0) return false;
+  return paths.every((p) => {
+    if (insideRel(projectDir, p) === null) return false;
+    // A dangling symlink would look inside lexically but point anywhere: refuse symlinks that do not resolve.
+    const abs = path.isAbsolute(p) ? p : path.join(projectDir, p);
+    try {
+      if (lstatSync(abs).isSymbolicLink()) realpathSync(abs);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'ENOENT' && !isSymlink(abs);
+    }
+  });
+}
+function isSymlink(abs: string): boolean {
+  try { return lstatSync(abs).isSymbolicLink(); } catch { return false; }
+}
+
+/** Parses grep/rg/ls/cat/head/tail/wc: returns the non-flag operands, or null on any unrecognised flag. */
+function operands(prog: string, toks: Tok[]): { args: Tok[] } | null {
+  const args: Tok[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (!isFlag(t)) { args.push(t); continue; }
+    const next = toks[i + 1];
+    switch (prog) {
+      case 'grep':
+        if (shortFlags(t, 'rnilLcwEFhHov') || longGlob(t, ['--include', '--exclude'])) break;
+        return null;
+      case 'rg':
+        if (shortFlags(t, 'nilcwFS') || longGlob(t, ['--glob'])) break;
+        if (t.q === undefined && t.bare === '-g' && next && glob(next) !== null) { i++; break; }
+        if (t.q === undefined && t.bare === '-t' && next && /^[a-z]+$/.test(plain(next) ?? '')) { i++; break; }
+        return null;
+      case 'ls':
+        if (shortFlags(t, 'laA1RhtS')) break;
+        return null;
+      case 'wc':
+        if (shortFlags(t, 'lwcm')) break;
+        return null;
+      case 'head':
+      case 'tail':
+        if (t.q === undefined && /^-\d+$/.test(t.bare)) break;
+        if (t.q === undefined && t.bare === '-n' && next && /^\d+$/.test(plain(next) ?? '')) { i++; break; }
+        return null;
+      default: // cat: no flags
+        return null;
+    }
+  }
+  return { args };
+}
+
+function findPaths(toks: Tok[]): string[] | null {
+  const paths: string[] = [];
+  let i = 0;
+  for (; i < toks.length && !isFlag(toks[i]); i++) {
+    const v = plain(toks[i]);
+    if (v === null) return null;
+    paths.push(v);
+  }
+  for (; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.q !== undefined || !t.bare.startsWith('-')) return null;
+    if (t.bare === '-print') continue;
+    const v = toks[++i];
+    if (!v) return null;
+    if (['-name', '-iname', '-path', '-ipath'].includes(t.bare)) { if (glob(v) === null) return null; }
+    else if (t.bare === '-type') { if (!/^[fdl]$/.test(plain(v) ?? '')) return null; }
+    else if (t.bare === '-maxdepth' || t.bare === '-mindepth') { if (!/^\d+$/.test(plain(v) ?? '')) return null; }
+    else return null;
+  }
+  return paths;
+}
+
+/** Read-only inspection inside the project: a fixed set of programs and flags, at least one path, all paths inside. */
+function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
+  const toks = tokenize(cmd);
+  if (!toks || toks.length < 2) return false;
+  const [progTok, ...rest] = toks;
+  if (progTok.q !== undefined) return false;
+  const prog = progTok.bare;
+  let paths: string[] | null;
+  if (prog === 'find') {
+    paths = findPaths(rest);
+  } else if (['grep', 'rg', 'ls', 'cat', 'head', 'tail', 'wc'].includes(prog)) {
+    const parsed = operands(prog, rest);
+    if (!parsed) return false;
+    let args = parsed.args;
+    if (prog === 'grep' || prog === 'rg') {
+      if (args.length < 2 || !pattern(args[0])) return false;
+      args = args.slice(1);
+    }
+    paths = [];
+    for (const a of args) {
+      const v = plain(a);
+      if (v === null) return false;
+      paths.push(v);
+    }
+  } else return false;
+  return paths !== null && pathsInside(paths, projectDir);
 }
 
 export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string): Decision {
