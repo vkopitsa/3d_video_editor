@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
-import type { PickEvent, Quality } from '@studio/contract';
+import type { HoverEvent, PickEvent, Quality } from '@studio/contract';
 import { Video } from '@project';
 import { useManifest } from '../manifest';
 import { usePlayerInternal } from './usePlayer';
@@ -15,9 +15,24 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
   const box = useRef<HTMLDivElement>(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  const tip = useRef<HTMLDivElement>(null);
+  // Hover is handled imperatively (DOM only) so it never re-renders the Player.
+  const onHover = useCallback((h: HoverEvent | null) => {
+    const el = tip.current;
+    if (!el) return;
+    const label = h ? (m.parts.find((p) => p.id === h.partId)?.label ?? h.partId) : '';
+    el.textContent = h ? (h.instance !== undefined ? `${label} #${h.instance}` : label) : '';
+    el.style.display = h ? 'block' : 'none';
+    if (box.current) box.current.style.cursor = h ? 'pointer' : '';
+  }, [m]);
+  const onMove = (e: React.PointerEvent) => {
+    const el = tip.current;
+    const r = box.current?.getBoundingClientRect();
+    if (el && r && el.style.display === 'block') el.style.transform = `translate(${e.clientX - r.left + 14}px, ${e.clientY - r.top + 16}px)`;
+  };
   const inputProps = useMemo(
-    () => ({ editor, quality, onPick: (e: PickEvent) => onPickRef.current?.(e) }),
-    [editor, quality],
+    () => ({ editor, quality, onPick: (e: PickEvent) => onPickRef.current?.(e), onHover: editor ? onHover : undefined }),
+    [editor, quality, onHover],
   );
 
   useEffect(() => {
@@ -41,7 +56,8 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
 
   return (
     <div className="preview">
-      <div className="preview-stage" ref={box}>
+      <div className="preview-stage" ref={box} onPointerMove={onMove}>
+        <div className="hover-tip" ref={tip} />
         <Player
           ref={playerRef}
           component={Video}

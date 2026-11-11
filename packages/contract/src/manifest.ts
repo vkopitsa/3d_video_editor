@@ -9,7 +9,12 @@ export type StudioManifest = {
 };
 export type Quality = 'draft' | 'final';
 export type PickEvent = { partId: string; instance?: number; point: [number, number, number]; frame: number };
-export type StudioInputProps = { editor?: boolean; quality?: Quality; onPick?: (e: PickEvent) => void };
+export type HoverEvent = { partId: string; instance?: number };
+export type StudioInputProps = {
+  editor?: boolean; quality?: Quality;
+  onPick?: (e: PickEvent) => void;
+  onHover?: (e: HoverEvent | null) => void;
+};
 
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EPS = 1e-6;
