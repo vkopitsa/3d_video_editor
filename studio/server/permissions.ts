@@ -7,29 +7,36 @@ const PATH_FIELDS = ['file_path', 'path', 'notebook_path'] as const;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const READ_TOOLS = new Set(['Read', 'Glob', 'Grep']);
 
-/** Real path of `p`; for not-yet-existing files, resolves the deepest existing ancestor (symlinks, `..`). */
-function realish(p: string): string {
+/**
+ * Real path of an absolute `p` that has no `..` segment (callers reject those first, since collapsing `..`
+ * before resolving symlinks would be wrong). Resolves the longest existing prefix with realpath and appends
+ * the remaining non-existent segments. Returns null for a dangling symlink / loop (target unknown).
+ */
+function realish(p: string): string | null {
   let cur = path.resolve(p);
   const tail: string[] = [];
   for (;;) {
     try {
       return path.join(realpathSync(cur), ...tail.reverse());
     } catch {
+      try { lstatSync(cur); return null; } catch { /* does not exist: try the parent */ }
       const parent = path.dirname(cur);
-      if (parent === cur) return path.resolve(p);
+      if (parent === cur) return null;
       tail.push(path.basename(cur));
       cur = parent;
     }
   }
 }
 
+/** Project-relative path of `p` (posix), '' for the root, or null when outside / has `..` / unresolvable. */
 function insideRel(projectDir: string, p: string): string | null {
+  if (p.split(/[\\/]/).includes('..')) return null;
   const root = realish(projectDir);
   const abs = realish(path.isAbsolute(p) ? p : path.join(projectDir, p));
-  const rel = path.relative(root, abs);
-  if (rel === '' ) return '';
-  if (rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return null;
-  return rel.split(path.sep).join('/');
+  if (root === null || abs === null) return null;
+  if (abs === root) return '';
+  if (!abs.startsWith(root.endsWith(path.sep) ? root : root + path.sep)) return null;
+  return abs.slice(root.length).replace(/^[\\/]+/, '').split(path.sep).join('/');
 }
 
 /** Files whose edits need the user's approval: render script / package manifests. */
@@ -63,6 +70,7 @@ function tokenize(cmd: string): Tok[] | null {
     let j = i;
     while (j < cmd.length && !' \t"\''.includes(cmd[j])) j++;
     const bare = cmd.slice(i, j);
+    if (bare.startsWith('=')) return null; // zsh `=cmd` expansion
     if (j < cmd.length && (cmd[j] === '"' || cmd[j] === "'")) {
       if (bare !== '' && !bare.endsWith('=')) return null;
       const quote = cmd[j] as '"' | "'";

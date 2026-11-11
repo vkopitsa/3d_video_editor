@@ -15,6 +15,30 @@ symlinkSync(path.join(root, 'nonexistent-target'), path.join(proj, 'pw-dangling'
 writeFileSync(path.join(proj, 'studio.json'), '{}');
 writeFileSync(path.join(proj, 'src/a.tsx'), 'x');
 
+mkdirSync(path.join(root, 'projects', 'p-evil'));
+writeFileSync(path.join(root, 'projects', 'p-evil', 'x.txt'), 'x');
+
+describe('decideTool: .. through symlinks and prefix tricks', () => {
+  it('file tools deny link/../x in relative and absolute form', () => {
+    for (const tool of ['Read', 'Edit', 'Write', 'MultiEdit']) {
+      expect(decideTool(tool, { file_path: 'link/../x' }, proj)).toBe('deny');
+      expect(decideTool(tool, { file_path: path.join(proj, 'link') + '/../x' }, proj)).toBe('deny');
+    }
+    expect(decideTool('NotebookEdit', { notebook_path: 'link/../n.ipynb' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', path: 'link/..' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: '*.ts', path: 'src/..' }, proj)).toBe('deny');
+    expect(decideTool('Edit', { file_path: 'link/inside.txt' }, proj)).toBe('deny');
+  });
+  it('rejects a sibling dir sharing the project prefix', () => {
+    expect(decideTool('Read', { file_path: path.join(root, 'projects', 'p-evil', 'x.txt') }, proj)).toBe('deny');
+    expect(decideTool('Write', { file_path: proj + '-evil/y.txt' }, proj)).toBe('deny');
+    expect(decideTool('Bash', { command: `cat ${proj}-evil/x.txt` }, proj)).toBe('ask');
+  });
+  it.each(['cat link/../secret.txt', 'ls link/..', 'grep -r x link/..', 'find link/.. -name x', 'wc -l link/../secret.txt', 'cat src/../studio.json', 'cat =bash'])('bash %s -> ask', (command) => {
+    expect(decideTool('Bash', { command }, proj)).toBe('ask');
+  });
+});
+
 describe('decideTool', () => {
   it('allows edits inside project', () => {
     expect(decideTool('Edit', { file_path: path.join(proj, 'src/a.tsx') }, proj)).toBe('allow');
