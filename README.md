@@ -9,7 +9,27 @@ git commit you can undo.
 packages/contract   shared types (manifest, pick/hover events, <Part>)
 projects/escalator  the video: composition, scenes, render and still scripts
 studio/             the editor: Express + ws server, Vite React UI, Claude Agent SDK chat
+escalator-src/      the original (pre-realism) escalator source, kept for reference
+docs/superpowers/   design spec and implementation plan
 ```
+
+## The escalator video
+
+A 5:00, 1920×1080, 30 fps explainer of how an escalator works, built entirely in code (Remotion +
+`@remotion/three` / React Three Fiber, three.js). It walks through the truss, steps, step chain, drive,
+sprockets, tension carriage and handrail across 9 scenes. Ukrainian subtitles are in
+`projects/escalator/escalator_uk.srt`. The timing is fixed, so the subtitles stay in sync.
+
+Realism pass (`projects/escalator/src/look/`):
+
+- PBR materials: brushed stainless cladding, die-cast aluminium steps with grooves, oily chain links,
+  rubber handrail, glass balustrades (procedural, seeded maps; world-scale box-projected UVs)
+- HDRI environment (Dresden Station Night, CC0), ACES tone mapping
+- Soft VSM shadows (1024 draft / 4096 final), N8AO ambient occlusion
+- Depth of field driven by the camera path, bloom and a filmic grade
+
+Every frame is a pure function of the frame number, so renders are deterministic and can be split into
+parallel chunks. A full final-quality render takes about 13 minutes on an RTX 3060.
 
 ## Setup
 
