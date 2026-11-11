@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { assetUrl, deleteAsset, listAssets, renameAsset, uploadAsset } from './assetsApi';
+import { ASSET_DRAG_TYPE, assetUrl, deleteAsset, listAssets, renameAsset, uploadAsset } from './assetsApi';
 import { groupAssets, type AssetInfo } from './group';
 import { ADD_ASSET } from '../menu/menuModel';
 import { AlertDialog, Dialog } from '../menu/dialogs';
@@ -36,7 +36,8 @@ const Row: React.FC<{
     ? [meta.duration !== undefined ? fmtDur(meta.duration) : null, fmtSize(a.size)]
     : a.kind === 'image' ? [meta.w ? `${meta.w}×${meta.h}` : null, fmtSize(a.size)] : [fmtSize(a.size)];
   return (
-    <li className="asset-row">
+    <li className="asset-row" draggable={a.kind === 'audio'}
+      onDragStart={a.kind === 'audio' ? (e) => { e.dataTransfer.setData(ASSET_DRAG_TYPE, a.path); e.dataTransfer.effectAllowed = 'copy'; } : undefined}>
       {a.kind === 'image'
         ? <img className="asset-thumb" src={assetUrl(a.path)} alt="" onLoad={(e) => setMeta({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         : <span className="asset-icon" aria-hidden>{a.kind === 'audio' ? '♪' : '▤'}</span>}

@@ -5,11 +5,29 @@ import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
 import { parseSrt, type Cue } from './srt';
+import { AudioRows } from './AudioRows';
+import { AudioHead, EyeHead } from './TrackHeads';
+import { addTrack, deleteClip, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
+import { useAudioTracks } from './useAudioTracks';
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const TICKS = [1, 2, 5, 10, 15, 30, 60, 120];
 const MAX_PPS = 200;
 const DRAG_PX = 4;
+const HIDDEN_KEY = 'studio:timeline-hidden-rows';
+
+/** Editor-only row visibility, kept in localStorage (which may be unavailable). */
+function useHiddenRows() {
+  const [hidden, setHidden] = useState<{ scenes?: boolean; subs?: boolean }>(() => {
+    try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}') ?? {}; } catch { return {}; }
+  });
+  const toggle = (row: 'scenes' | 'subs') => setHidden((h) => {
+    const next = { ...h, [row]: !h[row] };
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(next)); } catch { /* not persisted */ }
+    return next;
+  });
+  return { hidden, toggle };
+}
 
 function useSubtitles(): Cue[] {
   const m = useManifest();
@@ -34,6 +52,11 @@ export const Timeline: React.FC = () => {
   const [fitted, setFitted] = useState(false);
   const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
   const dHeld = useRef(false);
+  const { hidden, toggle } = useHiddenRows();
+  const audio = useAudioTracks();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const sel = selected ? findClip(audio.data, selected) : null;
 
   const minPps = () => Math.max(1, (scroller.current?.clientWidth ?? 800) / total);
   useEffect(() => { // fit the whole video initially
@@ -73,6 +96,16 @@ export const Timeline: React.FC = () => {
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
   }, []);
+
+  useEffect(() => { // Delete removes the selected clip
+    const on = (e: KeyboardEvent) => {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || !selected || /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? '')) return;
+      audio.set(deleteClip(audio.latest.current, selected));
+      setSelected(null);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [selected, audio.set, audio.latest]);
 
   const timeAt = (clientX: number) => {
     const el = scroller.current!;
@@ -136,8 +169,37 @@ export const Timeline: React.FC = () => {
         <h3>Timeline</h3>
         <span className="muted">Drag the ruler or hold D and drag to tag a range</span>
         <span className="spacer" />
+        {sel && (
+          <span className="tl-sel">
+            <span className="muted">{sel.clip.src.split('/').pop()}</span>
+            <input type="range" min={0} max={100} aria-label="Clip volume" value={Math.round(sel.clip.volume * 100)}
+              onChange={(e) => audio.set(patchClip(audio.latest.current, sel.clip.id, { volume: Number(e.target.value) / 100 }))} />
+            <span>{Math.round(sel.clip.volume * 100)}%</span>
+            <button type="button" aria-label="Delete clip" onClick={() => { audio.set(deleteClip(audio.latest.current, sel.clip.id)); setSelected(null); }}>Delete</button>
+          </span>
+        )}
         <button aria-label="Zoom out" onClick={() => zoom(1 / 1.5)}>-</button>
         <button aria-label="Zoom in" onClick={() => zoom(1.5)}>+</button>
+      </div>
+      {(audioError || audio.error) && (
+        <div className="dialog-error" role="alert">{audioError ?? audio.error}
+          <button type="button" aria-label="Dismiss" onClick={() => { setAudioError(null); audio.clearError(); }}>×</button></div>
+      )}
+      <div className="tl-body">
+      <div className="tl-heads">
+        <div className="tl-head-ruler" />
+        <EyeHead label="Scenes" className="scenes" hidden={!!hidden.scenes} onToggle={() => toggle('scenes')} />
+        <EyeHead label="Subtitles" className="subs" hidden={!!hidden.subs} onToggle={() => toggle('subs')} />
+        {audio.data.tracks.map((t) => (
+          <AudioHead key={t.id} track={t}
+            onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
+            onDelete={() => {
+              if (t.clips.length && !window.confirm(`Delete "${t.name}" and its ${t.clips.length} clip(s)?`)) return;
+              if (sel && t.clips.some((c) => c.id === sel.clip.id)) setSelected(null);
+              audio.set(removeTrack(audio.latest.current, t.id));
+            }} />
+        ))}
+        <button type="button" className="tl-add-track" aria-label="Add audio track" onClick={() => audio.set(addTrack(audio.latest.current))}>+</button>
       </div>
       <div className="tl-scroll" ref={scroller}>
         <div className="tl-content" style={{ width: x(total) }} onPointerDownCapture={rowCapture}>
@@ -151,7 +213,7 @@ export const Timeline: React.FC = () => {
             {drag && <div className="tl-range drafting" style={{ left: x(Math.min(drag.a, drag.b)), width: Math.abs(x(drag.b - drag.a)) }} />}
           </div>
           <div className="tl-row scenes">
-            {m.scenes.map((s) => (
+            {!hidden.scenes && m.scenes.map((s) => (
               <button
                 key={s.id}
                 className={`tl-clip${sceneTagged.has(s.id) ? ' tagged' : ''}`}
@@ -164,16 +226,19 @@ export const Timeline: React.FC = () => {
             ))}
           </div>
           <div className="tl-row subs">
-            {cues.map((c) => (
+            {!hidden.subs && cues.map((c) => (
               <div key={c.index} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
                 {c.text}
               </div>
             ))}
           </div>
+          <AudioRows data={audio.data} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
+            timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError} />
           <div className="tl-playhead" style={{ left: x(p.time) }}>
             <div className="tl-playhead-handle" onPointerDown={onPlayheadDown} />
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
