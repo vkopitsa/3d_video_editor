@@ -6,6 +6,7 @@
   "width": 1920,
   "height": 1080,
   "durationInFrames": 300,
+  "captions": { "languages": [], "burnIn": false },
   "scripts": {
     "render": "render",
     "still": "still",

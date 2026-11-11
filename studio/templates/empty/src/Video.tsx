@@ -1,9 +1,10 @@
 import React from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { StudioProvider, type StudioInputProps, type AudioTracksData } from "@studio/contract";
+import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig } from "@studio/contract";
 import { AudioTracks } from "./AudioTracks";
 import audioTracks from "../audio-tracks.json";
+import studio from "../studio.json";
 
 export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "final", onPick, onHover }) => {
   const frame = useCurrentFrame();
@@ -22,6 +23,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
         </StudioProvider>
       </ThreeCanvas>
       <AudioTracks data={audioTracks as AudioTracksData} />
+      {(studio as { captions?: CaptionsConfig }).captions?.burnIn && <Captions lang={(studio as { captions?: CaptionsConfig }).captions?.active} />}
     </AbsoluteFill>
   );
 };

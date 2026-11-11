@@ -8,6 +8,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
 import { setProjectFormat } from './format';
+import { addLanguage, getCaptions, readCaption, removeLanguage, setCaptionSettings, writeCaption, MAX_CAPTION_BYTES } from './captions';
 import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
@@ -216,6 +217,56 @@ async function main() {
       res.json({ ok: true, width: r.width, height: r.height });
     });
   });
+  // Captions: public/captions/<lang>.srt + studio.json `captions`. Same held change + commit as assets (no Studio-Turn trailer).
+  app.get('/api/captions', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const r = await getCaptions(ctx.dir);
+    if (r.ok) res.json(r.info); else res.status(500).json({ error: r.error });
+  });
+  app.get('/api/captions/:lang', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const format = req.query.format === 'vtt' ? 'vtt' : 'srt';
+    const r = await readCaption(ctx.dir, req.params.lang, format);
+    if (!r.ok) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+    if (req.query.download === '1') res.attachment(`${req.params.lang}.${format}`);
+    res.type(format === 'vtt' ? 'text/vtt' : 'text/plain').send(r.text);
+  });
+  const captionChange = async (res: express.Response, ctx: ProjectContext, message: string, fn: () => Promise<{ ok: true; files: string[]; info: unknown } | { ok: false; error: string; status?: number }>) => {
+    await assetChange(res, ctx, async () => {
+      const r = await fn();
+      if (!r.ok) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+      broadcast({ type: 'captions-changed' });
+      await commitPaths(repoDir, r.files, message);
+      res.json({ ok: true, ...(r.info as object) });
+    });
+  };
+  app.put('/api/captions/:lang', express.json({ limit: MAX_CAPTION_BYTES + 4096 }), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const b = req.body ?? {};
+    const text = typeof b.srt === 'string' ? b.srt : b.text;
+    const format = b.format === 'vtt' ? 'vtt' : 'srt';
+    await captionChange(res, ctx, `studio: update ${req.params.lang} captions`, () => writeCaption(ctx.dir, req.params.lang, text as string, format));
+  });
+  app.post('/api/captions/settings', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await captionChange(res, ctx, 'studio: update caption settings', () => setCaptionSettings(ctx.dir, { active: req.body?.active, burnIn: req.body?.burnIn }));
+  });
+  app.post('/api/captions', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const lang = String(req.body?.lang ?? '');
+    const copyFrom = typeof req.body?.copyFrom === 'string' && req.body.copyFrom ? req.body.copyFrom : undefined;
+    await captionChange(res, ctx, `studio: add ${lang} captions`, () => addLanguage(ctx.dir, lang, copyFrom));
+  });
+  app.delete('/api/captions/:lang', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await captionChange(res, ctx, `studio: remove ${req.params.lang} captions`, () => removeLanguage(ctx.dir, req.params.lang));
+  });
   app.post('/api/assets/delete', express.json(), async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
@@ -335,7 +386,10 @@ async function main() {
   app.get('/api/subtitles', async (_req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    const srt = await readSubtitlesFile(ctx.dir);
+    const info = await getCaptions(ctx.dir);
+    const lang = info.ok ? (info.info.active ?? info.info.languages[0]) : undefined;
+    const cap = lang ? await readCaption(ctx.dir, lang) : null;
+    const srt = cap?.ok ? cap.text : await readSubtitlesFile(ctx.dir);
     if (srt === null) { res.status(404).end(); return; }
     res.type('text/plain').send(srt);
   });

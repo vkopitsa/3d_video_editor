@@ -18,7 +18,7 @@ docs/superpowers/   design spec and implementation plan
 A 5:00, 1920×1080, 30 fps explainer of how an escalator works, built entirely in code (Remotion +
 `@remotion/three` / React Three Fiber, three.js). It walks through the truss, steps, step chain, drive,
 sprockets, tension carriage and handrail across 9 scenes. Ukrainian subtitles are in
-`projects/escalator/escalator_uk.srt`. The timing is fixed, so the subtitles stay in sync.
+`projects/escalator/public/captions/uk.srt`. The timing is fixed, so the subtitles stay in sync.
 
 Realism pass (`projects/escalator/src/look/`):
 
