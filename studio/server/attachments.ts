@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import express from 'express';
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources';
 
 export type ContentBlock = ContentBlockParam;
@@ -29,6 +30,7 @@ export function classifyAttachment(
   name: string,
   bytes: Buffer,
 ): { ok: true; kind: Attachment['kind']; mediaType: string } | { ok: false; error: string } {
+  if (bytes.length === 0) return { ok: false, error: `${name || 'The file'} is empty` };
   const s = sniff(bytes);
   if (s) {
     const max = s.kind === 'image' ? MAX_IMAGE_BYTES : MAX_PDF_BYTES;
@@ -98,4 +100,17 @@ export function toContentBlocks(text: string, atts: Attachment[]): ContentBlock[
     if (a.kind === 'text') blocks.push({ type: 'text', text: `<file name="${a.name}">\n${a.data.toString('utf8')}\n</file>` });
   }
   return blocks;
+}
+
+/** POST handler: raw body whatever the Content-Type (browsers omit it for untyped files like .md). */
+export function attachmentUpload(store: AttachmentStore): express.RequestHandler[] {
+  return [
+    express.raw({ type: () => true, limit: '20mb' }),
+    (req, res) => {
+      const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const r = store.put(typeof req.query.name === 'string' ? req.query.name : '', body);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.json({ id: r.id });
+    },
+  ];
 }

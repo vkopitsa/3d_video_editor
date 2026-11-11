@@ -1,5 +1,8 @@
+import express from 'express';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { AttachmentStore, classifyAttachment, toContentBlocks } from './attachments';
+import { AttachmentStore, attachmentUpload, classifyAttachment, toContentBlocks } from './attachments';
 
 const png = (extra = 0) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(extra)]);
 const pdf = Buffer.from('%PDF-1.7\n...');
@@ -78,5 +81,41 @@ describe('toContentBlocks', () => {
       { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from('P').toString('base64') } },
       { type: 'text', text: '<file name="n.txt">\nbody\n</file>' },
     ]);
+  });
+});
+
+describe('attachmentUpload route', () => {
+  const withServer = async (fn: (url: string, store: AttachmentStore) => Promise<void>) => {
+    const store = new AttachmentStore();
+    const app = express();
+    app.post('/api/attachments', ...attachmentUpload(store));
+    const srv = http.createServer(app);
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    try { await fn(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/attachments`, store); }
+    finally { srv.close(); }
+  };
+  const rawPost = (url: string, body: Buffer) =>
+    new Promise<{ status: number; json: any }>((resolve, reject) => {
+      const req = http.request(url, { method: 'POST' }, (res) => {
+        let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve({ status: res.statusCode!, json: JSON.parse(d) }));
+      });
+      req.on('error', reject);
+      req.removeHeader('content-type');
+      req.end(body);
+    });
+
+  it('receives bytes when no Content-Type is sent', async () => {
+    await withServer(async (url, store) => {
+      const r = await rawPost(`${url}?name=notes.md`, Buffer.from('# hello'));
+      expect(r.status).toBe(200);
+      expect(store.take([r.json.id])[0].data.toString()).toBe('# hello');
+    });
+  });
+  it('refuses an empty body', async () => {
+    await withServer(async (url) => {
+      const r = await rawPost(`${url}?name=notes.md`, Buffer.alloc(0));
+      expect(r.status).toBe(400);
+      expect(r.json.error).toBe('notes.md is empty');
+    });
   });
 });

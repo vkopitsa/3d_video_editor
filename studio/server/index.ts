@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
 import { runAgent } from './agent';
-import { AttachmentStore } from './attachments';
+import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
 import { makePreviewSecret, previewGuard, previewPathOk } from './previewGuard';
@@ -160,12 +160,7 @@ async function main() {
     res.setHeader('Content-Security-Policy', 'sandbox');
     res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).end(); });
   });
-  app.post('/api/attachments', express.raw({ type: '*/*', limit: '20mb' }), (req, res) => {
-    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    const r = attachments.put(typeof req.query.name === 'string' ? req.query.name : '', body);
-    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
-    res.json({ id: r.id });
-  });
+  app.post('/api/attachments', ...attachmentUpload(attachments));
   app.post('/api/assets', async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
