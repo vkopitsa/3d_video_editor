@@ -155,6 +155,13 @@ const withRim = (m: THREE.MeshStandardMaterial) => {
   return m;
 };
 
+/**
+ * R3F's `dispose={null}` on a <primitive> is written onto the object as an own property, shadowing
+ * `Material.dispose` with null. So never call `m.dispose()` on a material that was attached that way:
+ * go through the prototype instead.
+ */
+export const disposeMaterial = (m: THREE.Material) => THREE.Material.prototype.dispose.call(m);
+
 const _c = new THREE.Color();
 export type MProps = { k: MatKind; h?: number; opacity?: number; glow?: string };
 
@@ -166,7 +173,7 @@ export type MProps = { k: MatKind; h?: number; opacity?: number; glow?: string }
 export const M: React.FC<MProps> = ({ k, h = 0, opacity = 1, glow = GLOW }) => {
   const own = React.useRef<THREE.MeshStandardMaterial | null>(null);
   React.useEffect(() => () => {
-    own.current?.dispose();
+    if (own.current) disposeMaterial(own.current);
     own.current = null;
   }, []);
   const base = mat(k);
