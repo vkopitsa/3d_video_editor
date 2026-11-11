@@ -62,6 +62,16 @@ describe('GitUndo', () => {
     expect(git('status', '--porcelain')).toBe('');
   });
 
+  it('revertTo refuses to undo the same turn twice', async () => {
+    const g = make();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    expect((await g.revertTo(A)).ok).toBe(true);
+    const head = git('rev-parse', 'HEAD');
+    expect(await g.revertTo(A)).toEqual({ ok: false, alreadyUndone: true });
+    expect(git('rev-parse', 'HEAD')).toBe(head);
+  });
+
   it('conflict: aborts, reports file, restores pre-call state, keeps user edits', async () => {
     const g = make();
     writeFileSync(file, 'l1\nagent\nl3\n');

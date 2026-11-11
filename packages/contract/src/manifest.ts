@@ -1,5 +1,5 @@
 export type SceneDef = { id: string; label: string; start: number; end: number }; // seconds
-export type PartInfo = { id: string; label: string; group: string; instanced?: boolean };
+export type PartInfo = { id: string; label: string; group: string; instanced?: boolean; instanceLabel?: string };
 export type StudioManifest = {
   id: string; title: string; compositionId: string;
   fps: number; width: number; height: number; durationInFrames: number;

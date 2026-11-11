@@ -9,7 +9,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
 const cur = () => page.evaluate(() => window.__studioPlayer?.getCurrentFrame());
 const overlay = () => page.evaluate(() => !!document.querySelector('vite-error-overlay'));
-await page.goto('http://localhost:5179');
+await page.goto('http://localhost:5179/?debug=1');
 await page.waitForFunction(() => window.__studioPlayer, null, { timeout: 60000 });
 await page.evaluate((f) => window.__studioPlayer.seekTo(f), frame);
 await page.waitForTimeout(3000);

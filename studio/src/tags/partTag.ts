@@ -5,10 +5,12 @@ import { sceneAt } from '../timeline/sceneAt';
 /** Builds a part tag; label from the manifest's parts, scene from the time of the frame. */
 export function makePartTag(m: StudioManifest, partId: string, frame: number, instance?: number): Tag {
   const time = frame / m.fps;
+  const part = m.parts.find((p) => p.id === partId);
   return {
     kind: 'part',
     partId,
-    label: m.parts.find((p) => p.id === partId)?.label ?? partId,
+    // Instanced parts read as the singular ("Step #4"), not the group label ("Steps #4").
+    label: (instance !== undefined ? part?.instanceLabel : undefined) ?? part?.label ?? partId,
     ...(instance !== undefined ? { instance } : {}),
     frame,
     time,

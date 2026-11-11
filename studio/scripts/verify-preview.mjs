@@ -5,7 +5,7 @@ const SOFT_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', ...(process.env.SOFTWARE ? SOFT_ARGS : GPU_ARGS)] });
 const page = await b.newPage({ viewport: { width: 1600, height: 900 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(process.env.URL ?? 'http://localhost:5179');
+await page.goto(((u) => (u.searchParams.set('debug', '1'), u.href))(new URL(process.env.URL ?? 'http://localhost:5179')));
 await page.waitForFunction(() => window.__studioPlayer, null, { timeout: 60000 });
 const frame = Number(process.env.FRAME ?? 0);
 await page.evaluate((f) => window.__studioPlayer.seekTo(f), frame);
