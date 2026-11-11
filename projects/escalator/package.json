@@ -5,7 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "still": "node scripts/still.mjs",
-    "render": "bash render.sh",
+    "render": "node scripts/render.mjs",
     "test": "vitest run"
   },
   "dependencies": {
