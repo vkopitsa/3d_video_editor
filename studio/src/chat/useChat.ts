@@ -123,7 +123,7 @@ export function useChat() {
   };
 
   /** Resolves true when the message was handed to the socket; false leaves the draft for the caller to keep. */
-  const ask = useCallback(async (text: string, tags: Tag[], attachments: Pending[] = []): Promise<boolean> => {
+  const ask = useCallback(async (text: string, tags: Tag[], attachments: Pending[] = [], model = ''): Promise<boolean> => {
     const info = (t: string) => setItems((cur) => [...cur, { kind: 'info', text: t, error: true }]);
     setBusy(true);
     let ids: string[] = [];
@@ -140,7 +140,7 @@ export function useChat() {
     optimistic.current = local;
     const sent = attachments.map((a) => ({ name: a.name, kind: a.kind, previewUrl: a.previewUrl }));
     setItems((cur) => [...cur, { kind: 'user', text, tags, ...(sent.length ? { attachments: sent } : {}), local }]);
-    if (!send({ type: 'ask', text, tags, ...(ids.length ? { attachments: ids } : {}) })) {
+    if (!send({ type: 'ask', text, tags, ...(model ? { model } : {}), ...(ids.length ? { attachments: ids } : {}) })) {
       setBusy(false);
       setItems((cur) => [...cur.filter((it) => !(it.kind === 'user' && it.local === local)), { kind: 'info', text: 'Not connected to Studio, so your message was not sent.', error: true }]);
       return false;
