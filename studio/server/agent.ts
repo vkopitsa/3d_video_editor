@@ -1,5 +1,6 @@
 import { query, type CanUseTool, type HookCallback, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { ContentBlock } from './attachments';
+import type { SdkMcpConfig } from './mcp';
 
 export type AgentEvent =
   | { type: 'text'; text: string }
@@ -16,6 +17,8 @@ export type RunAgentOptions = {
   signal?: AbortSignal;
   /** Model id from the chat picker; empty/undefined falls back to STUDIO_MODEL, then the SDK default. */
   model?: string;
+  /** Enabled MCP servers (Agent SDK `mcpServers` shape); permissions still go through `decide` / `canUseTool`. */
+  mcpServers?: Record<string, SdkMcpConfig>;
 };
 
 export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void) => Promise<{ ok: boolean; error?: string }>;
@@ -30,7 +33,7 @@ async function* singleMessage(content: ContentBlock[]): AsyncGenerator<SDKUserMe
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
-export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model }, onEvent) => {
+export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model, mcpServers }, onEvent) => {
   const abortController = new AbortController();
   if (signal?.aborted) abortController.abort();
   signal?.addEventListener('abort', () => abortController.abort(), { once: true });
@@ -42,7 +45,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: d,
-        permissionDecisionReason: d === 'deny' ? `${input.tool_name} is not allowed (outside the project folder or inside .git).` : 'Needs the user approval.',
+        permissionDecisionReason: d === 'deny' ? `${input.tool_name} is not allowed (outside the project folder, or inside .git / .studio).` : 'Needs the user approval.',
       },
     };
   };
@@ -61,6 +64,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
         canUseTool: sdkCanUseTool,
         settingSources: [], // decideTool is the only permission authority
         hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
+        ...(mcpServers && Object.keys(mcpServers).length ? { mcpServers } : {}),
         includePartialMessages: true,
         abortController,
         ...((model || process.env.STUDIO_MODEL) ? { model: model || process.env.STUDIO_MODEL } : {}),

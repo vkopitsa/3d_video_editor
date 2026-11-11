@@ -192,3 +192,39 @@ describe('decideTool: explicit harmless tools, .git, braces', () => {
     expect(decideTool('Glob', { pattern: 'src/**/*.ts' }, proj)).toBe('allow');
   });
 });
+
+describe('decideTool: .studio (MCP config) is off limits', () => {
+  it('denies reads and writes of any .studio path', () => {
+    for (const f of ['.studio/mcp.json', 'a/.STUDIO/x', path.join(proj, '.studio', 'mcp.json'), '.studio']) {
+      for (const tool of ['Write', 'Edit', 'MultiEdit', 'Read']) expect(decideTool(tool, { file_path: f }, proj)).toBe('deny');
+    }
+    expect(decideTool('Grep', { pattern: 'x', path: '.studio' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: '.studio/*' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', glob: '.studio/**' }, proj)).toBe('deny');
+    expect(decideTool('Write', { file_path: 'src/studio.ts' }, proj)).toBe('allow');
+  });
+  it('denies Bash that mentions .studio, even read-only ones', () => {
+    for (const command of ['cat .studio/mcp.json', 'echo x > .studio/mcp.json', 'ls .studio', 'npm run typecheck .studio']) {
+      expect(decideTool('Bash', { command }, proj)).toBe('deny');
+    }
+  });
+});
+
+describe('decideTool: MCP tools', () => {
+  it('asks for MCP tools unless the server is trusted', () => {
+    expect(decideTool('mcp__fs__read', {}, proj)).toBe('ask');
+    expect(decideTool('mcp__fs__read', {}, proj, [])).toBe('ask');
+    expect(decideTool('mcp__fs__read', {}, proj, ['fs'])).toBe('allow');
+    expect(decideTool('mcp__fs__a__b', {}, proj, ['fs'])).toBe('allow');
+  });
+  it('trust is per server and prefix-exact', () => {
+    expect(decideTool('mcp__fs2__read', {}, proj, ['fs'])).toBe('ask');
+    expect(decideTool('mcp__other__read', {}, proj, ['fs'])).toBe('ask');
+    expect(decideTool('mcp__fs', {}, proj, ['fs'])).toBe('ask');
+    expect(decideTool('fs__read', {}, proj, ['fs'])).toBe('ask');
+  });
+  it('does not widen other tools', () => {
+    expect(decideTool('WebFetch', {}, proj, ['fs'])).toBe('ask');
+    expect(decideTool('Bash', { command: 'rm -rf x' }, proj, ['fs'])).toBe('ask');
+  });
+});

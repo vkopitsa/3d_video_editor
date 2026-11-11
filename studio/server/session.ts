@@ -13,6 +13,7 @@ import { buildPrompt } from './prompt';
 import { toContentBlocks, type AttachmentStore } from './attachments';
 import { isModelId } from '../shared/models';
 import { enabledSkillsText } from './skills';
+import { loadServers, toSdkConfig, trustedNames } from './mcp';
 import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
@@ -155,11 +156,13 @@ export class Session {
 
     const abort = new AbortController();
     this.turn = abort;
-    const decide = (tool: string, input: Record<string, unknown>) => decideTool(tool, input, this.o.projectDir);
+    const servers = await loadServers(this.o.projectDir).catch(() => []);
+    const trusted = trustedNames(servers);
+    const decide = (tool: string, input: Record<string, unknown>) => decideTool(tool, input, this.o.projectDir, trusted);
     const canUseTool = async (tool: string, input: Record<string, unknown>): Promise<ToolVerdict> => {
       const d = decide(tool, input);
       if (d === 'allow') return { allow: true };
-      if (d === 'deny') return { allow: false, message: `${tool} is not allowed (outside the project folder or inside .git).` };
+      if (d === 'deny') return { allow: false, message: `${tool} is not allowed (outside the project folder, or inside .git / .studio).` };
       const id = randomUUID();
       const info: PendingApproval = { id, tool, summary: describe(input), detail: approvalDetail(tool, input, this.o.projectDir) };
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -175,7 +178,7 @@ export class Session {
 
     let ok = true;
     try {
-      const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, signal: abort.signal, ...(model ? { model } : {}) }, (e) => this.o.send(e));
+      const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, mcpServers: toSdkConfig(servers), signal: abort.signal, ...(model ? { model } : {}) }, (e) => this.o.send(e));
       ok = r.ok;
       if (!r.ok) this.o.send({ type: 'error', message: abort.signal.aborted ? 'Stopped by you.' : r.error ?? 'The agent failed.' });
     } catch (e) {
