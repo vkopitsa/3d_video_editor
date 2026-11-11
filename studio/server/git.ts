@@ -4,6 +4,15 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 
+/** Stage and commit only `paths` (pathspec commit, no trailer); null when they have no changes. */
+export async function commitPaths(repoDir: string, paths: string[], message: string): Promise<string | null> {
+  const git = async (...args: string[]) => (await run('git', args, { cwd: repoDir, maxBuffer: 64 * 1024 * 1024 })).stdout;
+  if ((await git('status', '--porcelain', '--', ...paths)).trim() === '') return null;
+  await git('add', '--', ...paths);
+  await git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', ...paths);
+  return (await git('rev-parse', 'HEAD')).trim();
+}
+
 /**
  * Git-based checkpoints and undo for agent turns.
  * repoDir = git root; scopeDir = project folder whose changes are checkpointed

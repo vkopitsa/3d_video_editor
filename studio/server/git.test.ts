@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GitUndo } from './git';
+import { GitUndo, commitPaths } from './git';
 
 let repo: string;
 let file: string;
@@ -101,5 +101,17 @@ describe('GitUndo', () => {
     expect(git('rev-parse', 'HEAD')).toBe(before);
     expect(existsSync(path.join(repo, 'proj/n.txt'))).toBe(true);
     expect(git('status', '--porcelain')).toBe('');
+  });
+});
+
+describe('commitPaths', () => {
+  it('commits only the listed paths (no trailer) and returns null when nothing changed', async () => {
+    writeFileSync(file, 'changed\n');
+    writeFileSync(path.join(repo, 'outside.txt'), 'dirty\n');
+    const sha = await commitPaths(repo, ['proj'], 'studio: x');
+    expect(sha).toBe(git('rev-parse', 'HEAD').trim());
+    expect(git('log', '-1', '--format=%B')).not.toMatch(/Studio-Turn/);
+    expect(git('status', '--porcelain').trim()).toBe('M outside.txt');
+    expect(await commitPaths(repo, ['proj'], 'studio: y')).toBeNull();
   });
 });

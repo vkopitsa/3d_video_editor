@@ -1,0 +1,18 @@
+{
+  "id": "__NAME__",
+  "title": "__TITLE__",
+  "compositionId": "__COMPOSITION_ID__",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "durationInFrames": 300,
+  "scripts": {
+    "render": "render",
+    "still": "still",
+    "typecheck": "typecheck"
+  },
+  "scenes": [
+    { "id": "scene-1", "label": "Scene 1", "start": 0, "end": 10 }
+  ],
+  "parts": []
+}

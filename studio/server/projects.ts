@@ -1,5 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { commitPaths } from './git';
 import { liveRenderLock } from './render';
 
 /** A project folder name directly under `<repo>/projects/`: no path characters, so it can never leave that folder. */
@@ -33,4 +34,54 @@ export async function anyLiveRenderLock(projectsDir: string): Promise<string | n
     if (await liveRenderLock(path.join(projectsDir, name))) return name;
   }
   return null;
+}
+
+/** `bridge-demo` -> `BridgeDemo`. */
+const pascal = (name: string) => name.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+
+const BINARY = /\.(png|jpe?g|gif|webp|ico|mp3|wav|ogg|m4a|aac|flac|mp4|mov|woff2?)$/i;
+
+async function copyTemplate(src: string, dest: string, vars: Record<string, string>): Promise<void> {
+  await mkdir(dest, { recursive: true });
+  for (const e of await readdir(src, { withFileTypes: true })) {
+    if (e.name === 'node_modules') continue;
+    const from = path.join(src, e.name);
+    const to = path.join(dest, e.name);
+    if (e.isDirectory()) await copyTemplate(from, to, vars);
+    else if (BINARY.test(e.name)) await cp(from, to);
+    else {
+      let text = await readFile(from, 'utf8');
+      for (const [k, v] of Object.entries(vars)) text = text.split(k).join(v);
+      await writeFile(to, text);
+    }
+  }
+}
+
+/**
+ * Creates `projects/<name>` from the template, runs `install` at the repo root (links the new workspace)
+ * and commits the folder plus `package-lock.json` (no Studio-Turn trailer).
+ *
+ * `install` is needed: the project is a new npm workspace, so `node_modules/<name>` and its lockfile entry
+ * only exist after it, and the root `npm run typecheck` (which runs every workspace) needs them. (Verified:
+ * see the Task 2 real check; its result is recorded in the task report.)
+ */
+export async function createProject(o: {
+  repoDir: string; projectsDir: string; templateDir: string; name: string; title: string;
+  install: (repoDir: string) => Promise<void>;
+}): Promise<{ ok: true; commit: string | null } | { ok: false; error: string }> {
+  if (typeof o.name !== 'string' || !PROJECT_NAME.test(o.name)) {
+    return { ok: false, error: 'Project names are lowercase letters, digits and dashes, starting with a letter (2-40 characters).' };
+  }
+  const dir = path.join(o.projectsDir, o.name);
+  if (await stat(dir).then(() => true, () => false)) return { ok: false, error: `Project "${o.name}" already exists.` };
+  const title = (o.title ?? '').trim() || o.name;
+  try {
+    await copyTemplate(o.templateDir, dir, { __NAME__: o.name, __TITLE__: JSON.stringify(title).slice(1, -1) /* only used inside studio.json strings */, __COMPOSITION_ID__: pascal(o.name) });
+    await o.install(o.repoDir);
+    const commit = await commitPaths(o.repoDir, [path.relative(o.repoDir, dir), 'package-lock.json'], `studio: new project ${o.name}`);
+    return { ok: true, commit };
+  } catch (e) {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    return { ok: false, error: `Could not create the project: ${(e as Error).message}` };
+  }
 }

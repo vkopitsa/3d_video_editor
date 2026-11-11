@@ -4,14 +4,14 @@ import { WebSocketServer } from 'ws';
 import { createServer as createVite, type ViteDevServer } from 'vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { runAgent } from './agent';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
 import { makePreviewSecret, previewGuard, previewPathOk } from './previewGuard';
 import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
-import { listProjects } from './projects';
+import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
 import { previewConfig } from '../vite.preview.config';
 
@@ -108,6 +108,22 @@ async function main() {
   app.get('/api/projects', async (_req, res) => res.json(await listProjects(projectsDir, host.current()?.name ?? null)));
   app.post('/api/project/open', express.json(), async (req, res) => {
     const r = await host.open(req.body?.name);
+    if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
+  });
+  app.post('/api/project/new', express.json(), async (req, res) => {
+    const busy = await host.busyReason();
+    if (busy) return res.status(409).json({ error: busy });
+    const name = typeof req.body?.name === 'string' ? req.body.name : '';
+    const title = typeof req.body?.title === 'string' ? req.body.title : '';
+    const made = await createProject({
+      repoDir, projectsDir, templateDir: path.join(studioDir, 'templates/empty'), name, title,
+      install: (cwd) => new Promise((resolve, reject) => {
+        execFile('npm', ['install', '--no-audit', '--no-fund'], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, _out, stderr) =>
+          err ? reject(new Error(String(stderr || err.message).trim().split('\n').slice(-5).join('\n'))) : resolve());
+      }),
+    });
+    if (!made.ok) return res.status(409).json({ error: made.error });
+    const r = await host.open(name);
     if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
   });
   app.post('/api/project/close', async (_req, res) => {
