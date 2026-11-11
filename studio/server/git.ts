@@ -53,10 +53,13 @@ export class GitUndo {
    * everything in scope is already committed, so no user work is destroyed. (A hard reset is avoided
    * because dirty files outside scope could be lost.)
    */
-  async revertTo(commit: string): Promise<{ ok: true; reverted: string[] } | { ok: false; conflict: string[] }> {
+  async revertTo(commit: string): Promise<{ ok: true; reverted: string[] } | { ok: false; conflict: string[] } | { ok: false; alreadyUndone: true }> {
+    const target = (await this.git('rev-parse', commit)).trim();
+    // Never revert a revert: refuse when a later commit already reverted this one.
+    const prior = await this.git('log', '--fixed-strings', `--grep=This reverts commit ${target}`, '--format=%H', `${target}..HEAD`);
+    if (prior.trim()) return { ok: false, alreadyUndone: true };
     await this.checkpointUserEdits();
     const preHead = await this.head();
-    const target = (await this.git('rev-parse', commit)).trim();
 
     const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`);
     const later = log
