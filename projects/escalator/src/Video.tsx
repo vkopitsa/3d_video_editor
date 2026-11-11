@@ -36,6 +36,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
     <AbsoluteFill style={{ background: "#2a2d33" }}>
       <ThreeCanvas width={width} height={height} camera={{ fov: 38, near: 0.05, far: 200, position: [0, 3, 10] }}
         shadows="variance"
+        frameloop="demand" // Player: render only when the frame changes (the renderer forces "never")
         gl={{ toneMapping: THREE.NoToneMapping }} // tone mapping lives in <Post> (both qualities)
       >
         {/*

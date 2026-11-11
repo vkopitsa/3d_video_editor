@@ -15,7 +15,7 @@ import { postParams } from "./postParams";
  * composer renders exactly once per advance(): it takes over rendering through a priority-1 useFrame.
  */
 export const Post: React.FC<{ quality: Quality; t: number; frame: number }> = ({ quality, t, frame }) => {
-  const { gl, scene, camera, size } = useThree();
+  const { gl, scene, camera, size, viewport } = useThree();
   const final = quality === "final";
 
   const rig = React.useMemo(() => {
@@ -25,7 +25,7 @@ export const Post: React.FC<{ quality: Quality; t: number; frame: number }> = ({
     let dof: DepthOfFieldEffect | null = null;
     const grade = new GradeEffect();
     if (final) {
-      ao = new N8AOPostPass(scene, camera, 1920, 1080);
+      ao = new N8AOPostPass(scene, camera, size.width, size.height);
       ao.configuration.accumulate = false; // no temporal accumulation: every frame stands alone
       ao.configuration.aoRadius = 0.7;
       ao.configuration.distanceFalloff = 0.8;
@@ -39,9 +39,9 @@ export const Post: React.FC<{ quality: Quality; t: number; frame: number }> = ({
       composer.addPass(new EffectPass(camera, dof));
       const bloom = new BloomEffect({
         mipmapBlur: true,
-        luminanceThreshold: 1.1,
-        luminanceSmoothing: 0.35,
-        intensity: 0.28,
+        luminanceThreshold: 1.7,
+        luminanceSmoothing: 0.5,
+        intensity: 0.16,
         radius: 0.7,
         levels: 7,
       });
@@ -53,19 +53,18 @@ export const Post: React.FC<{ quality: Quality; t: number; frame: number }> = ({
   }, [gl, scene, camera, final]);
 
   React.useEffect(() => {
-    rig.composer.setSize(size.width, size.height);
-  }, [rig, size.width, size.height]);
+    rig.composer.setSize(size.width, size.height, false);
+  }, [rig, size.width, size.height, viewport.dpr]);
 
-  // The composer tone maps (GradeEffect); make sure the renderer does not as well.
-  React.useEffect(() => {
-    const prev = gl.toneMapping;
-    gl.toneMapping = THREE.NoToneMapping;
-    return () => {
-      gl.toneMapping = prev;
-    };
-  }, [gl]);
-
-  React.useEffect(() => () => rig.composer.dispose(), [rig]);
+  React.useEffect(
+    () => () => {
+      rig.composer.dispose();
+      // N8AO's full-screen quads are not Passes/Materials, so composer.dispose() misses them.
+      const ao = rig.ao as unknown as Record<string, { dispose?: () => void } | undefined> | null;
+      if (ao) for (const k of ["copyQuad", "accumulationQuad", "depthDownsampleQuad", "effectShaderQuad", "effectCompositerQuad", "poissonBlurQuad"]) ao[k]?.dispose?.();
+    },
+    [rig],
+  );
 
   React.useLayoutEffect(() => {
     rig.grade.frame = frame;
@@ -81,7 +80,7 @@ export const Post: React.FC<{ quality: Quality; t: number; frame: number }> = ({
 
   // Priority > 0: R3F skips its own gl.render, so each advance() produces exactly one composed frame.
   useFrame(() => {
-    rig.composer.render();
+    rig.composer.render(1 / 30); // constant delta: nothing depends on wall-clock time
   }, 1);
   return null;
 };
