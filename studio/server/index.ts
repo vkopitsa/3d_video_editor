@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
+import { setProjectFormat } from './format';
 import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
@@ -201,6 +202,18 @@ async function main() {
       const r = await renameAsset(ctx.dir, String(req.body?.path ?? ''), String(req.body?.newName ?? ''));
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       res.json(await afterAssetChange(ctx, `studio: rename asset ${req.body.path} to ${r.path}`, r.path));
+    });
+  });
+  // Video format: width/height in studio.json. Same held change + commit as assets (no Studio-Turn trailer).
+  app.post('/api/format', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await setProjectFormat(ctx.dir, req.body?.width, req.body?.height);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      broadcast({ type: 'format-changed', width: r.width, height: r.height });
+      await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set video format to ${r.width}x${r.height}`);
+      res.json({ ok: true, width: r.width, height: r.height });
     });
   });
   app.post('/api/assets/delete', express.json(), async (req, res) => {

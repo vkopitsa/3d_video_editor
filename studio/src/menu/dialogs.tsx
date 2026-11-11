@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../session';
 import { parseFrameRange, projectNameError } from './menuModel';
+import { FORMAT_PRESETS, formatOf, validateSize } from '@studio/contract';
+import { PROJECT_CHANGED, useManifest } from '../manifest';
 import type { Result } from '../projects/useProject';
 
 /** Modal frame: Escape or a click on the backdrop closes it unless `locked` (e.g. while a project is created). */
@@ -93,6 +95,64 @@ export const RenderRangeDialog: React.FC<{ durationInFrames: number; onRender(fr
           <button type="submit" className="on" disabled={!r.ok}>Render</button>
         </div>
       </form>
+    </Dialog>
+  );
+};
+
+/** Aspect-ratio picker: presets with an outlined rectangle icon, or Free with width/height. Saved to studio.json. */
+export const FormatDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
+  const m = useManifest();
+  const [free, setFree] = useState(formatOf(m.width, m.height) === 'free');
+  const [w, setW] = useState(String(m.width));
+  const [h, setH] = useState(String(m.height));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const err = free ? validateSize(Number(w), Number(h)) : null;
+  const save = async (width: number, height: number) => {
+    setSaving(true); setError(null);
+    try {
+      const r = await api('/api/format', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ width, height }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? 'Could not change the format.'); setSaving(false); return; }
+      window.dispatchEvent(new Event(PROJECT_CHANGED));
+      onClose();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setSaving(false); }
+  };
+  const cur = formatOf(m.width, m.height);
+  return (
+    <Dialog title="Video format" onClose={onClose} locked={saving}>
+      <div className="dialog-form">
+        <div className="format-seg" role="radiogroup" aria-label="Aspect ratio">
+          {FORMAT_PRESETS.map((p) => {
+            const k = 22 / Math.max(p.w, p.h);
+            return (
+              <button key={p.id} type="button" role="radio" aria-checked={!free && cur === p.id} disabled={saving}
+                className={!free && cur === p.id ? 'on' : ''} onClick={() => { setFree(false); void save(p.width, p.height); }}>
+                <span className="format-icon" style={{ width: p.w * k, height: p.h * k }} />
+                <span>{p.id}</span>
+              </button>
+            );
+          })}
+          <button type="button" role="radio" aria-checked={free} disabled={saving} className={free ? 'on' : ''} onClick={() => setFree(true)}>
+            <span className="format-icon free" /><span>Free</span>
+          </button>
+        </div>
+        {free && (
+          <>
+            <div className="format-free">
+              <label>Width<input type="number" step={2} value={w} aria-invalid={!!err} onChange={(e) => setW(e.target.value)} /></label>
+              <label>Height<input type="number" step={2} value={h} aria-invalid={!!err} onChange={(e) => setH(e.target.value)} /></label>
+            </div>
+            <div className={`dialog-hint ${err ? 'bad' : ''}`}>{err ?? 'Even whole numbers, 16 to 7680 pixels.'}</div>
+          </>
+        )}
+        {!free && <div className="dialog-hint">Current size: {m.width} x {m.height}</div>}
+        {error && <div className="dialog-error">{error}</div>}
+        <div className="dialog-buttons">
+          <button type="button" onClick={onClose} disabled={saving}>{free ? 'Cancel' : 'Close'}</button>
+          {free && <button type="button" className="on" disabled={!!err || saving} onClick={() => void save(Number(w), Number(h))}>Apply</button>}
+        </div>
+      </div>
     </Dialog>
   );
 };
