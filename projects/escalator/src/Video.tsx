@@ -4,7 +4,9 @@ import { useThree } from "@react-three/fiber";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { MainEscalator } from "./Main";
 import { MovingWalk, Spiral, HORIZONTAL, INCLINED } from "./Others";
-import { StudioProvider, type StudioInputProps } from "@studio/contract";
+import { StudioProvider, type StudioInputProps, type AudioTracksData } from "@studio/contract";
+import { AudioTracks } from "./AudioTracks";
+import audioTracks from "../audio-tracks.json";
 import { camera } from "./timeline";
 import * as THREE from "three";
 import { Station, EnvironmentMap } from "./look/Environment";
@@ -61,6 +63,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
         <Post quality={quality} t={t} frame={frame} />
         </StudioProvider>
       </ThreeCanvas>
+      <AudioTracks data={audioTracks as AudioTracksData} />
     </AbsoluteFill>
   );
 };

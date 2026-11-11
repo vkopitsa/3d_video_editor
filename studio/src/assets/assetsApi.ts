@@ -27,3 +27,4 @@ export async function uploadAsset(file: File): Promise<{ path: string; warning?:
 export const renameAsset = (path: string, newName: string) => json('/api/assets/rename', { path, newName });
 export const deleteAsset = (path: string) => json('/api/assets/delete', { path });
 export const assetUrl = (path: string) => `/api/assets/file?path=${encodeURIComponent(path)}`;
+export const ASSET_DRAG_TYPE = 'application/x-studio-asset';
