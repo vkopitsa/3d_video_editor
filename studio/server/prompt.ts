@@ -12,6 +12,7 @@ const RULES = [
   'Keep frames deterministic: every frame must be a pure function of the frame number (no Date.now, no Math.random, no physics stepping).',
   "Do not move scene timings, camera keys or highlight windows unless the request asks for it.",
   'Keep part ids stable: never rename or remove a part id unless the request asks for it.',
+  'Captions: public/captions/<lang>.srt (SRT; <lang> like uk, en), listed in studio.json captions.languages. Keep cue timing in sync with the video; a translation is a new file with the same timings, added to captions.languages.',
   'Edit only inside the project folder.',
 ];
 

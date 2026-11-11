@@ -22,7 +22,7 @@ describe('buildPrompt', () => {
     expect(out).toContain('- Part "Left sprocket" (sprocket-left), instance 12, at 02:33 (frame 4590), scene drive 125–152s, source src/Main.tsx:412');
     expect(out).toContain('- Time range 10–20s');
     const rules = out.slice(out.indexOf('Rules:'));
-    for (const w of ['deterministic', 'scene timings', 'part ids stable', 'inside the project']) expect(rules).toContain(w);
+    for (const w of ['deterministic', 'scene timings', 'part ids stable', 'inside the project', 'public/captions/<lang>.srt']) expect(rules).toContain(w);
     expect(out.trimEnd().endsWith('Edit only inside the project folder.')).toBe(true);
   });
   it('handles missing source and instance', () => {
