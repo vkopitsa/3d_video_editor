@@ -16,6 +16,7 @@ import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from '.
 import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
+import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTracks';
 import { lfsReady } from './lfs';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
@@ -208,6 +209,26 @@ async function main() {
       const r = await deleteAsset(ctx.dir, String(req.body?.path ?? ''));
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       res.json(await afterAssetChange(ctx, `studio: delete asset ${r.path}`, r.path));
+    });
+  });
+
+  // audio-tracks.json: read/written as data. Saved as a held (busy) change and committed without a Studio-Turn
+  // trailer (it is not media, so LFS is not needed). The preview picks the file up through its own Vite HMR.
+  app.get('/api/audio-tracks', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try { res.json(await readAudioTracks(ctx.dir)); } catch (e) { assetError(res, e); }
+  });
+  app.put('/api/audio-tracks', express.json({ limit: '2mb' }), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await saveAudioTracks(ctx.dir, req.body);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      let warning: string | undefined;
+      try { await commitPaths(repoDir, [`${ctx.dir}/${AUDIO_TRACKS_FILE}`], 'studio: update audio tracks'); }
+      catch (e) { warning = `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
+      res.json({ ok: true, ...(warning ? { warning } : {}) });
     });
   });
 
