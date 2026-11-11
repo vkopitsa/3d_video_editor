@@ -23,7 +23,8 @@ export function previewConfig(projectDir: string, secret: string): UserConfig {
       // One copy of each, even if the project has its own node_modules.
       dedupe: ['react', 'react-dom', 'three', 'remotion', '@react-three/fiber', '@remotion/three'],
     },
-    cacheDir: path.join(here, 'node_modules/.vite-preview'),
+    // One dependency cache per project: projects may resolve different dependency versions.
+    cacheDir: path.join(here, 'node_modules/.vite-preview', path.basename(projectDir)),
     // The sandboxed iframe has the opaque origin "null": module scripts and fetches need ACAO: null.
     server: { fs: { allow: [path.resolve(here, '..'), projectDir] }, cors: { origin: 'null' } },
     optimizeDeps: { exclude: ['@project'] },
