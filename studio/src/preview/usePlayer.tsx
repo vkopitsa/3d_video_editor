@@ -20,7 +20,8 @@ export type PlayerApi = {
 };
 type Internal = PlayerApi & {
   playerRef: React.RefObject<PlayerRef>;
-  initialFrame: number;
+  /** Latest known frame; read at Preview mount so a Preview-only remount resumes where it was. */
+  frameRef: React.MutableRefObject<number>;
   sync(patch: { frame?: number; playing?: boolean }): void;
 };
 
@@ -30,14 +31,14 @@ const Ctx = createContext<Internal | null>(null);
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { fps, durationInFrames } = useManifest();
   const playerRef = useRef<PlayerRef>(null);
-  const initialFrame = useRef(loadFrame(durationInFrames - 1)).current;
-  const [frame, setFrame] = useState(initialFrame);
+  const frameRef = useRef<number>(loadFrame(durationInFrames - 1));
+  const [frame, setFrame] = useState(frameRef.current);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(false);
 
   const sync = useCallback((p: { frame?: number; playing?: boolean }) => {
-    if (p.frame !== undefined) { setFrame(p.frame); saveFrame(p.frame); }
+    if (p.frame !== undefined) { frameRef.current = p.frame; setFrame(p.frame); saveFrame(p.frame); }
     if (p.playing !== undefined) setPlaying(p.playing);
   }, []);
   const seek = useCallback((f: number) => playerRef.current?.seekTo(Math.min(Math.max(0, Math.round(f)), durationInFrames - 1)), [durationInFrames]);
@@ -46,8 +47,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const value = useMemo<Internal>(() => ({
     frame, time: frame / fps, seek, play, pause, playing, rate, setRate, loop, setLoop,
-    playerRef, initialFrame, sync,
-  }), [frame, fps, seek, play, pause, playing, rate, loop, initialFrame, sync]);
+    playerRef, frameRef, sync,
+  }), [frame, fps, seek, play, pause, playing, rate, loop, sync]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };
 

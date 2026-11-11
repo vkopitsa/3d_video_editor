@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
 import type { PickEvent, Quality } from '@studio/contract';
 import { Video } from '@project';
@@ -8,9 +8,10 @@ import { Controls } from './Controls';
 
 type Props = { quality?: Quality; editor?: boolean; onPick?: (e: PickEvent) => void };
 
-export const Preview: React.FC<Props> = ({ quality = 'draft', editor = true, onPick }) => {
+const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPick }) => {
   const m = useManifest();
-  const { playerRef, initialFrame, rate, loop, sync } = usePlayerInternal();
+  const { playerRef, frameRef, rate, loop, sync } = usePlayerInternal();
+  const initialFrame = useRef(frameRef.current).current; // captured once per Preview mount
   const box = useRef<HTMLDivElement>(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -61,4 +62,13 @@ export const Preview: React.FC<Props> = ({ quality = 'draft', editor = true, onP
       <Controls stageRef={box} />
     </div>
   );
+};
+
+/** Remountable wrapper: window.__studioRemountPreview() simulates a Preview-only remount (used by verify scripts). */
+export const Preview: React.FC<Props> = (props) => {
+  const [key, setKey] = useState(0);
+  useEffect(() => {
+    (window as unknown as { __studioRemountPreview?: () => void }).__studioRemountPreview = () => setKey((k) => k + 1);
+  }, []);
+  return <PreviewInner key={key} {...props} />;
 };
