@@ -13,7 +13,7 @@ import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
 import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
-import { addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
+import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
 import { hasGitLfs } from './lfs';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
@@ -146,7 +146,7 @@ async function main() {
   app.get('/api/assets', async (_req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    res.json(await listAssets(ctx.dir));
+    try { res.json(await listAssets(ctx.dir)); } catch (e) { assetError(res, e); }
   });
   app.get('/api/assets/file', async (req, res) => {
     const ctx = needProject(res);
@@ -162,9 +162,15 @@ async function main() {
     if (!ctx) return;
     const busy = await host.busyReason();
     if (busy) { res.status(409).json({ error: busy }); return; }
+    const len = Number(req.headers['content-length']);
+    if (Number.isFinite(len) && len > MAX_ASSET_BYTES) { res.setHeader('Connection', 'close'); res.status(413).json({ error: tooLargeMessage(MAX_ASSET_BYTES) }); return; }
     try {
       const r = await addAsset(ctx.dir, typeof req.query.name === 'string' ? req.query.name : '', req);
-      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      if (!r.ok) {
+        if (r.tooLarge) res.setHeader('Connection', 'close');
+        res.status(r.tooLarge ? 413 : 400).json({ error: r.error });
+        return;
+      }
       res.json(await afterAssetChange(ctx, `studio: add asset ${r.path}`, r.path));
     } catch (e) { assetError(res, e); }
   });

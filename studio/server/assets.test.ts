@@ -35,6 +35,20 @@ describe('addAsset', () => {
   it('rejects bad extension', async () => {
     expect((await addAsset(dir, 'x.exe', body('a'))).ok).toBe(false);
   });
+  it('refuses a symlinked destination folder and writes nothing outside', async () => {
+    const outside = mkdtempSync(path.join(tmpdir(), 'outside-'));
+    symlinkSync(outside, path.join(dir, 'public/audio'));
+    const r = await addAsset(dir, 'song.mp3', body('a'));
+    expect(r.ok).toBe(false);
+    expect(readdirSync(outside)).toEqual([]);
+    rmSync(outside, { recursive: true, force: true });
+  });
+  it('drains instead of destroying the stream when over the cap', async () => {
+    const src = Readable.from([Buffer.from('0123456'), Buffer.from('789abcdef'), Buffer.from('more')]);
+    const r = await addAsset(dir, 'big.mp3', src, 10);
+    expect(r).toMatchObject({ ok: false, tooLarge: true });
+    expect(src.destroyed && !src.readableEnded).toBe(false);
+  });
   it('aborts past maxBytes and leaves nothing', async () => {
     const r = await addAsset(dir, 'big.mp3', body('0123456789abcdef'), 10);
     expect(r.ok).toBe(false);

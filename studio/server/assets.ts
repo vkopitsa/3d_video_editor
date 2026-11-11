@@ -5,7 +5,9 @@ import { randomBytes } from 'node:crypto';
 
 export type AssetKind = 'audio' | 'image' | 'other';
 export type AssetInfo = { path: string; kind: AssetKind; size: number };
-type Result = { ok: true; path: string } | { ok: false; error: string };
+export const MAX_ASSET_BYTES = 200 * 1024 * 1024;
+export const tooLargeMessage = (maxBytes: number) => `File is larger than ${Math.round(maxBytes / 1024 / 1024)} MB.`;
+type Result = { ok: true; path: string } | { ok: false; error: string; tooLarge?: boolean };
 
 const AUDIO = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac']);
 const IMAGE = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
@@ -38,7 +40,9 @@ export async function listAssets(projectDir: string): Promise<AssetInfo[]> {
       if (e.name.startsWith('.')) continue;
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) await walk(r);
-      else if (e.isFile()) out.push({ path: r, kind: classifyAsset(e.name), size: (await fs.stat(path.join(root, r))).size });
+      else if (e.isFile()) {
+        try { out.push({ path: r, kind: classifyAsset(e.name), size: (await fs.stat(path.join(root, r))).size }); } catch { /* vanished: skip */ }
+      }
     }
   };
   await walk('');
@@ -75,13 +79,19 @@ async function placeUnique(src: string, dir: string, name: string, move: boolean
 }
 
 export async function addAsset(
-  projectDir: string, name: string, body: NodeJS.ReadableStream, maxBytes = 200 * 1024 * 1024,
+  projectDir: string, name: string, body: NodeJS.ReadableStream, maxBytes = MAX_ASSET_BYTES,
 ): Promise<Result> {
   const clean = sanitizeAssetName(name);
   if (!clean) return fail(BAD_EXT);
   const folder = folderOf(classifyAsset(clean));
   const dir = path.join(publicDir(projectDir), folder);
   await fs.mkdir(dir, { recursive: true });
+  try {
+    const realProject = await fs.realpath(projectDir);
+    const realPublic = await fs.realpath(publicDir(projectDir));
+    const realDir = await fs.realpath(dir);
+    if (!realPublic.startsWith(realProject + path.sep) || !realDir.startsWith(realPublic + path.sep)) return fail('Asset folder is outside the project.');
+  } catch { return fail('Asset folder is not usable.'); }
   const tmp = path.join(dir, `.upload-${randomBytes(6).toString('hex')}`);
   const out = createWriteStream(tmp, { flags: 'wx' });
   try {
@@ -89,14 +99,16 @@ export async function addAsset(
       let size = 0;
       let done = false;
       const end = (err?: Error) => { if (done) return; done = true; if (err) { out.destroy(); reject(err); } else resolve(); };
+      let over = false;
       body.on('data', (chunk: Buffer | string) => {
+        if (over) return; // draining: discard
         size += chunk.length;
-        if (size > maxBytes) { (body as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.(); end(new Error(`File is larger than ${Math.round(maxBytes / 1024 / 1024)} MB.`)); return; }
+        if (size > maxBytes) { over = true; end(new TooLarge(tooLargeMessage(maxBytes))); body.resume(); return; }
         if (!out.write(chunk)) { body.pause(); out.once('drain', () => body.resume()); }
       });
       body.on('end', () => out.end(() => end()));
       body.on('error', (e) => end(e));
-      body.on('close', () => { if (!(body as { readableEnded?: boolean }).readableEnded) end(new Error('Upload was interrupted.')); });
+      body.on('close', () => { if (!(body as { readableEnded?: boolean }).readableEnded && !over) end(new Error('Upload was interrupted.')); });
       out.on('error', (e) => end(e));
     });
     const final = await placeUnique(tmp, dir, clean, true);
@@ -104,9 +116,11 @@ export async function addAsset(
   } catch (e) {
     out.destroy();
     await fs.rm(tmp, { force: true });
-    return fail(e instanceof Error ? e.message : String(e));
+    return e instanceof TooLarge ? { ok: false, error: e.message, tooLarge: true } : fail(e instanceof Error ? e.message : String(e));
   }
 }
+
+class TooLarge extends Error {}
 
 export async function renameAsset(projectDir: string, rel: string, newName: string): Promise<Result> {
   const abs = await resolveAsset(projectDir, rel);
