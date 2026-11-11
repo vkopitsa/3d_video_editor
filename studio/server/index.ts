@@ -16,7 +16,7 @@ import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from '.
 import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
-import { hasGitLfs } from './lfs';
+import { lfsReady } from './lfs';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
 
@@ -138,11 +138,12 @@ async function main() {
     if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
   });
 
-  // Assets live in <project>/public. Changes are refused while busy and committed only when git-lfs is installed.
-  const LFS_WARNING = 'Git LFS is not installed, so this asset was saved but not committed. Install it with: sudo apt install git-lfs';
+  // Assets live in <project>/public. Changes are refused while busy and committed only when Git LFS is set up
+  // (binary installed AND `git lfs install` run; see lfsReady).
+  const LFS_WARNING = 'Git LFS is not set up, so this change was saved but not committed. Install it with: sudo apt install git-lfs && git lfs install';
   const afterAssetChange = async (ctx: ProjectContext, message: string, path: string) => {
     broadcast({ type: 'assets-changed' });
-    if (!(await hasGitLfs(repoDir))) return { ok: true, path, warning: LFS_WARNING };
+    if (!(await lfsReady(repoDir))) return { ok: true, path, warning: LFS_WARNING };
     await commitPaths(repoDir, [`${ctx.dir}/public`], message);
     return { ok: true, path };
   };

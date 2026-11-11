@@ -38,7 +38,7 @@ npm install
 claude login        # Studio uses your own Claude Code login (no API key)
 ```
 
-Requirements: Node 22+, git, Git LFS (for asset commits, see [Assets](#assets)), Google Chrome at
+Requirements: Node 22+, git, Git LFS, installed and set up with `git lfs install` (for asset commits, see [Assets](#assets)), Google Chrome at
 `/usr/bin/google-chrome` (or set `CHROME=/path/to/chrome`) for stills and renders, and ffmpeg with NVENC for the final
 MP4.
 
@@ -95,15 +95,17 @@ dimensions, and previews. Add files with **+ Add asset** or by dropping them on 
 - Each add, rename and delete is one commit with no `Studio-Turn:` trailer, so Undo does not revert it.
 
 Assets are stored with Git LFS (`.gitattributes` tracks `projects/*/public/audio/**` and `images/**`). Asset commits
-need LFS:
+need LFS installed **and** set up (`git lfs install` configures the filter that turns files into LFS pointers;
+installing the package alone is not enough):
 
 ```sh
 sudo apt install git-lfs
 git lfs install
 ```
 
-Without LFS the asset is still saved, but not committed, and Studio shows a warning. The next asset change commits
-everything under `public/`. The existing escalator HDR is not migrated.
+Until both are done, an added, renamed or deleted asset is still saved, but not committed, and Studio shows a warning.
+The next asset change after LFS is set up commits everything under `public/`. The existing escalator HDR is not
+migrated.
 
 ## Chat attachments
 
