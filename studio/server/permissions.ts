@@ -51,6 +51,10 @@ function isProtected(rel: string): boolean {
 /** A `.git` path segment (case-insensitive): a repo's config / hooks must never be writable by the agent. */
 const hasGitSegment = (rel: string) => rel.split('/').some((s) => s.toLowerCase() === '.git');
 
+/** `.studio/` holds MCP server configs (secrets): the agent may neither read nor write it. Matches any case, anywhere in a path / command. */
+const hasStudioSegment = (rel: string) => rel.split('/').some((s) => s.toLowerCase() === '.studio');
+const MENTIONS_STUDIO_DIR = /\.studio/i;
+
 const WS = '[A-Za-z0-9@/_.-]+';
 const BASH_ALLOWED = [
   new RegExp(`^npm (?:-w ${WS} )?run typecheck(?: -w ${WS})?$`),
@@ -224,10 +228,16 @@ function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
   return paths !== null && pathsInside(paths, projectDir);
 }
 
-export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string): Decision {
+/**
+ * `trustedMcp`: names of enabled MCP servers the user marked trusted. Their `mcp__<name>__*` tools auto-allow; every
+ * other MCP tool asks (server names never contain `__`, so the prefix is unambiguous).
+ */
+export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string, trustedMcp: readonly string[] = []): Decision {
+  if (tool.startsWith('mcp__')) return trustedMcp.some((n) => tool.startsWith(`mcp__${n}__`)) ? 'allow' : 'ask';
   if (tool === 'Bash') {
     const cmd = typeof input.command === 'string' ? input.command.trim() : '';
     if (!cmd) return 'ask';
+    if (MENTIONS_STUDIO_DIR.test(cmd)) return 'deny';
     if (isReadOnlyInspection(cmd, projectDir)) return 'allow';
     if (BASH_META.test(cmd)) return 'ask';
     return BASH_ALLOWED.some((re) => re.test(cmd)) ? 'allow' : 'ask';
@@ -239,6 +249,7 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
   // Glob `pattern` / Grep `glob` carry a location too: no absolute, `~` or `..` escapes.
   for (const f of ['pattern', 'glob'] as const) {
     const v = input[f];
+    if (typeof v === 'string' && MENTIONS_STUDIO_DIR.test(v) && (tool === 'Glob' || tool === 'Grep')) return 'deny';
     if (tool === 'Glob' || (tool === 'Grep' && f === 'glob')) {
       if (typeof v === 'string' && (path.isAbsolute(v) || v.startsWith('~') || v.includes('{') || v.split(/[\\/]/).includes('..'))) return 'deny';
     }
@@ -252,7 +263,7 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
     hasPath = true;
     if (typeof v !== 'string') return 'deny';
     const rel = insideRel(projectDir, v);
-    if (rel === null) return 'deny';
+    if (rel === null || hasStudioSegment(rel)) return 'deny';
     if (isEdit && hasGitSegment(rel)) return 'deny';
     if (isEdit && isProtected(rel)) decision = 'ask';
   }
