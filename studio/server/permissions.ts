@@ -6,6 +6,8 @@ export type Decision = 'allow' | 'deny' | 'ask';
 const PATH_FIELDS = ['file_path', 'path', 'notebook_path'] as const;
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const READ_TOOLS = new Set(['Read', 'Glob', 'Grep']);
+/** Tools with no side effects beyond the chat itself: allowed by name. Everything else not listed above asks. */
+const HARMLESS_TOOLS = new Set(['TodoWrite']);
 
 /**
  * Real path of an absolute `p` that has no `..` segment (callers reject those first, since collapsing `..`
@@ -42,8 +44,12 @@ function insideRel(projectDir: string, p: string): string | null {
 /** Files whose edits need the user's approval: render script / package manifests. */
 function isProtected(rel: string): boolean {
   const base = rel.split('/').pop()!;
-  return rel.startsWith('scripts/') || base === 'package.json' || base === 'package-lock.json';
+  return rel.startsWith('scripts/') || base === 'package.json' || base === 'package-lock.json'
+    || base === '.gitmodules' || base === '.gitattributes';
 }
+
+/** A `.git` path segment (case-insensitive): a repo's config / hooks must never be writable by the agent. */
+const hasGitSegment = (rel: string) => rel.split('/').some((s) => s.toLowerCase() === '.git');
 
 const WS = '[A-Za-z0-9@/_.-]+';
 const BASH_ALLOWED = [
@@ -226,6 +232,7 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
     if (BASH_META.test(cmd)) return 'ask';
     return BASH_ALLOWED.some((re) => re.test(cmd)) ? 'allow' : 'ask';
   }
+  if (HARMLESS_TOOLS.has(tool)) return 'allow';
   const isEdit = EDIT_TOOLS.has(tool);
   if (!isEdit && !READ_TOOLS.has(tool)) return 'ask';
 
@@ -233,7 +240,7 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
   for (const f of ['pattern', 'glob'] as const) {
     const v = input[f];
     if (tool === 'Glob' || (tool === 'Grep' && f === 'glob')) {
-      if (typeof v === 'string' && (path.isAbsolute(v) || v.startsWith('~') || v.split(/[\\/]/).includes('..'))) return 'deny';
+      if (typeof v === 'string' && (path.isAbsolute(v) || v.startsWith('~') || v.includes('{') || v.split(/[\\/]/).includes('..'))) return 'deny';
     }
   }
 
@@ -246,8 +253,15 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
     if (typeof v !== 'string') return 'deny';
     const rel = insideRel(projectDir, v);
     if (rel === null) return 'deny';
+    if (isEdit && hasGitSegment(rel)) return 'deny';
     if (isEdit && isProtected(rel)) decision = 'ask';
   }
   if (isEdit && !hasPath) return 'ask';
   return decision;
+}
+
+/** True for files whose edits are always shown in full and need approval (package manifests, scripts/). */
+export function isProtectedFile(projectDir: string, file: string): boolean {
+  const rel = insideRel(projectDir, file);
+  return rel !== null && isProtected(rel);
 }

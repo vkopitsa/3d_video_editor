@@ -163,3 +163,27 @@ describe('decideTool', () => {
     expect(decideTool('Bash', { command }, proj)).toBe(want);
   });
 });
+
+describe('decideTool: explicit harmless tools, .git, braces', () => {
+  it('auto-allows only the named side-effect-free tools', () => {
+    expect(decideTool('TodoWrite', { todos: [] }, proj)).toBe('allow');
+    for (const t of ['WebFetch', 'WebSearch', 'Task', 'Agent', 'SomethingNew', 'KillShell']) expect(decideTool(t, {}, proj)).toBe('ask');
+  });
+  it('denies writes to .git and any .git segment inside the project', () => {
+    for (const f of ['.git/config', 'sub/.git/hooks/pre-commit', path.join(proj, '.git', 'config'), 'src/../.git/x', 'a/.GIT/config', '.git']) {
+      for (const tool of ['Write', 'Edit', 'MultiEdit']) expect(decideTool(tool, { file_path: f }, proj)).toBe('deny');
+    }
+    expect(decideTool('NotebookEdit', { notebook_path: 'x/.git/n.ipynb' }, proj)).toBe('deny');
+    expect(decideTool('Write', { file_path: '.github/x.yml' }, proj)).toBe('allow');
+    expect(decideTool('Write', { file_path: 'src/.gitkeep' }, proj)).toBe('allow');
+  });
+  it('asks for .gitmodules / .gitattributes edits', () => {
+    expect(decideTool('Write', { file_path: '.gitattributes' }, proj)).toBe('ask');
+    expect(decideTool('Edit', { file_path: 'x/.gitmodules' }, proj)).toBe('ask');
+  });
+  it('denies brace patterns in Glob / Grep glob', () => {
+    expect(decideTool('Glob', { pattern: '{..,src}/*' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', glob: '{src,..}/*.ts' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: 'src/**/*.ts' }, proj)).toBe('allow');
+  });
+});

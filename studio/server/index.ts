@@ -3,12 +3,12 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { createServer as createVite } from 'vite';
 import path from 'node:path';
-import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { runAgent } from './agent';
 import { Session, type ClientMsg } from './session';
 import { makeAuth } from './auth';
+import { readManifestFile, readSubtitlesFile } from './projectFiles';
 import { RenderManager, resolveStillFile, stillRelPath, type RenderMsg } from './render';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,23 +64,15 @@ async function main() {
     appType: 'spa',
   });
 
+  // studio.json and the SRT are read as files: project modules are never evaluated in this process.
   app.get('/api/manifest', async (_req, res) => {
-    try {
-      const mod = await vite.ssrLoadModule('@project');
-      res.json(mod.manifest);
-    } catch (e) {
-      res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
-    }
+    try { res.json(await readManifestFile(projectDir)); }
+    catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
-
-  // Subtitle file named by the manifest, for the timeline's subtitle row.
   app.get('/api/subtitles', async (_req, res) => {
-    try {
-      const mod = await vite.ssrLoadModule('@project');
-      const file = path.resolve(projectDir, mod.manifest.subtitles ?? '');
-      if (!mod.manifest.subtitles || !file.startsWith(projectDir + path.sep)) { res.status(404).end(); return; }
-      res.type('text/plain').send(await fs.readFile(file, 'utf8'));
-    } catch { res.status(404).end(); }
+    const srt = await readSubtitlesFile(projectDir);
+    if (srt === null) { res.status(404).end(); return; }
+    res.type('text/plain').send(srt);
   });
 
   app.use(vite.middlewares);

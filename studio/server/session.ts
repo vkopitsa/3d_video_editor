@@ -10,6 +10,7 @@ import { GitUndo } from './git';
 import { decideTool } from './permissions';
 import { diffParts, resolvePartSource } from './parts';
 import { buildPrompt } from './prompt';
+import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
 
@@ -22,7 +23,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; summary: string }
-  | { type: 'approval'; id: string; tool: string; summary: string }
+  | ({ type: 'approval' } & PendingApproval)
   | { type: 'resolved'; id: string; allow: boolean }
   | { type: 'state'; working: boolean; pendingApprovals: PendingApproval[]; turnStartedAt?: number }
   | { type: 'done'; commit: string | null; ok: boolean; seconds: number; files: number }
@@ -30,7 +31,7 @@ export type ServerMsg =
   | { type: 'notice'; message: string; reverted?: string[]; undone?: string }
   | { type: 'busy'; message: string; working: boolean };
 
-export type PendingApproval = { id: string; tool: string; summary: string };
+export type PendingApproval = { id: string; tool: string; summary: string; detail: ApprovalDetail };
 
 export type SessionOptions = {
   repoDir: string;
@@ -47,10 +48,10 @@ const KNOWN = new Set(['ask', 'approve', 'cancel', 'undo']);
 const SHA = /^[0-9a-f]{7,40}$/;
 const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** One-line label for the card header (the full content is in `detail`). */
 function describe(input: Record<string, unknown>): string {
   const v = input.command ?? input.file_path ?? input.path ?? input.url;
-  const text = typeof v === 'string' ? v : JSON.stringify(input);
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
+  return typeof v === 'string' ? v : JSON.stringify(input);
 }
 
 export class Session {
@@ -137,9 +138,9 @@ export class Session {
     const canUseTool = async (tool: string, input: Record<string, unknown>): Promise<ToolVerdict> => {
       const d = decide(tool, input);
       if (d === 'allow') return { allow: true };
-      if (d === 'deny') return { allow: false, message: `${tool} is not allowed outside the project folder.` };
+      if (d === 'deny') return { allow: false, message: `${tool} is not allowed (outside the project folder or inside .git).` };
       const id = randomUUID();
-      const info = { id, tool, summary: describe(input) };
+      const info: PendingApproval = { id, tool, summary: describe(input), detail: approvalDetail(tool, input, this.o.projectDir) };
       let timer: ReturnType<typeof setTimeout> | undefined;
       const answer = new Promise<boolean>((resolve) => {
         this.pending.set(id, { info, resolve });
