@@ -4,7 +4,7 @@ import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
-import { parseSrt, type Cue } from './srt';
+import { parseSrt, type Cue } from '@studio/contract';
 import { AudioRows } from './AudioRows';
 import { AudioHead, EyeHead } from './TrackHeads';
 import { addTrack, deleteClip, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
@@ -29,15 +29,16 @@ function useHiddenRows() {
   return { hidden, toggle };
 }
 
+/** Cues of the active caption language (refetched whenever the manifest reloads, e.g. after a chat turn). */
 function useSubtitles(): Cue[] {
   const m = useManifest();
   const [cues, setCues] = useState<Cue[]>([]);
   useEffect(() => {
-    if (!m.subtitles) return;
+    if (!m.subtitles && !m.captions?.languages.length) { setCues([]); return; }
     let live = true;
     api('/api/subtitles').then((r) => (r.ok ? r.text() : '')).then((t) => live && setCues(parseSrt(t))).catch(() => {});
     return () => { live = false; };
-  }, [m.subtitles]);
+  }, [m]);
   return cues;
 }
 
@@ -189,7 +190,7 @@ export const Timeline: React.FC = () => {
       <div className="tl-heads">
         <div className="tl-head-ruler" />
         <EyeHead label="Scenes" className="scenes" hidden={!!hidden.scenes} onToggle={() => toggle('scenes')} />
-        <EyeHead label="Subtitles" className="subs" hidden={!!hidden.subs} onToggle={() => toggle('subs')} />
+        <EyeHead label={m.captions?.active ? `Captions (${m.captions.active})` : "Subtitles"} className="subs" hidden={!!hidden.subs} onToggle={() => toggle('subs')} />
         {audio.data.tracks.map((t) => (
           <AudioHead key={t.id} track={t}
             onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
@@ -227,7 +228,7 @@ export const Timeline: React.FC = () => {
           </div>
           <div className="tl-row subs">
             {!hidden.subs && cues.map((c) => (
-              <div key={c.index} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
+              <div key={c.start} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
                 {c.text}
               </div>
             ))}

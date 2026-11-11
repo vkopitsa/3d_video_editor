@@ -4,3 +4,5 @@ export { makePickHandler, makeHoverHandler, makeUnhoverHandler, isGhosted } from
 export type { StudioContextValue } from './pick';
 export * from './audioTracks';
 export * from './format';
+export * from './captions';
+export { Captions } from './Captions';

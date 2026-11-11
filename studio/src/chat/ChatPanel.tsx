@@ -6,6 +6,7 @@ import { checkPending, kindOf, type Pending } from './attachments';
 import { AttachmentCards } from './AttachmentCards';
 import { MODELS } from '../../shared/models';
 import { SkillsPanel } from './SkillsPanel';
+import { CHAT_PREFILL } from '../captions/CaptionsDialog';
 import type { ApprovalDetail } from '../../server/approvalDetail';
 
 /** The complete content of what will run or change, scrollable, never truncated. */
@@ -79,6 +80,11 @@ export const ChatPanel: React.FC = () => {
   const { items, busy, connected, authFailed, ask, approve, undo, cancel } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
+  useEffect(() => { // e.g. the Captions dialog's "Ask chat": fill the input, never send
+    const on = (e: Event) => setText(String((e as CustomEvent).detail ?? ''));
+    window.addEventListener(CHAT_PREFILL, on);
+    return () => window.removeEventListener(CHAT_PREFILL, on);
+  }, []);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [items]);
 

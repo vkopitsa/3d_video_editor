@@ -51,7 +51,7 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
   `Math.random()` without a fixed seed, rAF loops, or state that accumulates across frames. Renders are split
   into parallel chunks and resumed, so any frame must render the same in isolation.
 - **Timing is fixed at 5:00 / 9000 frames / 30 fps.** Do not move camera keys, highlight windows or scene
-  boundaries in `timeline.ts`. That would desync `escalator_uk.srt`. Scene labels in `studio.json` are
+  boundaries in `timeline.ts`. That would desync `public/captions/uk.srt`. Scene labels in `studio.json` are
   boundaries only.
 - **Parts:** wrap every pickable mesh in `<Part id="...">` and list it in `studio.json`. Instanced parts carry
   an `instanceLabel`. `validateManifest` and `studio.test.ts` enforce that the ids match.

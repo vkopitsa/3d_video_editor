@@ -1,12 +1,16 @@
+import { isLangCode } from './captions';
+
 export type SceneDef = { id: string; label: string; start: number; end: number }; // seconds
 export type PartInfo = { id: string; label: string; group: string; instanced?: boolean; instanceLabel?: string };
 export type StudioManifest = {
   id: string; title: string; compositionId: string;
   fps: number; width: number; height: number; durationInFrames: number;
   scenes: SceneDef[]; parts: PartInfo[];
-  subtitles?: string; // path relative to project dir
+  subtitles?: string; // legacy: path relative to project dir. Prefer `captions`.
+  captions?: CaptionsConfig; // files: public/captions/<lang>.srt
   scripts: { render: string; still: string; typecheck: string }; // npm script names
 };
+export type CaptionsConfig = { languages: string[]; active?: string; burnIn?: boolean };
 export type Quality = 'draft' | 'final';
 export type PickEvent = { partId: string; instance?: number; point: [number, number, number]; frame: number };
 export type HoverEvent = { partId: string; instance?: number };
@@ -33,6 +37,16 @@ export function validateManifest(m: StudioManifest): string[] {
   };
   checkIds('scene', m.scenes.map((s) => s.id));
   checkIds('part', m.parts.map((p) => p.id));
+
+  const c = m.captions;
+  if (c !== undefined) {
+    if (!c || !Array.isArray(c.languages)) errors.push('captions.languages must be an array');
+    else {
+      for (const l of c.languages) if (!isLangCode(l)) errors.push(`captions language "${l}" is not a valid language code`);
+      if (new Set(c.languages).size !== c.languages.length) errors.push('duplicate captions language');
+      if (c.active !== undefined && !c.languages.includes(c.active)) errors.push(`captions.active "${c.active}" is not in captions.languages`);
+    }
+  }
 
   const total = m.durationInFrames / m.fps;
   const { scenes } = m;

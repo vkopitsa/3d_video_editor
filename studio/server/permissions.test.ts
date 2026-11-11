@@ -40,6 +40,11 @@ describe('decideTool: .. through symlinks and prefix tricks', () => {
 });
 
 describe('decideTool', () => {
+  it('allows caption files and studio.json edits', () => {
+    expect(decideTool('Write', { file_path: 'public/captions/en.srt' }, proj)).toBe('allow');
+    expect(decideTool('Edit', { file_path: path.join(proj, 'public/captions/uk.srt') }, proj)).toBe('allow');
+    expect(decideTool('Edit', { file_path: 'studio.json' }, proj)).toBe('allow');
+  });
   it('allows edits inside project', () => {
     expect(decideTool('Edit', { file_path: path.join(proj, 'src/a.tsx') }, proj)).toBe('allow');
     expect(decideTool('Write', { file_path: 'src/new.tsx' }, proj)).toBe('allow');

@@ -44,4 +44,11 @@ describe('validateManifest', () => {
     m.scenes[1] = { ...m.scenes[1], end: 200 };
     expect(validateManifest(m)).toHaveLength(1);
   });
+  it('validates captions', () => {
+    const m = base();
+    m.captions = { languages: ['uk', 'en'], active: 'uk', burnIn: true };
+    expect(validateManifest(m)).toEqual([]);
+    m.captions = { languages: ['uk', '../x', 'uk'], active: 'fr' };
+    expect(validateManifest(m)).toHaveLength(3);
+  });
 });

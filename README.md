@@ -18,7 +18,7 @@ docs/superpowers/   design spec and implementation plan
 A 5:00, 1920×1080, 30 fps explainer of how an escalator works, built entirely in code (Remotion +
 `@remotion/three` / React Three Fiber, three.js). It walks through the truss, steps, step chain, drive,
 sprockets, tension carriage and handrail across 9 scenes. Ukrainian subtitles are in
-`projects/escalator/escalator_uk.srt`. The timing is fixed, so the subtitles stay in sync.
+`projects/escalator/public/captions/uk.srt`. The timing is fixed, so the subtitles stay in sync.
 
 Realism pass (`projects/escalator/src/look/`):
 
@@ -107,6 +107,16 @@ Until both are done, an added, renamed or deleted asset is still saved, but not 
 Claude's turns, checkpoints and Undo also leave `public/audio/` and `public/images/` uncommitted then, so no raw media
 lands in history. The next asset change after LFS is set up commits everything under `public/`. The existing escalator HDR is not
 migrated.
+
+## Captions
+
+Edit → Captions… manages captions per language. Files live in `public/captions/<lang>.srt` (so the video can
+load them with `staticFile`) and `studio.json` lists them: `"captions": {"languages": ["uk"], "active": "uk", "burnIn": false}`.
+The dialog adds and removes languages (optionally copying another language's timings), edits cues, imports SRT/VTT,
+exports SRT/VTT, picks the active language (shown on the timeline) and toggles **Burn into video**, which makes
+the project render `<Captions>` from `@studio/contract` (white text on a dark box, bottom centre). "Ask chat" puts a
+translate/create request in the chat input. Changes are committed without a `Studio-Turn` trailer and are blocked
+while Claude or a render is busy. The old `subtitles` manifest field is still read when `captions` is absent.
 
 ## Chat attachments
 
