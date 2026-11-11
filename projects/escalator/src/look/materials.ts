@@ -35,7 +35,7 @@ const make = (k: MatKind): THREE.MeshStandardMaterial => {
     }
     case "steelMachined": {
       const m = castMaps();
-      return new THREE.MeshStandardMaterial({ color: "#c4c9ce", metalness: 0.85, roughness: 0.3, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.15) });
+      return new THREE.MeshStandardMaterial({ color: "#a4a9ae", metalness: 0.85, roughness: 0.55, roughnessMap: m.rough, normalMap: m.normal, normalScale: N2(0.15) });
     }
     case "springSteel":
       return new THREE.MeshStandardMaterial({ color: "#8e9296", metalness: 1, roughness: 0.28 });
@@ -108,7 +108,7 @@ const lib = new Map<MatKind, THREE.MeshStandardMaterial>();
 
 // Metals need more reflection than the scene-wide environment intensity gives them. A material-level
 // envMap makes `envMapIntensity` apply, so the environment texture is handed to those kinds explicitly.
-const ENV_BOOST: Partial<Record<MatKind, number>> = { steelBrushed: 1.5, claddingSteel: 1.0, aluminiumCast: 0.9, steelMachined: 1.1, chainSteel: 1 };
+const ENV_BOOST: Partial<Record<MatKind, number>> = { steelBrushed: 1.5, claddingSteel: 1.0, aluminiumCast: 0.9, steelMachined: 0.5, chainSteel: 1 };
 let libEnv: THREE.Texture | null = null;
 const applyEnv = (m: THREE.MeshStandardMaterial, tex: THREE.Texture | null) => {
   m.envMap = tex;
@@ -184,7 +184,7 @@ export const M: React.FC<MProps> = ({ k, h = 0, opacity = 1, glow = GLOW }) => {
     _c.set(glow);
     m.emissive.copy(_c);
     m.emissiveIntensity = h * 0.12;
-    rim.value.copy(_c).multiplyScalar(h * 3.2);
+    rim.value.copy(_c).multiplyScalar(h * 1.4);
     const tr = opacity < 0.999;
     if (m.transparent !== tr) {
       m.transparent = tr;
