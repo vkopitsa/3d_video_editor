@@ -19,7 +19,8 @@ export type ClientMsg =
   | { type: 'ask'; text: string; tags: Tag[]; attachments?: string[] }
   | { type: 'approve'; id: string; allow: boolean }
   | { type: 'cancel' }
-  | { type: 'undo'; commit: string };
+  | { type: 'undo'; commit: string }
+  | { type: 'undo-last' };
 
 export type ServerMsg =
   | { type: 'text'; text: string }
@@ -48,7 +49,7 @@ export type SessionOptions = {
   approvalTimeoutMs?: number;
 };
 
-const KNOWN = new Set(['ask', 'approve', 'cancel', 'undo']);
+const KNOWN = new Set(['ask', 'approve', 'cancel', 'undo', 'undo-last']);
 const SHA = /^[0-9a-f]{7,40}$/;
 const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -110,6 +111,7 @@ export class Session {
     try {
       if (msg.type === 'ask') await this.ask(msg.text, msg.tags ?? [], msg.attachments ?? []);
       else if (msg.type === 'undo') await this.undo(msg.commit);
+      else if (msg.type === 'undo-last') await this.undoLast();
     } catch (e) {
       this.o.send({ type: 'error', message: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -190,6 +192,12 @@ export class Session {
       seconds: Math.round((Date.now() - started) / 1000),
       files: commit ? await this.filesIn(commit) : 0,
     });
+  }
+
+  private async undoLast(): Promise<void> {
+    const sha = await this.git.lastUndoableTurn();
+    if (!sha) return this.o.send({ type: 'notice', message: 'There is no Claude change to undo.' });
+    await this.undo(sha);
   }
 
   private async undo(commit: string): Promise<void> {

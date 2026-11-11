@@ -25,6 +25,27 @@ beforeEach(() => {
 const make = () => new GitUndo(repo, path.join(repo, 'proj'));
 
 describe('GitUndo', () => {
+  it('lastUndoableTurn walks back through turns in scope', async () => {
+    const g = make();
+    expect(await g.lastUndoableTurn()).toBeNull();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    writeFileSync(path.join(repo, 'proj/c.txt'), 'B\n');
+    const B = (await g.commitAgentTurn('B'))!;
+    expect(await g.lastUndoableTurn()).toBe(B);
+    await g.revertTo(B);
+    expect(await g.lastUndoableTurn()).toBe(A);
+    await g.revertTo(A);
+    expect(await g.lastUndoableTurn()).toBeNull();
+  });
+
+  it('lastUndoableTurn ignores turns in another project folder', async () => {
+    mkdirSync(path.join(repo, 'other'));
+    writeFileSync(path.join(repo, 'other/x.txt'), 'x\n');
+    await new GitUndo(repo, path.join(repo, 'other')).commitAgentTurn('other');
+    expect(await make().lastUndoableTurn()).toBeNull();
+  });
+
   it('checkpoint commits dirty scope only, null when clean', async () => {
     const g = make();
     expect(await g.checkpointUserEdits()).toBeNull();

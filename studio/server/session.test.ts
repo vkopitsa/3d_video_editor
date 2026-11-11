@@ -155,6 +155,17 @@ describe('Session', () => {
     expect(readFileSync(path.join(proj, 'src/x.ts'), 'utf8')).toBe('v1\n');
   });
 
+  it('undo-last undoes the newest turn, then reports nothing left', async () => {
+    const agent: RunAgent = async ({ cwd }) => { writeFileSync(path.join(cwd, 'src/x.ts'), 'v2\n'); return { ok: true }; };
+    const { s, out } = setup(agent);
+    await s.handle({ type: 'ask', text: 'v2', tags: [] });
+    await s.handle({ type: 'undo-last' });
+    expect(out.at(-1)).toMatchObject({ type: 'notice', message: 'Went back to before that change.' });
+    expect(readFileSync(path.join(proj, 'src/x.ts'), 'utf8')).toBe('v1\n');
+    await s.handle({ type: 'undo-last' });
+    expect(out.at(-1)).toEqual({ type: 'notice', message: 'There is no Claude change to undo.' });
+  });
+
   const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); };
   const waitsForApproval: RunAgent = async ({ canUseTool, cwd }) => {
     const v = await canUseTool('Bash', { command: 'npm install x' });

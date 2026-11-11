@@ -52,6 +52,18 @@ export class GitUndo {
     return this.commitScope(`studio: ${first}\n\nStudio-Turn: ${randomUUID()}`);
   }
 
+  /** Newest Studio-Turn commit touching scope that no later commit has reverted; null when none. */
+  async lastUndoableTurn(): Promise<string | null> {
+    const reverts = await this.git('log', '--fixed-strings', '--grep=This reverts commit ', '--format=%B');
+    const undone = new Set([...reverts.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((x) => x[1]));
+    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', '--', this.scopeDir);
+    for (const r of log.split('\x01')) {
+      const [sha, trailer] = r.replace(/^\n/, '').split('\0');
+      if (sha?.trim() && trailer?.trim() && !undone.has(sha.trim())) return sha.trim();
+    }
+    return null;
+  }
+
   /**
    * Reverts `commit` and every later agent commit (those with a Studio-Turn trailer), newest first,
    * using `git revert` (history is preserved; user checkpoint commits in between are kept).
@@ -71,13 +83,16 @@ export class GitUndo {
     const preHead = await this.head();
 
     const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`);
+    const revertLog = await this.git('log', '--fixed-strings', '--grep=This reverts commit ', '--format=%B', `${target}..HEAD`);
+    const undone = new Set([...revertLog.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((x) => x[1]));
     const later = log
       .split('\x01')
       .map((r) => r.replace(/^\n/, ''))
       .filter((r) => r.trim())
       .map((r) => r.split('\0'))
       .filter(([, trailer]) => trailer.trim() !== '')
-      .map(([sha]) => sha);
+      .map(([sha]) => sha)
+      .filter((sha) => !undone.has(sha)); // already reverted: never revert twice
     const queue = [...later, target]; // newest first, target last
 
     const reverted: string[] = [];
