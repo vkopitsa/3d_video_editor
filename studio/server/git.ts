@@ -1,0 +1,86 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+
+/**
+ * Git-based checkpoints and undo for agent turns.
+ * repoDir = git root; scopeDir = project folder whose changes are checkpointed
+ * (only `git add -- scopeDir`, so dev files elsewhere are never swept in).
+ */
+export class GitUndo {
+  constructor(private repoDir: string, private scopeDir: string) {}
+
+  private async git(...args: string[]): Promise<string> {
+    const { stdout } = await run('git', args, { cwd: this.repoDir, maxBuffer: 64 * 1024 * 1024 });
+    return stdout;
+  }
+
+  private async head(): Promise<string> {
+    return (await this.git('rev-parse', 'HEAD')).trim();
+  }
+
+  private async scopeDirty(): Promise<boolean> {
+    return (await this.git('status', '--porcelain', '--', this.scopeDir)).trim() !== '';
+  }
+
+  /** Stage + commit everything in scope with the given message; null if nothing to commit. */
+  private async commitScope(message: string): Promise<string | null> {
+    if (!(await this.scopeDirty())) return null;
+    await this.git('add', '--', this.scopeDir);
+    // pathspec commit: only scope paths, even if something else is staged.
+    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', this.scopeDir);
+    return this.head();
+  }
+
+  async checkpointUserEdits(): Promise<string | null> {
+    return this.commitScope('checkpoint: user edits');
+  }
+
+  async commitAgentTurn(request: string): Promise<string | null> {
+    const first = request.split('\n')[0].trim() || 'agent turn';
+    return this.commitScope(`studio: ${first}\n\nStudio-Turn: ${randomUUID()}`);
+  }
+
+  /**
+   * Reverts `commit` and every later agent commit (those with a Studio-Turn trailer), newest first,
+   * using `git revert` (history is preserved; user checkpoint commits in between are kept).
+   *
+   * Safety: scope edits are checkpointed first, so the pre-call HEAD contains all user work in scope.
+   * On conflict the in-progress revert is aborted and earlier successful reverts are rolled back with
+   * `git reset --keep <preCallHead>`. That never discards uncommitted changes (it refuses instead), and
+   * everything in scope is already committed, so no user work is destroyed. (A hard reset is avoided
+   * because dirty files outside scope could be lost.)
+   */
+  async revertTo(commit: string): Promise<{ ok: true; reverted: string[] } | { ok: false; conflict: string[] }> {
+    await this.checkpointUserEdits();
+    const preHead = await this.head();
+    const target = (await this.git('rev-parse', commit)).trim();
+
+    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`);
+    const later = log
+      .split('\x01')
+      .map((r) => r.replace(/^\n/, ''))
+      .filter((r) => r.trim())
+      .map((r) => r.split('\0'))
+      .filter(([, trailer]) => trailer.trim() !== '')
+      .map(([sha]) => sha);
+    const queue = [...later, target]; // newest first, target last
+
+    const reverted: string[] = [];
+    for (const sha of queue) {
+      try {
+        await this.git('revert', '--no-edit', sha);
+        reverted.push(sha);
+      } catch (err) {
+        const conflict = (await this.git('diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
+        await this.git('revert', '--abort').catch(() => undefined);
+        await this.git('reset', '--keep', preHead);
+        if (conflict.length === 0) throw err;
+        return { ok: false, conflict };
+      }
+    }
+    return { ok: true, reverted };
+  }
+}

@@ -1,0 +1,64 @@
+import { mkdtempSync, mkdirSync, symlinkSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { decideTool } from './permissions';
+
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'perm-')));
+const proj = path.join(root, 'projects', 'p');
+mkdirSync(path.join(proj, 'src'), { recursive: true });
+mkdirSync(path.join(root, 'studio'));
+symlinkSync(path.join(root, 'studio'), path.join(proj, 'link'));
+
+describe('decideTool', () => {
+  it('allows edits inside project', () => {
+    expect(decideTool('Edit', { file_path: path.join(proj, 'src/a.tsx') }, proj)).toBe('allow');
+    expect(decideTool('Write', { file_path: 'src/new.tsx' }, proj)).toBe('allow');
+    expect(decideTool('MultiEdit', { file_path: 'src/a.tsx' }, proj)).toBe('allow');
+  });
+  it('denies escapes', () => {
+    expect(decideTool('Edit', { file_path: '../../studio/x' }, proj)).toBe('deny');
+    expect(decideTool('Edit', { file_path: path.join(root, 'studio/x') }, proj)).toBe('deny');
+    expect(decideTool('Write', { file_path: '/etc/passwd' }, proj)).toBe('deny');
+    expect(decideTool('Edit', { file_path: 'link/x.ts' }, proj)).toBe('deny');
+    expect(decideTool('Edit', { file_path: 'src/../../x' }, proj)).toBe('deny');
+    expect(decideTool('NotebookEdit', { notebook_path: '/tmp/n.ipynb' }, proj)).toBe('deny');
+    expect(decideTool('Read', { file_path: '/etc/passwd' }, proj)).toBe('deny');
+  });
+  it('asks for render script and package.json', () => {
+    expect(decideTool('Edit', { file_path: 'scripts/render.mjs' }, proj)).toBe('ask');
+    expect(decideTool('Edit', { file_path: 'package.json' }, proj)).toBe('ask');
+  });
+  it('allows reads', () => {
+    expect(decideTool('Read', { file_path: 'src/a.tsx' }, proj)).toBe('allow');
+    expect(decideTool('Glob', { pattern: '**/*.tsx' }, proj)).toBe('allow');
+    expect(decideTool('Grep', { pattern: 'x', path: 'src' }, proj)).toBe('allow');
+  });
+  it('denies Glob/Grep pattern escapes', () => {
+    expect(decideTool('Glob', { pattern: '/home/**' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: '../../**' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: 'src/../../**' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', glob: '../../**' }, proj)).toBe('deny');
+    expect(decideTool('Grep', { pattern: 'x', path: '/etc' }, proj)).toBe('deny');
+    expect(decideTool('Glob', { pattern: 'src/**/*.tsx' }, proj)).toBe('allow');
+    expect(decideTool('Grep', { pattern: '/abs-looking-regex', glob: '*.tsx' }, proj)).toBe('allow');
+  });
+  it('edit without a path asks; ..foo is a legit name', () => {
+    expect(decideTool('Edit', {}, proj)).toBe('ask');
+    expect(decideTool('Write', { file_path: '..foo.ts' }, proj)).toBe('allow');
+  });
+  it('bash allowlist', () => {
+    const b = (command: string) => decideTool('Bash', { command }, proj);
+    expect(b('npm run typecheck')).toBe('allow');
+    expect(b('npm run still -- --frame=1')).toBe('allow');
+    expect(b('npm test')).toBe('allow');
+    expect(b('npm run typecheck -w projects/escalator')).toBe('allow');
+    expect(b('npm -w projects/escalator test')).toBe('allow');
+    for (const c of ['npm install x', 'rm -rf /', 'git push', 'npm run typecheck; rm -rf x', 'npm test && ls',
+      'npm test | cat', 'npm run still -- `id`', 'npm run still -- $(id)', 'npm run render', 'npm run still -- --out=/home/u/x.png', 'npm run still -- ../../x'])
+      expect(b(c)).toBe('ask');
+  });
+  it('unknown tools ask', () => {
+    expect(decideTool('WebFetch', {}, proj)).toBe('ask');
+  });
+});

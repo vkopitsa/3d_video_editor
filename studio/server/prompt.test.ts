@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import type { StudioManifest } from '@studio/contract';
+import { buildPrompt } from './prompt';
+
+const manifest = {
+  scenes: [{ id: 'drive', label: 'Drive', start: 125, end: 152 }], parts: [],
+} as unknown as StudioManifest;
+
+describe('buildPrompt', () => {
+  it('renders user text, context and rules', () => {
+    const out = buildPrompt(
+      'make teeth sharper',
+      [
+        { kind: 'part', partId: 'sprocket-left', label: 'Left sprocket', instance: 12, frame: 4590, time: 153, sceneId: 'drive' },
+        { kind: 'range', start: 10, end: 20 },
+      ],
+      manifest,
+      { 'sprocket-left': { file: 'src/Main.tsx', line: 412 } },
+    );
+    expect(out.startsWith('make teeth sharper\n')).toBe(true);
+    expect(out).toContain('Context:');
+    expect(out).toContain('- Part "Left sprocket" (sprocket-left), instance 12, at 02:33 (frame 4590), scene drive 125–152s, source src/Main.tsx:412');
+    expect(out).toContain('- Time range 10–20s');
+    const rules = out.slice(out.indexOf('Rules:'));
+    for (const w of ['deterministic', 'scene timings', 'part ids stable', 'inside the project']) expect(rules).toContain(w);
+    expect(out.trimEnd().endsWith('Edit only inside the project folder.')).toBe(true);
+  });
+  it('handles missing source and instance', () => {
+    const out = buildPrompt('x', [{ kind: 'part', partId: 'a', label: 'A', frame: 30, time: 1, sceneId: 'nope' }], manifest, { a: null });
+    expect(out).toContain('- Part "A" (a), at 00:01 (frame 30), scene nope, source unknown');
+  });
+});

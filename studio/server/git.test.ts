@@ -1,0 +1,95 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { GitUndo } from './git';
+
+let repo: string;
+let file: string;
+const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' });
+
+beforeEach(() => {
+  repo = mkdtempSync(path.join(tmpdir(), 'gitundo-'));
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 't');
+  git('config', 'user.email', 't@t');
+  mkdirSync(path.join(repo, 'proj'));
+  file = path.join(repo, 'proj/a.txt');
+  writeFileSync(file, 'l1\nl2\nl3\n');
+  writeFileSync(path.join(repo, 'outside.txt'), 'o\n');
+  git('add', '.');
+  git('commit', '-qm', 'init');
+});
+
+const make = () => new GitUndo(repo, path.join(repo, 'proj'));
+
+describe('GitUndo', () => {
+  it('checkpoint commits dirty scope only, null when clean', async () => {
+    const g = make();
+    expect(await g.checkpointUserEdits()).toBeNull();
+    writeFileSync(file, 'user\n');
+    writeFileSync(path.join(repo, 'outside.txt'), 'dev\n');
+    const sha = await g.checkpointUserEdits();
+    expect(sha).toMatch(/^[0-9a-f]{40}$/);
+    expect(git('log', '-1', '--format=%s')).toBe('checkpoint: user edits\n');
+    expect(git('status', '--porcelain')).toBe(' M outside.txt\n');
+  });
+
+  it('commitAgentTurn adds trailer; null when nothing changed', async () => {
+    const g = make();
+    expect(await g.commitAgentTurn('x')).toBeNull();
+    writeFileSync(file, 'agent\n');
+    await g.commitAgentTurn('do thing\nmore');
+    const msg = git('log', '-1', '--format=%B');
+    expect(msg).toMatch(/^studio: do thing\n\nStudio-Turn: [\w-]+/);
+    expect(msg).not.toContain('more');
+  });
+
+  it('revertTo reverts later agent commits newest first, keeps user checkpoints', async () => {
+    const g = make();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    writeFileSync(path.join(repo, 'proj/u.txt'), 'user\n');
+    await g.checkpointUserEdits();
+    writeFileSync(path.join(repo, 'proj/c.txt'), 'B\n');
+    const B = (await g.commitAgentTurn('B'))!;
+    const r = await g.revertTo(A);
+    expect(r).toEqual({ ok: true, reverted: [B, A] });
+    expect(existsSync(path.join(repo, 'proj/b.txt'))).toBe(false);
+    expect(existsSync(path.join(repo, 'proj/c.txt'))).toBe(false);
+    expect(existsSync(path.join(repo, 'proj/u.txt'))).toBe(true);
+    expect(git('status', '--porcelain')).toBe('');
+  });
+
+  it('conflict: aborts, reports file, restores pre-call state, keeps user edits', async () => {
+    const g = make();
+    writeFileSync(file, 'l1\nagent\nl3\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    writeFileSync(file, 'l1\nuser-edit\nl3\n'); // uncommitted hand-edit of same line
+    writeFileSync(path.join(repo, 'outside.txt'), 'dev\n'); // unrelated dirty file
+    const r = await g.revertTo(A);
+    expect(r).toEqual({ ok: false, conflict: ['proj/a.txt'] });
+    expect(existsSync(path.join(repo, '.git/REVERT_HEAD'))).toBe(false);
+    expect(readFileSync(file, 'utf8')).toBe('l1\nuser-edit\nl3\n');
+    expect(readFileSync(path.join(repo, 'outside.txt'), 'utf8')).toBe('dev\n');
+    expect(git('status', '--porcelain')).toBe(' M outside.txt\n');
+    expect(git('log', '-1', '--format=%s')).toBe('checkpoint: user edits\n');
+  });
+
+  it('conflict on later revert rolls back earlier successful ones', async () => {
+    const g = make();
+    writeFileSync(file, 'l1\nA\nl3\n');
+    const A = (await g.commitAgentTurn('A'))!;
+    writeFileSync(path.join(repo, 'proj/n.txt'), 'n\n');
+    await g.commitAgentTurn('B'); // reverts cleanly first
+    writeFileSync(file, 'l1\nuser\nl3\n');
+    await g.checkpointUserEdits();
+    const before = git('rev-parse', 'HEAD');
+    const r = await g.revertTo(A);
+    expect(r.ok).toBe(false);
+    expect(git('rev-parse', 'HEAD')).toBe(before);
+    expect(existsSync(path.join(repo, 'proj/n.txt'))).toBe(true);
+    expect(git('status', '--porcelain')).toBe('');
+  });
+});
