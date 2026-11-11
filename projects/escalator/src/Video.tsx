@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { Station, EnvironmentMap } from "./look/Environment";
 import { Lighting } from "./look/Lighting";
 import { ShadowFlags } from "./look/ShadowFlags";
+import { Post } from "./look/Post";
 
 const CameraRig: React.FC<{ t: number }> = ({ t }) => {
   const { camera: cam, invalidate } = useThree();
@@ -35,7 +36,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
     <AbsoluteFill style={{ background: "#2a2d33" }}>
       <ThreeCanvas width={width} height={height} camera={{ fov: 38, near: 0.05, far: 200, position: [0, 3, 10] }}
         shadows="variance"
-        gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
+        gl={{ toneMapping: THREE.NoToneMapping }} // tone mapping lives in <Post> (both qualities)
       >
         {/*
           React context does not cross the R3F reconciler boundary: a provider outside
@@ -56,6 +57,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
             <Spiral pos={[5, 0, -20]} t={t} />
           </>
         )}
+        <Post quality={quality} t={t} frame={frame} />
         </StudioProvider>
       </ThreeCanvas>
     </AbsoluteFill>
