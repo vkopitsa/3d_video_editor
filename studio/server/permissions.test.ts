@@ -228,3 +228,12 @@ describe('decideTool: MCP tools', () => {
     expect(decideTool('Bash', { command: 'rm -rf x' }, proj, ['fs'])).toBe('ask');
   });
 });
+
+describe('decideTool: MCP config lives outside the project', () => {
+  const cfg = path.join(tmpdir(), 'home', '.config', 'studio', 'mcp', '0123456789abcdef.json');
+  it('does not auto-allow Read or Bash on it', () => {
+    expect(decideTool('Read', { file_path: cfg }, proj)).not.toBe('allow');
+    expect(decideTool('Bash', { command: `cat ${cfg}` }, proj)).not.toBe('allow');
+    expect(decideTool('Bash', { command: 'grep -r x ~/.config/studio' }, proj)).not.toBe('allow');
+  });
+});

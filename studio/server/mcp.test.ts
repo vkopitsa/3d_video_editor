@@ -1,9 +1,10 @@
-import { mkdtempSync, statSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, statSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { MASK, addServer, deleteServer, listMasked, loadServers, setServerFlags, toSdkConfig, trustedNames, updateServer, validateServer } from './mcp';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { MASK, configBase, configFile, addServer, deleteServer, listMasked, loadServers, setServerFlags, toSdkConfig, trustedNames, updateServer, validateServer } from './mcp';
 
+beforeAll(() => { process.env.STUDIO_CONFIG_DIR = mkdtempSync(path.join(tmpdir(), 'mcpcfg-')); });
 const dir = () => mkdtempSync(path.join(tmpdir(), 'mcp-'));
 const stdio = { name: 'fs', type: 'stdio', command: 'npx', args: ['-y', 'x'], env: { TOKEN: 'secret' } };
 
@@ -44,7 +45,7 @@ describe('persistence', () => {
     expect(list[0]).toMatchObject({ env: { TOKEN: MASK } });
     expect(JSON.stringify(list)).not.toContain('secret');
     expect((await loadServers(d))[0]).toMatchObject({ env: { TOKEN: 'secret' } });
-    expect(statSync(path.join(d, '.studio/mcp.json')).mode & 0o777).toBe(0o600);
+    expect(statSync(await configFile(d)).mode & 0o777).toBe(0o600);
   });
   it('update keeps masked secrets, replaces edited ones, refuses renames', async () => {
     const d = dir();
@@ -69,9 +70,9 @@ describe('persistence', () => {
     const d = dir();
     await addServer(d, stdio);
     const { writeFileSync } = await import('node:fs');
-    writeFileSync(path.join(d, '.studio/mcp.json'), '{nope');
+    writeFileSync(await configFile(d), '{nope');
     await expect(loadServers(d)).rejects.toThrow(/JSON/);
-    expect(readFileSync(path.join(d, '.studio/mcp.json'), 'utf8')).toBe('{nope');
+    expect(readFileSync(await configFile(d), 'utf8')).toBe('{nope');
   });
 });
 
@@ -85,5 +86,19 @@ describe('agent config', () => {
     expect(Object.keys(toSdkConfig(s))).toEqual(['fs', 'web']);
     expect(toSdkConfig(s).fs).toEqual({ type: 'stdio', command: 'npx', args: ['-y', 'x'], env: { TOKEN: 'secret' } });
     expect(trustedNames(s)).toEqual(['fs']);
+  });
+});
+
+describe('config location', () => {
+  it('stores outside the project and migrates a legacy .studio/mcp.json', async () => {
+    const d = dir();
+    mkdirSync(path.join(d, '.studio'));
+    writeFileSync(path.join(d, '.studio', 'mcp.json'), JSON.stringify({ servers: [{ ...stdio, enabled: true, trusted: false }] }));
+    expect((await loadServers(d)).map((s) => s.name)).toEqual(['fs']);
+    expect(existsSync(path.join(d, '.studio', 'mcp.json'))).toBe(false);
+    await addServer(d, { name: 'b', type: 'http', url: 'https://x.test' });
+    const dirOut = path.join(configBase(), 'mcp');
+    expect(statSync(dirOut).mode & 0o777).toBe(0o700);
+    expect((await loadServers(d)).length).toBe(2);
   });
 });

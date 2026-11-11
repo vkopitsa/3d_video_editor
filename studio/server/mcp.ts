@@ -1,9 +1,13 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 /**
- * MCP server configs for the Studio agent. Stored per project in `.studio/mcp.json` (gitignored: env/header values may be
- * secrets). The agent can neither read nor write it (see permissions.ts); only these routes change it.
+ * MCP server configs for the Studio agent. Stored per project OUTSIDE the project dir, in
+ * `${STUDIO_CONFIG_DIR | XDG_CONFIG_HOME/studio | ~/.config/studio}/mcp/<key>.json` (key = sha256 of the project realpath), because
+ * env/header values may be secrets. Being outside the project, the agent's access needs approval (see permissions.ts).
+ * A legacy `<project>/.studio/mcp.json` is migrated on first access.
  */
 export type McpCommon = { name: string; enabled: boolean; trusted: boolean };
 export type McpStdio = McpCommon & { type: 'stdio'; command: string; args: string[]; env: Record<string, string> };
@@ -11,7 +15,7 @@ export type McpRemote = McpCommon & { type: 'http' | 'sse'; url: string; headers
 export type McpServer = McpStdio | McpRemote;
 
 export const MCP_DIR = '.studio';
-export const MCP_FILE = '.studio/mcp.json';
+export const MCP_FILE = '.studio/mcp.json'; // legacy location, migrated away
 /** Shown to the client instead of a stored secret; sending it back on update keeps the stored value. */
 export const MASK = '********';
 
@@ -77,17 +81,46 @@ export function validateServer(raw: unknown, stored?: McpServer): Result<McpServ
   return fail('The type must be stdio, http or sse.');
 }
 
-const file = (projectDir: string) => path.join(projectDir, MCP_FILE);
+/** Base config dir; `STUDIO_CONFIG_DIR` overrides (tests). Read on each call. */
+export const configBase = () =>
+  process.env.STUDIO_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'studio');
+
+export async function configFile(projectDir: string): Promise<string> {
+  const real = await realpath(projectDir).catch(() => path.resolve(projectDir));
+  const key = createHash('sha256').update(real).digest('hex').slice(0, 16);
+  return path.join(configBase(), 'mcp', `${key}.json`);
+}
+
+/** Moves a legacy `<project>/.studio/mcp.json` to the new location (once), then deletes it. */
+async function migrate(projectDir: string, f: string): Promise<void> {
+  const old = path.join(projectDir, MCP_FILE);
+  let text: string;
+  try { text = await readFile(old, 'utf8'); } catch { return; }
+  try { await readFile(f, 'utf8'); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    await writeAtomic(f, text);
+  }
+  await rm(old, { force: true });
+}
+
+async function writeAtomic(f: string, text: string): Promise<void> {
+  await mkdir(path.dirname(f), { recursive: true, mode: 0o700 });
+  const tmp = `${f}.tmp`;
+  await writeFile(tmp, text, { mode: 0o600 });
+  await rename(tmp, f);
+}
 
 /** All stored servers; a missing file is an empty list, a corrupt one is an error. Invalid entries are dropped. */
 export async function loadServers(projectDir: string): Promise<McpServer[]> {
+  const f = await configFile(projectDir);
+  await migrate(projectDir, f);
   let text: string;
-  try { text = await readFile(file(projectDir), 'utf8'); } catch (e) {
+  try { text = await readFile(f, 'utf8'); } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw e;
   }
   let data: unknown;
-  try { data = JSON.parse(text); } catch { throw new Error('.studio/mcp.json is not valid JSON.'); }
+  try { data = JSON.parse(text); } catch { throw new Error('The MCP config file is not valid JSON.'); }
   const list = isRecord(data) && Array.isArray(data.servers) ? data.servers : [];
   const out: McpServer[] = [];
   for (const s of list) {
@@ -99,11 +132,7 @@ export async function loadServers(projectDir: string): Promise<McpServer[]> {
 }
 
 export async function saveServers(projectDir: string, servers: McpServer[]): Promise<void> {
-  const f = file(projectDir);
-  await mkdir(path.dirname(f), { recursive: true, mode: 0o700 });
-  const tmp = `${f}.tmp`;
-  await writeFile(tmp, JSON.stringify({ servers }, null, 2) + '\n', { mode: 0o600 });
-  await rename(tmp, f);
+  await writeAtomic(await configFile(projectDir), JSON.stringify({ servers }, null, 2) + '\n');
 }
 
 /** Copy for the client: keys stay visible, values are masked. */

@@ -268,7 +268,7 @@ async function main() {
     if (!ctx) return;
     await captionChange(res, ctx, `studio: remove ${req.params.lang} captions`, () => removeLanguage(ctx.dir, req.params.lang));
   });
-  // MCP servers: per-project .studio/mcp.json (gitignored, agent-uneditable). Held like asset changes; secrets are masked.
+  // MCP servers: per-project config stored outside the project (see mcp.ts). Held like asset changes; secrets are masked.
   app.get('/api/mcp', async (_req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
