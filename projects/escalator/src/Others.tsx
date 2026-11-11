@@ -272,7 +272,7 @@ export const Spiral: React.FC<{ pos: [number, number, number]; t: number }> = ({
           <M c="#8f99a3" metal={0.5} rough={0.45} />
         </Inst>
         <Inst geometry={spiralEdgeGeo()} count={N} fill={(i, out) => { out.multiplyMatrices(stepBase(i), xf(new THREE.Matrix4(), RS, 0.004, -0.03)); }}>
-          <M c="#f2c230" />
+          <M c="#f28c28" />
         </Inst>
       </Part>
       <Part id="spiral-handrail">
