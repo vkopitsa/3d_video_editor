@@ -72,7 +72,7 @@ describe('Session', () => {
     const out: ServerMsg[] = [];
     const s = new Session({ repoDir: repo, projectDir: proj, runAgent: async () => ({ ok: true }), send: (m) => out.push(m), externalBusy: () => 'A render is running.' });
     await s.handle({ type: 'ask', text: 'x', tags: [] });
-    expect(out).toEqual([{ type: 'busy', message: 'A render is running.' }]);
+    expect(out).toEqual([{ type: 'busy', message: 'A render is running.', working: false }]);
   });
 
   it('emits a notice when a part id was removed', async () => {
@@ -113,5 +113,88 @@ describe('Session', () => {
     await s.handle({ type: 'undo', commit: sha });
     expect(out.at(-1)).toMatchObject({ type: 'notice' });
     expect(readFileSync(path.join(proj, 'src/x.ts'), 'utf8')).toBe('v1\n');
+  });
+
+  const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); };
+  const waitsForApproval: RunAgent = async ({ canUseTool, cwd }) => {
+    const v = await canUseTool('Bash', { command: 'npm install x' });
+    writeFileSync(path.join(cwd, 'src/x.ts'), v.allow ? 'allowed\n' : 'denied\n');
+    return { ok: true };
+  };
+
+  it('auto-denies an unanswered approval after the timeout and finishes the turn', async () => {
+    const out: ServerMsg[] = [];
+    const s = new Session({ repoDir: repo, projectDir: proj, runAgent: waitsForApproval, send: (m) => out.push(m), approvalTimeoutMs: 30 });
+    await s.handle({ type: 'ask', text: 'x', tags: [] });
+    expect(out.find((m) => m.type === 'resolved')).toMatchObject({ allow: false });
+    expect(out.some((m) => m.type === 'done')).toBe(true);
+    expect(readFileSync(path.join(proj, 'src/x.ts'), 'utf8')).toBe('denied\n');
+    expect(s.busy).toBe(false);
+  });
+
+  it('cancel aborts the running turn, commits partial edits, and frees the session', async () => {
+    let started = false;
+    const agent: RunAgent = ({ cwd, signal }) => new Promise((resolve) => {
+      started = true;
+      writeFileSync(path.join(cwd, 'src/x.ts'), 'partial\n');
+      signal!.addEventListener('abort', () => resolve({ ok: false, error: 'Cancelled.' }));
+    });
+    const { s, out } = setup(agent);
+    const turn = s.handle({ type: 'ask', text: 'long', tags: [] });
+    await until(() => started);
+    await s.handle({ type: 'cancel' });
+    await turn;
+    expect(out.find((m) => m.type === 'error')).toMatchObject({ message: 'Stopped by you.' });
+    const done = out.find((m) => m.type === 'done') as Extract<ServerMsg, { type: 'done' }>;
+    expect(done.ok).toBe(false);
+    expect(done.commit).toBe(git('rev-parse', 'HEAD'));
+    expect(s.busy).toBe(false);
+  });
+
+  it('cancel also releases a turn that is waiting on an approval', async () => {
+    const agent: RunAgent = async (o) => { const r = await waitsForApproval(o, () => {}); return r; };
+    const { s, out } = setup(agent);
+    const turn = s.handle({ type: 'ask', text: 'x', tags: [] });
+    await until(() => out.some((m) => m.type === 'approval'));
+    await s.handle({ type: 'cancel' });
+    await turn;
+    expect(s.busy).toBe(false);
+    expect(out.some((m) => m.type === 'done')).toBe(true);
+  });
+
+  it('reports state (working + pending approvals) for a client that connects mid-turn', async () => {
+    const { s, out } = setup(waitsForApproval);
+    expect(s.state()).toMatchObject({ working: false, pendingApprovals: [] });
+    const turn = s.handle({ type: 'ask', text: 'x', tags: [] });
+    await until(() => out.some((m) => m.type === 'approval'));
+    const st = s.state() as Extract<ServerMsg, { type: 'state' }>;
+    expect(st.working).toBe(true);
+    expect(st.pendingApprovals).toHaveLength(1);
+    expect(st.pendingApprovals[0]).toMatchObject({ tool: 'Bash', summary: 'npm install x' });
+    expect(st.turnStartedAt).toBeTypeOf('number');
+    await s.handle({ type: 'approve', id: st.pendingApprovals[0].id, allow: true });
+    await turn;
+    expect(readFileSync(path.join(proj, 'src/x.ts'), 'utf8')).toBe('allowed\n');
+  });
+
+  it('sends busy only to the requesting client, with the server working flag', async () => {
+    let release: (() => void) | undefined;
+    const { s, out } = setup(() => new Promise((r) => { release = () => r({ ok: true }); }));
+    const first = s.handle({ type: 'ask', text: 'one', tags: [] });
+    await until(() => release !== undefined);
+    const replies: ServerMsg[] = [];
+    await s.handle({ type: 'ask', text: 'two', tags: [] }, (m) => replies.push(m));
+    expect(replies).toEqual([{ type: 'busy', message: expect.any(String), working: true }]);
+    expect(out.some((m) => m.type === 'busy')).toBe(false);
+    release!();
+    await first;
+  });
+
+  it('ignores malformed messages and invalid commit ids', async () => {
+    const { s, out } = setup(async () => ({ ok: true }));
+    await s.handle(null as never);
+    await s.handle({ type: 'bogus' } as never);
+    await s.handle({ type: 'undo', commit: '--help' });
+    expect(out).toEqual([{ type: 'error', message: 'Invalid commit id.' }]);
   });
 });

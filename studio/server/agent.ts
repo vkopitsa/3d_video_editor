@@ -1,4 +1,4 @@
-import { query, type CanUseTool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { query, type CanUseTool, type HookCallback, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 
 export type AgentEvent =
   | { type: 'text'; text: string }
@@ -10,6 +10,8 @@ export type RunAgentOptions = {
   prompt: string;
   cwd: string;
   canUseTool: (tool: string, input: Record<string, unknown>) => Promise<ToolVerdict>;
+  /** Policy check run for EVERY tool call via a PreToolUse hook (the CLI auto-allows some reads before canUseTool). */
+  decide?: (tool: string, input: Record<string, unknown>) => 'allow' | 'deny' | 'ask';
   signal?: AbortSignal;
 };
 
@@ -21,14 +23,27 @@ function summarize(input: Record<string, unknown>): string {
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
-export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, signal }, onEvent) => {
+export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal }, onEvent) => {
   const abortController = new AbortController();
-  signal?.addEventListener('abort', () => abortController.abort());
+  if (signal?.aborted) abortController.abort();
+  signal?.addEventListener('abort', () => abortController.abort(), { once: true });
+  const preToolUse: HookCallback = async (input) => {
+    if (input.hook_event_name !== 'PreToolUse' || !decide) return {};
+    const d = decide(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>);
+    if (d === 'allow') return {};
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: d,
+        permissionDecisionReason: d === 'deny' ? `${input.tool_name} is not allowed outside the project folder.` : 'Needs the user approval.',
+      },
+    };
+  };
   const sdkCanUseTool: CanUseTool = async (tool, input) => {
     const v = await canUseTool(tool, input);
     return v.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: v.message };
   };
-  let ok = true;
+  let ok = false; // true only once a successful result arrives
   let error: string | undefined;
   try {
     const q = query({
@@ -38,6 +53,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, signal }, on
         permissionMode: 'default',
         canUseTool: sdkCanUseTool,
         settingSources: [], // decideTool is the only permission authority
+        hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
         includePartialMessages: true,
         abortController,
         ...(process.env.STUDIO_MODEL ? { model: process.env.STUDIO_MODEL } : {}),
@@ -53,8 +69,9 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, signal }, on
         for (const b of m.message.content as Array<{ type: string; name?: string; input?: Record<string, unknown> }>) {
           if (b.type === 'tool_use') onEvent({ type: 'tool', name: b.name ?? '?', summary: summarize(b.input ?? {}) });
         }
-      } else if (m.type === 'result' && m.is_error) {
-        ok = false;
+      } else if (m.type === 'result' && !m.is_error) {
+        ok = true;
+      } else if (m.type === 'result') {
         error = 'errors' in m && Array.isArray(m.errors) ? m.errors.join('; ') : String((m as { result?: string }).result ?? 'agent error');
       }
     }
@@ -62,5 +79,6 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, signal }, on
     ok = false;
     error = e instanceof Error ? e.message : String(e);
   }
+  if (!ok && !error) error = abortController.signal.aborted ? 'Cancelled.' : 'The agent stopped without a result.';
   return { ok, error };
 };

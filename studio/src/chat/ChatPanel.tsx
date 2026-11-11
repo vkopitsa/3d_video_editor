@@ -35,7 +35,7 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
 };
 
 export const ChatPanel: React.FC = () => {
-  const { items, busy, connected, ask, approve, undo } = useChat();
+  const { items, busy, connected, ask, approve, undo, cancel } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export const ChatPanel: React.FC = () => {
       <div className="chat-list">
         {items.length === 0 && <p className="muted">Click parts in the preview to tag them, then describe the change.</p>}
         {items.map((it, i) => <Item key={i} it={it} busy={busy} approve={approve} undo={undo} />)}
-        {busy && <div className="working"><span className="spinner" /> Claude is working…</div>}
+        {busy && <div className="working"><span className="spinner" /> Claude is working… <button onClick={cancel}>Stop</button></div>}
         <div ref={endRef} />
       </div>
       <div className="chat-input">
@@ -68,7 +68,7 @@ export const ChatPanel: React.FC = () => {
           placeholder={connected ? 'Describe the change…' : 'Connecting…'}
           disabled={!connected}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
         />
         <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
       </div>
