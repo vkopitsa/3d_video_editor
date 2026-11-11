@@ -118,20 +118,21 @@ async function main() {
     if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
   });
   app.post('/api/project/new', express.json(), async (req, res) => {
-    const busy = await host.busyReason();
-    if (busy) return res.status(409).json({ error: busy });
     const name = typeof req.body?.name === 'string' ? req.body.name : '';
     const title = typeof req.body?.title === 'string' ? req.body.title : '';
-    const made = await createProject({
-      repoDir, projectsDir, templateDir: path.join(studioDir, 'templates/empty'), name, title,
-      install: (cwd) => new Promise((resolve, reject) => {
-        execFile('npm', ['install', '--no-audit', '--no-fund'], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, _out, stderr) =>
-          err ? reject(new Error(String(stderr || err.message).trim().split('\n').slice(-5).join('\n'))) : resolve());
-      }),
+    // Held as busy from create to open: no turn, undo, render, switch or asset change may run during npm install.
+    const held = await host.hold('Studio is creating a project. Try again in a moment.', async (h) => {
+      const made = await createProject({
+        repoDir, projectsDir, templateDir: path.join(studioDir, 'templates/empty'), name, title,
+        install: (cwd) => new Promise((resolve, reject) => {
+          execFile('npm', ['install', '--no-audit', '--no-fund'], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, _out, stderr) =>
+            err ? reject(new Error(String(stderr || err.message).trim().split('\n').slice(-5).join('\n'))) : resolve());
+        }),
+      });
+      return made.ok ? h.open(name) : made;
     });
-    if (!made.ok) return res.status(409).json({ error: made.error });
-    const r = await host.open(name);
-    if (r.ok) res.json(r); else res.status(409).json({ error: r.error });
+    const r = held.ok ? held.value : held;
+    if (r.ok) res.json({ ok: true }); else res.status(409).json({ error: r.error });
   });
   app.post('/api/project/close', async (_req, res) => {
     const r = await host.close();
@@ -148,6 +149,19 @@ async function main() {
     return { ok: true, path };
   };
   const assetError = (res: express.Response, e: unknown) => res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  /**
+   * Runs an asset change of `ctx` held as busy (ProjectHost.hold) until it is saved and committed: no turn, undo,
+   * render, switch or other asset change runs meanwhile. Answers 409 when busy or the open project changed.
+   */
+  const assetChange = async (res: express.Response, ctx: ProjectContext, fn: () => Promise<void>) => {
+    try {
+      const held = await host.hold('Studio is saving an asset change. Try again in a moment.', async () => {
+        if (host.current() !== ctx) { res.status(409).json({ error: 'The open project changed. Try again.' }); return; }
+        await fn();
+      });
+      if (!held.ok) res.status(409).json({ error: held.error });
+    } catch (e) { if (!res.headersSent) assetError(res, e); }
+  };
   app.get('/api/assets', async (_req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
@@ -166,11 +180,9 @@ async function main() {
   app.post('/api/assets', async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    const busy = await host.busyReason();
-    if (busy) { res.status(409).json({ error: busy }); return; }
     const len = Number(req.headers['content-length']);
     if (Number.isFinite(len) && len > MAX_ASSET_BYTES) { res.setHeader('Connection', 'close'); res.status(413).json({ error: tooLargeMessage(MAX_ASSET_BYTES) }); return; }
-    try {
+    await assetChange(res, ctx, async () => {
       const r = await addAsset(ctx.dir, typeof req.query.name === 'string' ? req.query.name : '', req);
       if (!r.ok) {
         if (r.tooLarge) res.setHeader('Connection', 'close');
@@ -178,29 +190,25 @@ async function main() {
         return;
       }
       res.json(await afterAssetChange(ctx, `studio: add asset ${r.path}`, r.path));
-    } catch (e) { assetError(res, e); }
+    });
   });
   app.post('/api/assets/rename', express.json(), async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    const busy = await host.busyReason();
-    if (busy) { res.status(409).json({ error: busy }); return; }
-    try {
+    await assetChange(res, ctx, async () => {
       const r = await renameAsset(ctx.dir, String(req.body?.path ?? ''), String(req.body?.newName ?? ''));
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       res.json(await afterAssetChange(ctx, `studio: rename asset ${req.body.path} to ${r.path}`, r.path));
-    } catch (e) { assetError(res, e); }
+    });
   });
   app.post('/api/assets/delete', express.json(), async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    const busy = await host.busyReason();
-    if (busy) { res.status(409).json({ error: busy }); return; }
-    try {
+    await assetChange(res, ctx, async () => {
       const r = await deleteAsset(ctx.dir, String(req.body?.path ?? ''));
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       res.json(await afterAssetChange(ctx, `studio: delete asset ${r.path}`, r.path));
-    } catch (e) { assetError(res, e); }
+    });
   });
 
   app.post('/api/render', express.json(), async (req, res) => {

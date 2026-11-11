@@ -133,3 +133,62 @@ describe('ProjectHost.close', () => {
     expect(host.current()?.name).toBe('aa');
   });
 });
+
+describe('ProjectHost.hold', () => {
+  const deferred = () => { let resolve!: () => void; const p = new Promise<void>((r) => { resolve = r; }); return { p, resolve }; };
+
+  it('reports the reason while held and refuses open, close and another hold', async () => {
+    project('aa');
+    project('bb');
+    await host.open('aa');
+    const gate = deferred();
+    const held = host.hold('Studio is saving an asset.', async () => { await gate.p; return 7; });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.externalBusy()).toBe('Studio is saving an asset.');
+    expect(await host.busyReason()).toBe('Studio is saving an asset.');
+    calls = [];
+    expect(await host.open('bb')).toEqual({ ok: false, error: 'Studio is saving an asset.' });
+    expect(await host.close()).toEqual({ ok: false, error: 'Studio is saving an asset.' });
+    expect(await host.hold('other', async () => 1)).toEqual({ ok: false, error: 'Studio is saving an asset.' });
+    expect(calls).toEqual([]);
+    gate.resolve();
+    expect(await held).toEqual({ ok: true, value: 7 });
+    expect(host.externalBusy()).toBeNull();
+    expect(await host.busyReason()).toBeNull();
+    expect(host.current()?.name).toBe('aa');
+  });
+
+  it('is refused while Claude is working, and releases after fn throws', async () => {
+    project('aa');
+    await host.open('aa');
+    busy = true;
+    let ran = false;
+    expect(await host.hold('x', async () => { ran = true; })).toEqual({ ok: false, error: expect.stringMatching(/Claude/) });
+    expect(ran).toBe(false);
+    busy = false;
+    await expect(host.hold('x', async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(host.externalBusy()).toBeNull();
+  });
+
+  it('is refused during a switch', async () => {
+    project('aa');
+    const gate = deferred();
+    let started!: () => void;
+    const inPreview = new Promise<void>((r) => { started = r; });
+    host.dispose();
+    host = new ProjectHost({ ...deps(), async startPreview() { started(); await gate.p; } });
+    const opening = host.open('aa');
+    await inPreview; // the switch is in progress
+    expect(await host.hold('x', async () => 1)).toEqual({ ok: false, error: expect.stringMatching(/switching/) });
+    gate.resolve();
+    expect(await opening).toEqual({ ok: true });
+  });
+
+  it('can open a project from inside the hold (create + open)', async () => {
+    project('aa');
+    const r = await host.hold('Studio is creating a project.', async (h) => h.open('aa'));
+    expect(r).toEqual({ ok: true, value: { ok: true } });
+    expect(host.current()?.name).toBe('aa');
+    expect(host.externalBusy()).toBeNull();
+  });
+});

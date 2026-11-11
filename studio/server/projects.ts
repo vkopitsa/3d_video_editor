@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { commitPaths } from './git';
 import { liveRenderLock } from './render';
@@ -75,6 +75,8 @@ export async function createProject(o: {
   const dir = path.join(o.projectsDir, o.name);
   if (await stat(dir).then(() => true, () => false)) return { ok: false, error: `Project "${o.name}" already exists.` };
   const title = (o.title ?? '').trim() || o.name;
+  const lockFile = path.join(o.repoDir, 'package-lock.json');
+  const lockBefore = await readFile(lockFile, 'utf8').catch(() => null);
   try {
     await copyTemplate(o.templateDir, dir, { __NAME__: o.name, __TITLE__: JSON.stringify(title).slice(1, -1) /* only used inside studio.json strings */, __COMPOSITION_ID__: pascal(o.name) });
     await o.install(o.repoDir);
@@ -82,6 +84,11 @@ export async function createProject(o: {
     return { ok: true, commit };
   } catch (e) {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    // Undo what a half-done install left behind: the lockfile as it was (keeps the user's own uncommitted edits)
+    // and the workspace link node_modules/<name> (a symlink to the removed folder; real packages are left alone).
+    if (lockBefore !== null) await writeFile(lockFile, lockBefore).catch(() => undefined);
+    const link = path.join(o.repoDir, 'node_modules', o.name);
+    if ((await lstat(link).catch(() => null))?.isSymbolicLink()) await unlink(link).catch(() => undefined);
     return { ok: false, error: `Could not create the project: ${(e as Error).message}` };
   }
 }

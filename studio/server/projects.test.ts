@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import { validateManifest, type StudioManifest } from '@studio/contract';
 import { PROJECT_NAME, anyLiveRenderLock, createProject, listProjects } from './projects';
 
 let root: string;
+const lstatOrNull = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 const project = (name: string, studio?: unknown) => {
   mkdirSync(path.join(root, name), { recursive: true });
   if (studio !== undefined) writeFileSync(path.join(root, name, 'studio.json'), typeof studio === 'string' ? studio : JSON.stringify(studio));
@@ -108,5 +109,18 @@ describe('createProject', () => {
     const r = await make('bridge-demo', async () => { throw new Error('npm exploded'); });
     expect(r).toEqual({ ok: false, error: expect.stringContaining('npm exploded') });
     expect(existsSync(path.join(repo, 'projects/bridge-demo'))).toBe(false);
+  });
+
+  it('restores package-lock.json and removes the workspace link when install fails half-way', async () => {
+    writeFileSync(path.join(repo, 'package-lock.json'), '{"user":"uncommitted"}');
+    const r = await make('bridge-demo', async () => {
+      writeFileSync(path.join(repo, 'package-lock.json'), '{"half":1}');
+      mkdirSync(path.join(repo, 'node_modules'));
+      symlinkSync('../projects/bridge-demo', path.join(repo, 'node_modules/bridge-demo'));
+      throw new Error('npm exploded');
+    });
+    expect(r.ok).toBe(false);
+    expect(readFileSync(path.join(repo, 'package-lock.json'), 'utf8')).toBe('{"user":"uncommitted"}');
+    expect(lstatOrNull(path.join(repo, 'node_modules/bridge-demo'))).toBeNull();
   });
 });
