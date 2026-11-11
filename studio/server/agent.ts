@@ -14,6 +14,8 @@ export type RunAgentOptions = {
   /** Policy check run for EVERY tool call via a PreToolUse hook (the CLI auto-allows some reads before canUseTool). */
   decide?: (tool: string, input: Record<string, unknown>) => 'allow' | 'deny' | 'ask';
   signal?: AbortSignal;
+  /** Model id from the chat picker; empty/undefined falls back to STUDIO_MODEL, then the SDK default. */
+  model?: string;
 };
 
 export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void) => Promise<{ ok: boolean; error?: string }>;
@@ -28,7 +30,7 @@ async function* singleMessage(content: ContentBlock[]): AsyncGenerator<SDKUserMe
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
-export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal }, onEvent) => {
+export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model }, onEvent) => {
   const abortController = new AbortController();
   if (signal?.aborted) abortController.abort();
   signal?.addEventListener('abort', () => abortController.abort(), { once: true });
@@ -61,7 +63,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
         hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
         includePartialMessages: true,
         abortController,
-        ...(process.env.STUDIO_MODEL ? { model: process.env.STUDIO_MODEL } : {}),
+        ...((model || process.env.STUDIO_MODEL) ? { model: model || process.env.STUDIO_MODEL } : {}),
       },
     });
     for await (const m of q as AsyncIterable<SDKMessage>) {
