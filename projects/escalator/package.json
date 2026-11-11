@@ -5,12 +5,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "still": "node scripts/still.mjs",
-    "render": "bash render.sh",
+    "render": "node scripts/render.mjs",
     "test": "vitest run"
   },
   "dependencies": {
     "@react-three/fiber": "^8.18.0",
+    "@remotion/bundler": "^4.0.542",
     "@remotion/cli": "^4.0.542",
+    "@remotion/renderer": "^4.0.542",
     "@remotion/three": "^4.0.542",
     "@studio/contract": "*",
     "@types/react": "^18.3.0",
