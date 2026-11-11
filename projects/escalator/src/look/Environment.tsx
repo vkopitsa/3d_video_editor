@@ -2,45 +2,62 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { useThree } from "@react-three/fiber";
-import { continueRender, delayRender, staticFile } from "remotion";
+import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
 import { Part } from "@studio/contract";
 
 // ---------- image based lighting ----------
 const HDRI = "hdri/dresden_station_night_2k.hdr";
 export const ENV_INTENSITY = 0.4;
-let envTexture: THREE.Texture | null = null;
+let hdrLoad: Promise<THREE.DataTexture> | null = null;
+// PMREM textures belong to one WebGL context, so they are cached per renderer.
+const envByRenderer = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+
+const loadHdr = () =>
+  (hdrLoad ??= new HDRLoader().loadAsync(staticFile(HDRI)));
 
 /** Loads the HDRI under delayRender and uses it as scene.environment (reflections + diffuse IBL only). */
 export const EnvironmentMap: React.FC = () => {
   const { gl, scene, advance } = useThree();
   React.useLayoutEffect(() => {
     scene.environmentIntensity = ENV_INTENSITY;
-    if (envTexture) {
-      scene.environment = envTexture;
+    const cached = envByRenderer.get(gl);
+    if (cached) {
+      scene.environment = cached;
       return;
     }
     const handle = delayRender("Loading HDRI " + HDRI);
     let alive = true;
-    new HDRLoader().load(
-      staticFile(HDRI),
+    const build = (hdr: THREE.DataTexture) => {
+      const pmrem = new THREE.PMREMGenerator(gl);
+      const tex = pmrem.fromEquirectangular(hdr).texture;
+      pmrem.dispose();
+      envByRenderer.set(gl, tex);
+      return tex;
+    };
+    loadHdr().then(
       (hdr) => {
-        const pmrem = new THREE.PMREMGenerator(gl);
-        envTexture = pmrem.fromEquirectangular(hdr).texture;
-        hdr.dispose();
-        pmrem.dispose();
-        if (alive) {
-          scene.environment = envTexture;
-          advance(performance.now());
+        try {
+          const tex = envByRenderer.get(gl) ?? build(hdr);
+          if (alive) {
+            scene.environment = tex;
+            advance(0); // manual frameloop: re-render with the environment now set
+          }
+          continueRender(handle);
+        } catch (err) {
+          cancelRender(err);
         }
-        continueRender(handle);
       },
-      undefined,
       (err) => {
-        throw new Error("HDRI failed to load: " + String(err));
+        hdrLoad = null;
+        cancelRender(err);
       },
     );
     return () => {
       alive = false;
+      const tex = envByRenderer.get(gl);
+      if (tex && scene.environment === tex) scene.environment = null;
+      tex?.dispose();
+      envByRenderer.delete(gl);
     };
   }, [gl, scene, advance]);
   return null;

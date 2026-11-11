@@ -5,6 +5,8 @@ import { camera } from "../timeline";
 
 export const SHADOW_MAP: Record<Quality, number> = { draft: 1024, final: 4096 };
 
+// VSM blur is in shadow-map texels: scale with map size so draft and final penumbrae match.
+const BLUR_TEXELS_AT_FINAL = 6;
 const KEY_DIR = new THREE.Vector3(0.35, 1, 0.5).normalize();
 
 /**
@@ -45,7 +47,7 @@ export const Lighting: React.FC<{ quality: Quality; t: number }> = ({ quality, t
         castShadow
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
-        shadow-radius={6}
+        shadow-radius={BLUR_TEXELS_AT_FINAL * size / SHADOW_MAP.final}
         shadow-blurSamples={16}
       />
       <directionalLight position={[-8, 6, -10]} intensity={0.25} color="#cfe0ff" />
