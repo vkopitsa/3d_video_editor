@@ -118,6 +118,16 @@ the project render `<Captions>` from `@studio/contract` (white text on a dark bo
 translate/create request in the chat input. Changes are committed without a `Studio-Turn` trailer and are blocked
 while Claude or a render is busy. The old `subtitles` manifest field is still read when `captions` is absent.
 
+## MCP servers
+
+Edit → MCP Servers… adds, edits, enables and deletes MCP servers for the Claude agent of the open project. Two kinds:
+stdio (`command`, `args`, `env`; runs a local command with your user's privileges) and http/sse (`url`, `headers`).
+Names use letters, digits, `_` and `-`. Configs live in `<project>/.studio/mcp.json`, which is gitignored (env and header
+values can be secrets), mode 0600, and off limits to the agent: its reads, edits and any Bash command mentioning `.studio`
+are denied. Env and header values are masked in the UI; leaving a masked value unchanged keeps the stored secret.
+Enabled servers are passed to the agent on each turn. Every `mcp__<server>__*` tool call needs your approval, unless
+you mark that server **trusted**, which auto-allows all of its tools. Changes are blocked while Claude or a render is busy.
+
 ## Chat attachments
 
 Attach files to a chat message with 📎 Attach, drag and drop, or paste (for screenshots). They go to Claude with that
