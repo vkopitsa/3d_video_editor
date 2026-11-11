@@ -1,0 +1,137 @@
+{
+  "id": "escalator",
+  "title": "Escalator",
+  "compositionId": "Escalator",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "durationInFrames": 9000,
+  "subtitles": "escalator_uk.srt",
+  "scripts": {
+    "render": "render",
+    "still": "still",
+    "typecheck": "typecheck"
+  },
+  "scenes": [
+    {
+      "id": "intro",
+      "label": "Intro / truss",
+      "start": 0,
+      "end": 40
+    },
+    {
+      "id": "step",
+      "label": "Step",
+      "start": 40,
+      "end": 68
+    },
+    {
+      "id": "chain",
+      "label": "Step chain",
+      "start": 68,
+      "end": 92.5
+    },
+    {
+      "id": "tracks",
+      "label": "Tracks",
+      "start": 92.5,
+      "end": 125
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "start": 125,
+      "end": 152
+    },
+    {
+      "id": "tension",
+      "label": "Tension station",
+      "start": 152,
+      "end": 178
+    },
+    {
+      "id": "safety",
+      "label": "Handrail, comb, stop, brushes",
+      "start": 178,
+      "end": 232
+    },
+    {
+      "id": "follow",
+      "label": "Follow a step",
+      "start": 232,
+      "end": 250
+    },
+    {
+      "id": "others",
+      "label": "Other types",
+      "start": 250,
+      "end": 300
+    }
+  ],
+  "parts": [
+    {"id": "truss-far", "label": "Truss (far side)", "group": "Structure"},
+    {"id": "truss-near", "label": "Truss (near side)", "group": "Structure"},
+    {"id": "truss-crossbeams", "label": "Truss cross beams", "group": "Structure"},
+    {"id": "cladding-far", "label": "Cladding (far side)", "group": "Structure"},
+    {"id": "cladding-near", "label": "Cladding (near side)", "group": "Structure"},
+    {"id": "glass-far", "label": "Balustrade glass (far side)", "group": "Structure"},
+    {"id": "glass-near", "label": "Balustrade glass (near side)", "group": "Structure"},
+    {"id": "lower-floor", "label": "Lower floor", "group": "Structure"},
+    {"id": "upper-floor", "label": "Upper floor", "group": "Structure"},
+    {"id": "lower-landing-plate", "label": "Lower landing plate", "group": "Structure"},
+    {"id": "upper-landing-plate", "label": "Upper landing plate", "group": "Structure"},
+    {"id": "lower-newel-cladding", "label": "Lower newel cladding", "group": "Structure"},
+    {"id": "upper-newel-cladding", "label": "Upper newel cladding", "group": "Structure"},
+    {"id": "steps", "label": "Steps", "group": "Steps", "instanced": true},
+    {"id": "step-wheels", "label": "Step wheels", "group": "Steps", "instanced": true},
+    {"id": "step-axles", "label": "Step axles and pins", "group": "Steps", "instanced": true},
+    {"id": "showcase-pedestal", "label": "Showcase pedestal", "group": "Steps"},
+    {"id": "showcase-step", "label": "Showcase step", "group": "Steps"},
+    {"id": "chain-links", "label": "Chain links", "group": "Chains & tracks", "instanced": true},
+    {"id": "main-track", "label": "Main wheel track", "group": "Chains & tracks"},
+    {"id": "trailer-track", "label": "Trailer wheel track", "group": "Chains & tracks"},
+    {"id": "motor", "label": "Motor", "group": "Drive"},
+    {"id": "brake", "label": "Brake", "group": "Drive"},
+    {"id": "gearbox", "label": "Gearbox", "group": "Drive"},
+    {"id": "drive-pinion", "label": "Drive pinion", "group": "Drive"},
+    {"id": "drive-chain", "label": "Drive chain", "group": "Drive"},
+    {"id": "main-shaft", "label": "Main shaft", "group": "Drive"},
+    {"id": "main-drive-sprocket", "label": "Main drive sprocket", "group": "Drive"},
+    {"id": "step-sprockets", "label": "Step chain sprockets", "group": "Drive"},
+    {"id": "handrail-drive-sprocket", "label": "Handrail drive sprocket", "group": "Drive"},
+    {"id": "handrail-drive-chain", "label": "Handrail drive chain", "group": "Drive"},
+    {"id": "handrail-drive-gear", "label": "Handrail drive gear", "group": "Drive"},
+    {"id": "handrail-drive-wheels", "label": "Handrail drive wheels", "group": "Drive"},
+    {"id": "handrail-pressure-rollers", "label": "Handrail pressure rollers", "group": "Drive"},
+    {"id": "tension-shaft", "label": "Tension shaft", "group": "Tension"},
+    {"id": "tension-sprockets", "label": "Tension sprockets", "group": "Tension"},
+    {"id": "tension-brackets", "label": "Tension brackets", "group": "Tension"},
+    {"id": "tension-springs", "label": "Tension springs", "group": "Tension"},
+    {"id": "tension-rods", "label": "Tension rods", "group": "Tension"},
+    {"id": "handrail-belt-far", "label": "Handrail belt (far side)", "group": "Handrail"},
+    {"id": "handrail-belt-near", "label": "Handrail belt (near side)", "group": "Handrail"},
+    {"id": "handrail-markers", "label": "Handrail markers", "group": "Handrail", "instanced": true},
+    {"id": "lower-comb-plate", "label": "Lower comb plate", "group": "Safety"},
+    {"id": "upper-comb-plate", "label": "Upper comb plate", "group": "Safety"},
+    {"id": "lower-emergency-stop", "label": "Lower emergency stop", "group": "Safety"},
+    {"id": "upper-emergency-stop", "label": "Upper emergency stop", "group": "Safety"},
+    {"id": "skirt-brushes", "label": "Skirt brushes", "group": "Safety", "instanced": true},
+    {"id": "pallets", "label": "Moving-walk pallets", "group": "Other types", "instanced": true},
+    {"id": "pallet-rollers", "label": "Moving-walk pallet rollers", "group": "Other types", "instanced": true},
+    {"id": "walk-handrail", "label": "Moving-walk handrail", "group": "Other types"},
+    {"id": "walk-handrail-markers", "label": "Moving-walk handrail markers", "group": "Other types", "instanced": true},
+    {"id": "walk-glass", "label": "Moving-walk glass", "group": "Other types"},
+    {"id": "walk-cladding", "label": "Moving-walk cladding", "group": "Other types"},
+    {"id": "walk-sprockets", "label": "Moving-walk sprockets", "group": "Other types"},
+    {"id": "walk-landing-plates", "label": "Moving-walk landing plates", "group": "Other types"},
+    {"id": "walk-comb-plates", "label": "Moving-walk comb plates", "group": "Other types"},
+    {"id": "walk-plinths", "label": "Moving-walk plinths", "group": "Other types"},
+    {"id": "spiral-steps", "label": "Spiral steps", "group": "Other types", "instanced": true},
+    {"id": "spiral-handrail", "label": "Spiral handrail", "group": "Other types"},
+    {"id": "spiral-handrail-markers", "label": "Spiral handrail markers", "group": "Other types", "instanced": true},
+    {"id": "spiral-glass", "label": "Spiral glass", "group": "Other types"},
+    {"id": "spiral-cladding", "label": "Spiral cladding", "group": "Other types"},
+    {"id": "spiral-landings", "label": "Spiral landings", "group": "Other types"},
+    {"id": "spiral-column", "label": "Spiral column and support", "group": "Other types"}
+  ]
+}
