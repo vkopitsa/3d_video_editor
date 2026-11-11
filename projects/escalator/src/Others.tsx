@@ -190,6 +190,7 @@ const helixStrip = (r: number, u0: number, u1: number, yt: (u: number) => number
   const n = 160;
   const pos: number[] = [];
   const uvs: number[] = [];
+  const cols: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const u = u0 + ((u1 - u0) * i) / n;
@@ -198,11 +199,13 @@ const helixStrip = (r: number, u0: number, u1: number, yt: (u: number) => number
     const z = r * Math.sin(a);
     pos.push(x, yb(u), z, x, yt(u), z);
     uvs.push(u, yb(u), u, yt(u));
+    cols.push(0.72, 0.72, 0.72, 1.12, 1.12, 1.12); // same floor-to-top gradient as the main cladding
     if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -211,17 +214,20 @@ const helixFloor = (ri: number, ro: number, u0: number, u1: number, y: (u: numbe
   const n = 160;
   const pos: number[] = [];
   const uvs: number[] = [];
+  const cols: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const u = u0 + ((u1 - u0) * i) / n;
     const a = u / RS;
     pos.push(ri * Math.cos(a), y(u), ri * Math.sin(a), ro * Math.cos(a), y(u), ro * Math.sin(a));
     uvs.push(u, ri, u, ro);
+    cols.push(0.8, 0.8, 0.8, 0.8, 0.8, 0.8);
     if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
