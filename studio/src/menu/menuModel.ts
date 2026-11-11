@@ -45,7 +45,10 @@ export function menuModel(s: MenuState): Menu[] {
     },
     {
       label: 'Edit',
-      items: [{ id: 'undo-last', label: 'Undo last Claude change', ...gate(none, busy) }],
+      items: [
+        { id: 'undo-last', label: 'Undo last Claude change', ...gate(none, busy) },
+        { id: 'format', label: 'Video format…', ...gate(none, busy) },
+      ],
     },
     {
       label: 'Render',

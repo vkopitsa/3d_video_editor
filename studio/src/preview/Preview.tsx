@@ -113,5 +113,7 @@ export const Preview: React.FC<Props> = (props) => {
     if (!DEBUG) return;
     (window as unknown as { __studioRemountPreview?: () => void }).__studioRemountPreview = () => setKey((k) => k + 1);
   }, []);
-  return <PreviewInner key={key} {...props} />;
+  const mf = useManifest();
+  // A new composition size reloads the iframe (its Player takes the size from the bundled studio.json); the frame survives.
+  return <PreviewInner key={`${key}:${mf.width}x${mf.height}`} {...props} />;
 };

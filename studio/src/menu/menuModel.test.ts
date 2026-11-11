@@ -23,7 +23,7 @@ describe('menuModel', () => {
     const ids = menuModel(base).map((m) => m.items.filter((i): i is Item => !('separator' in i)).map((i) => i.id));
     expect(ids).toEqual([
       ['new-project', 'open-project', 'add-asset', 'close-project'],
-      ['undo-last'],
+      ['undo-last', 'format'],
       ['render', 'render-range', 'still', 'cancel-render'],
       ['about'],
     ]);
@@ -48,7 +48,7 @@ describe('menuModel', () => {
 
   it('disables project-bound items with no project open', () => {
     const s: MenuState = { ...base, project: null, projects: projects.map((p) => ({ ...p, open: false })) };
-    for (const id of ['add-asset', 'close-project', 'undo-last', 'render', 'render-range', 'still']) {
+    for (const id of ['add-asset', 'close-project', 'undo-last', 'format', 'render', 'render-range', 'still']) {
       expect(item(s, id).disabled, id).toBe(true);
       expect(item(s, id).reason, id).toMatch(/project/i);
     }
