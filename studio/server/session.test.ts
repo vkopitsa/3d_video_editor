@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { RunAgent } from './agent';
+import { AttachmentStore } from './attachments';
 import { Session, type ServerMsg } from './session';
 
 let repo: string;
@@ -31,11 +32,30 @@ beforeEach(() => {
 
 const setup = (agent: RunAgent) => {
   const out: ServerMsg[] = [];
-  const s = new Session({ repoDir: repo, projectDir: proj, runAgent: agent, send: (m) => out.push(m) });
-  return { s, out };
+  const attachments = new AttachmentStore();
+  const s = new Session({ repoDir: repo, projectDir: proj, runAgent: agent, send: (m) => out.push(m), attachments });
+  return { s, out, attachments };
 };
 
 describe('Session', () => {
+  it('passes attachments to the agent as a content-block prompt', async () => {
+    let prompt: unknown;
+    const { s, attachments } = setup(async (o) => { prompt = o.prompt; return { ok: true }; });
+    const r = attachments.put('n.txt', Buffer.from('body'));
+    if (!r.ok) throw new Error('put');
+    await s.handle({ type: 'ask', text: 'look', tags: [], attachments: [r.id] });
+    expect(Array.isArray(prompt)).toBe(true);
+    expect((prompt as Array<{ type: string }>).map((b) => b.type)).toEqual(['text', 'text']);
+  });
+
+  it('reports an unknown attachment id and never runs the agent', async () => {
+    let called = false;
+    const { s, out } = setup(async () => { called = true; return { ok: true }; });
+    await s.handle({ type: 'ask', text: 'look', tags: [], attachments: ['nope'] });
+    expect(called).toBe(false);
+    expect(out.some((m) => m.type === 'error')).toBe(true);
+  });
+
   it('checkpoints user edits, runs the agent, commits, and reports the sha', async () => {
     let sawCheckpoint = false;
     const agent: RunAgent = async ({ cwd }, onEvent) => {
@@ -70,7 +90,7 @@ describe('Session', () => {
 
   it('rejects asks while an external job (render) is running', async () => {
     const out: ServerMsg[] = [];
-    const s = new Session({ repoDir: repo, projectDir: proj, runAgent: async () => ({ ok: true }), send: (m) => out.push(m), externalBusy: () => 'A render is running.' });
+    const s = new Session({ repoDir: repo, projectDir: proj, runAgent: async () => ({ ok: true }), send: (m) => out.push(m), attachments: new AttachmentStore(), externalBusy: () => 'A render is running.' });
     await s.handle({ type: 'ask', text: 'x', tags: [] });
     expect(out).toEqual([{ type: 'busy', message: 'A render is running.', working: false }]);
   });
@@ -144,7 +164,7 @@ describe('Session', () => {
 
   it('auto-denies an unanswered approval after the timeout and finishes the turn', async () => {
     const out: ServerMsg[] = [];
-    const s = new Session({ repoDir: repo, projectDir: proj, runAgent: waitsForApproval, send: (m) => out.push(m), approvalTimeoutMs: 30 });
+    const s = new Session({ repoDir: repo, projectDir: proj, runAgent: waitsForApproval, send: (m) => out.push(m), attachments: new AttachmentStore(), approvalTimeoutMs: 30 });
     await s.handle({ type: 'ask', text: 'x', tags: [] });
     expect(out.find((m) => m.type === 'resolved')).toMatchObject({ allow: false });
     expect(out.some((m) => m.type === 'done')).toBe(true);

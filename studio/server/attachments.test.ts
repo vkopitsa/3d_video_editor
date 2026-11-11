@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { AttachmentStore, classifyAttachment, toContentBlocks } from './attachments';
+
+const png = (extra = 0) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(extra)]);
+const pdf = Buffer.from('%PDF-1.7\n...');
+
+describe('classifyAttachment', () => {
+  it('detects png and pdf by magic bytes regardless of name', () => {
+    expect(classifyAttachment('a.dat', png())).toEqual({ ok: true, kind: 'image', mediaType: 'image/png' });
+    expect(classifyAttachment('a.pdf', pdf)).toEqual({ ok: true, kind: 'pdf', mediaType: 'application/pdf' });
+  });
+  it('accepts utf-8 text and refuses invalid utf-8 binary', () => {
+    expect(classifyAttachment('n.md', Buffer.from('héllo'))).toEqual({ ok: true, kind: 'text', mediaType: 'text/plain' });
+    const r = classifyAttachment('x.bin', Buffer.from([0xff, 0xfe, 0x00, 0xc3, 0x28]));
+    expect(r).toEqual({ ok: false, error: "Claude can't read .bin files" });
+  });
+  it('refuses oversize images and text', () => {
+    const img = classifyAttachment('big.png', png(5 * 1024 * 1024));
+    expect(img).toEqual({ ok: false, error: 'big.png is too large (max 5 MB)' });
+    const t = classifyAttachment('big.txt', Buffer.alloc(300 * 1024 + 1, 'a'));
+    expect(t.ok).toBe(false);
+  });
+});
+
+describe('AttachmentStore', () => {
+  it('puts, takes and removes entries', () => {
+    const s = new AttachmentStore();
+    const r = s.put('a.png', png());
+    if (!r.ok) throw new Error('put failed');
+    const got = s.take([r.id]);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ id: r.id, name: 'a.png', kind: 'image' });
+    expect(() => s.take([r.id])).toThrow();
+  });
+  it('rejects put of unreadable files', () => {
+    expect(new AttachmentStore().put('x.bin', Buffer.from([0xff, 0xfe, 0xc3, 0x28])).ok).toBe(false);
+  });
+  it('throws on unknown id and on more than 10 files', () => {
+    const s = new AttachmentStore();
+    expect(() => s.take(['nope'])).toThrow();
+    const ids = Array.from({ length: 11 }, (_, i) => {
+      const r = s.put(`f${i}.txt`, Buffer.from('x'));
+      if (!r.ok) throw new Error('put');
+      return r.id;
+    });
+    expect(() => s.take(ids)).toThrow(/10/);
+  });
+  it('throws over 30 MB total, without consuming', () => {
+    const s = new AttachmentStore();
+    const ids = [0, 1, 2].map((i) => {
+      const r = s.put(`d${i}.pdf`, Buffer.concat([pdf, Buffer.alloc(11 * 1024 * 1024)]));
+      if (!r.ok) throw new Error('put');
+      return r.id;
+    });
+    expect(() => s.take(ids)).toThrow(/30 MB/);
+    expect(s.take([ids[0]])).toHaveLength(1);
+  });
+  it('expires entries after 30 minutes', () => {
+    let now = 1000;
+    const s = new AttachmentStore(() => now);
+    const r = s.put('a.txt', Buffer.from('x'));
+    if (!r.ok) throw new Error('put');
+    now += 30 * 60 * 1000 + 1;
+    expect(() => s.take([r.id])).toThrow();
+  });
+});
+
+describe('toContentBlocks', () => {
+  it('orders text, image, document, then text files', () => {
+    const blocks = toContentBlocks('hi', [
+      { id: '1', name: 'n.txt', kind: 'text', mediaType: 'text/plain', data: Buffer.from('body') },
+      { id: '2', name: 'p.pdf', kind: 'pdf', mediaType: 'application/pdf', data: Buffer.from('P') },
+      { id: '3', name: 'i.png', kind: 'image', mediaType: 'image/png', data: Buffer.from('I') },
+    ]);
+    expect(blocks).toEqual([
+      { type: 'text', text: 'hi' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: Buffer.from('I').toString('base64') } },
+      { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from('P').toString('base64') } },
+      { type: 'text', text: '<file name="n.txt">\nbody\n</file>' },
+    ]);
+  });
+});

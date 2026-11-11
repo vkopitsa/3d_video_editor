@@ -1,4 +1,5 @@
-import { query, type CanUseTool, type HookCallback, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { query, type CanUseTool, type HookCallback, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { ContentBlock } from './attachments';
 
 export type AgentEvent =
   | { type: 'text'; text: string }
@@ -7,7 +8,7 @@ export type AgentEvent =
 export type ToolVerdict = { allow: true } | { allow: false; message: string };
 
 export type RunAgentOptions = {
-  prompt: string;
+  prompt: string | ContentBlock[];
   cwd: string;
   canUseTool: (tool: string, input: Record<string, unknown>) => Promise<ToolVerdict>;
   /** Policy check run for EVERY tool call via a PreToolUse hook (the CLI auto-allows some reads before canUseTool). */
@@ -20,6 +21,10 @@ export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void)
 function summarize(input: Record<string, unknown>): string {
   const v = input.file_path ?? input.path ?? input.command ?? input.pattern ?? '';
   return typeof v === 'string' ? v : '';
+}
+
+async function* singleMessage(content: ContentBlock[]): AsyncGenerator<SDKUserMessage> {
+  yield { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null };
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
@@ -47,7 +52,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
   let error: string | undefined;
   try {
     const q = query({
-      prompt,
+      prompt: typeof prompt === 'string' ? prompt : singleMessage(prompt),
       options: {
         cwd,
         permissionMode: 'default',

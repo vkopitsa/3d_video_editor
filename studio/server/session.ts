@@ -10,12 +10,13 @@ import { GitUndo } from './git';
 import { decideTool } from './permissions';
 import { diffParts, resolvePartSource } from './parts';
 import { buildPrompt } from './prompt';
+import { toContentBlocks, type AttachmentStore } from './attachments';
 import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
 
 export type ClientMsg =
-  | { type: 'ask'; text: string; tags: Tag[] }
+  | { type: 'ask'; text: string; tags: Tag[]; attachments?: string[] }
   | { type: 'approve'; id: string; allow: boolean }
   | { type: 'cancel' }
   | { type: 'undo'; commit: string };
@@ -38,6 +39,8 @@ export type SessionOptions = {
   repoDir: string;
   projectDir: string;
   runAgent: RunAgent;
+  /** Shared per Studio process; ids are consumed by the next ask. */
+  attachments: AttachmentStore;
   send: (m: ServerMsg) => void;
   /** Returns a reason when something else (e.g. a render) holds the project; asks are rejected then. */
   externalBusy?: () => string | null;
@@ -105,7 +108,7 @@ export class Session {
     this.working = true;
     this.turnStartedAt = Date.now();
     try {
-      if (msg.type === 'ask') await this.ask(msg.text, msg.tags ?? []);
+      if (msg.type === 'ask') await this.ask(msg.text, msg.tags ?? [], msg.attachments ?? []);
       else if (msg.type === 'undo') await this.undo(msg.commit);
     } catch (e) {
       this.o.send({ type: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -125,13 +128,21 @@ export class Session {
     return stdout.split('\n').filter(Boolean).length;
   }
 
-  private async ask(text: string, tags: Tag[]): Promise<void> {
+  private async ask(text: string, tags: Tag[], attachmentIds: string[]): Promise<void> {
+    let atts: ReturnType<AttachmentStore['take']> = [];
+    try {
+      atts = this.o.attachments.take(attachmentIds);
+    } catch (e) {
+      this.o.send({ type: 'error', message: e instanceof Error ? e.message : String(e) });
+      return;
+    }
     const started = Date.now();
     await this.git.checkpointUserEdits();
     const before = await this.readManifest();
     const sources: Record<string, { file: string; line: number } | null> = {};
     for (const t of tags) if (t.kind === 'part') sources[t.partId] = await resolvePartSource(this.o.projectDir, t.partId);
-    const prompt = buildPrompt(text, tags, before, sources);
+    const built = buildPrompt(text, tags, before, sources);
+    const prompt = atts.length ? toContentBlocks(built, atts) : built;
 
     const abort = new AbortController();
     this.turn = abort;
