@@ -4,7 +4,7 @@ import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
-import { parseSrt, type Cue } from './srt';
+import { parseSrt, type Cue } from '@studio/contract';
 import { AudioRows } from './AudioRows';
 import { AudioHead, EyeHead } from './TrackHeads';
 import { addTrack, deleteClip, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
@@ -227,7 +227,7 @@ export const Timeline: React.FC = () => {
           </div>
           <div className="tl-row subs">
             {!hidden.subs && cues.map((c) => (
-              <div key={c.index} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
+              <div key={c.start} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
                 {c.text}
               </div>
             ))}
