@@ -2,7 +2,7 @@
 // Usage: npm run render -- [--frames=a-b] [--quality=final|draft] [--out=renders/x.mp4] [--chunks=N]
 //                          [--parallel=P] [--concurrency=T] [--gl=vulkan]
 // Output protocol on stdout: `PROGRESS <done>/<total>` lines, then `DONE <path>` or `FAILED <reason>` (exit 1).
-// Resumable: finished chunks (renders/<name>.work/chunk-<i>.done) are reused on the next run with the same
+// Resumable: finished chunks (renders/.work-<name>/chunk-<i>.done) are reused on the next run with the same
 // frame range, quality and chunk count. The work directory is deleted after a successful encode.
 import { bundle } from "@remotion/bundler";
 import { makeCancelSignal, renderFrames, selectComposition } from "@remotion/renderer";
@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, statSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { acquireLock, bundleDirFor, lockPathFor, releaseLock, workDirFor } from "./render-lib.mjs";
 import { CHROME, DEFAULT_GL, FFMPEG, checkTools, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -65,8 +66,15 @@ async function main() {
   const parallel = Number(args.parallel ?? DEFAULT_PARALLEL);
   const concurrency = Number(args.concurrency ?? DEFAULT_CONCURRENCY);
 
-  logPath = out.replace(/\.mp4$/i, "") + ".log";
   mkdirSync(dirname(out), { recursive: true });
+  // Single render at a time: refuse before touching this output's log or work dir.
+  const lockPath = lockPathFor(dirname(out));
+  const lock = acquireLock(lockPath, out);
+  if (!lock.ok) return fail(`another render is running (pid ${lock.holder?.pid}, out ${lock.holder?.out})`);
+  const unlock = () => releaseLock(lockPath);
+  process.on("exit", unlock);
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => process.exit(130));
+  logPath = out.replace(/\.mp4$/i, "") + ".log";
   writeFileSync(logPath, `# render ${new Date().toISOString()} ${process.argv.slice(2).join(" ")}\n`);
   const toolErr = checkTools();
   if (toolErr) return fail(toolErr);
@@ -76,7 +84,7 @@ async function main() {
   note(`GPU: ${info.renderer}`);
 
   note("Bundling...");
-  const bundleDir = resolve(root, "renders/.bundle");
+  const bundleDir = bundleDirFor(out);
   mkdirSync(bundleDir, { recursive: true });
   const serveUrl = await bundle({ entryPoint: resolve(root, "src/index.ts"), outDir: bundleDir });
   const inputProps = { quality };
@@ -96,7 +104,7 @@ async function main() {
   const chunks = [];
   for (let a = from; a <= to; a += size) chunks.push({ index: chunks.length, a, b: Math.min(to, a + size - 1) });
 
-  const work = out.replace(/\.mp4$/i, "") + ".work";
+  const work = workDirFor(out);
   mkdirSync(work, { recursive: true });
   const sig = JSON.stringify({ from, to, quality, chunks: chunks.length, src: sourceHash(root), w: comp.width, h: comp.height });
   const sigFile = resolve(work, "signature.json");
