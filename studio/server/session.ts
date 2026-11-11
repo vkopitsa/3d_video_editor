@@ -29,7 +29,8 @@ export type ServerMsg =
   | { type: 'done'; commit: string | null; ok: boolean; seconds: number; files: number }
   | { type: 'error'; message: string }
   | { type: 'notice'; message: string; reverted?: string[]; undone?: string }
-  | { type: 'busy'; message: string; working: boolean };
+  | { type: 'busy'; message: string; working: boolean }
+  | { type: 'project-changed'; name: string | null };
 
 export type PendingApproval = { id: string; tool: string; summary: string; detail: ApprovalDetail };
 
