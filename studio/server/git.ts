@@ -82,7 +82,7 @@ export class GitUndo {
     await this.checkpointUserEdits();
     const preHead = await this.head();
 
-    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`);
+    const log = await this.git('log', '--format=%H%x00%(trailers:key=Studio-Turn,valueonly)%x01', `${target}..HEAD`, '--', this.scopeDir);
     const revertLog = await this.git('log', '--fixed-strings', '--grep=This reverts commit ', '--format=%B', `${target}..HEAD`);
     const undone = new Set([...revertLog.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((x) => x[1]));
     const later = log
