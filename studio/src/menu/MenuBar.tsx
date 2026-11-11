@@ -112,9 +112,16 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       }
     };
     const onDown = (e: MouseEvent) => { if (!bar.current?.contains(e.target as Node)) close(); };
+    // A click into the preview iframe never reaches this document; it only blurs the window.
+    const onBlur = () => close();
     window.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onDown);
-    return () => { window.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown); };
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('blur', onBlur);
+    };
   }, [open, active, subActive, menus, close, openMenu, run]);
 
   const renderItems = (items: MenuItem[], act: number, onHover: (i: number) => void, sub: boolean) => (

@@ -56,7 +56,7 @@ export const NewProjectDialog: React.FC<{ existing: string[]; onCreate(name: str
           {touched && invalid ? invalid : 'Lowercase letters, digits and dashes; 2–40 characters.'}
         </div>
         <label>
-          Title <span className="muted">(optional)</span>
+          <span>Title <span className="muted">(optional)</span></span>
           <input value={title} disabled={creating} placeholder={name || 'My video'} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div className="muted">An empty scene with a camera and a light: 1920×1080, 30 fps, 10 s.</div>
