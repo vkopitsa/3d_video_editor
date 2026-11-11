@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { promisify } from 'node:util';
+import { lfsReady } from './lfs';
 
 const run = promisify(execFile);
 
@@ -13,13 +15,22 @@ export async function commitPaths(repoDir: string, paths: string[], message: str
   return (await git('rev-parse', 'HEAD')).trim();
 }
 
+/** Asset folders tracked by LFS (.gitattributes); never committed by turns/checkpoints until LFS is ready. */
+const LFS_DIRS = ['public/audio', 'public/images'];
+
 /**
  * Git-based checkpoints and undo for agent turns.
  * repoDir = git root; scopeDir = project folder whose changes are checkpointed
  * (only `git add -- scopeDir`, so dev files elsewhere are never swept in).
+ * While LFS is not ready (`lfsReady`), `<scope>/public/audio` and `<scope>/public/images` are excluded, so raw
+ * media never lands in history; they are saved on disk and committed once LFS is set up.
  */
 export class GitUndo {
-  constructor(private repoDir: string, private scopeDir: string) {}
+  constructor(
+    private repoDir: string,
+    private scopeDir: string,
+    private lfsIsReady: () => Promise<boolean> = () => lfsReady(repoDir),
+  ) {}
 
   private async git(...args: string[]): Promise<string> {
     const { stdout } = await run('git', args, { cwd: this.repoDir, maxBuffer: 64 * 1024 * 1024 });
@@ -30,16 +41,20 @@ export class GitUndo {
     return (await this.git('rev-parse', 'HEAD')).trim();
   }
 
-  private async scopeDirty(): Promise<boolean> {
-    return (await this.git('status', '--porcelain', '--', this.scopeDir)).trim() !== '';
+  /** Pathspecs of the scope to commit: all of it, minus the LFS asset folders while LFS is not ready. */
+  private async commitPathspecs(): Promise<string[]> {
+    if (await this.lfsIsReady()) return [this.scopeDir];
+    const rel = path.relative(this.repoDir, this.scopeDir);
+    return [this.scopeDir, ...LFS_DIRS.map((d) => `:(exclude)${rel ? `${rel}/` : ''}${d}`)];
   }
 
   /** Stage + commit everything in scope with the given message; null if nothing to commit. */
   private async commitScope(message: string): Promise<string | null> {
-    if (!(await this.scopeDirty())) return null;
-    await this.git('add', '--', this.scopeDir);
+    const specs = await this.commitPathspecs();
+    if ((await this.git('status', '--porcelain', '--', ...specs)).trim() === '') return null;
+    await this.git('add', '--', ...specs);
     // pathspec commit: only scope paths, even if something else is staged.
-    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', this.scopeDir);
+    await this.git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', ...specs);
     return this.head();
   }
 

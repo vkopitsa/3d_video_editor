@@ -9,3 +9,4 @@ renders/
 .superpowers/
 .DS_Store
 *.log
+projects/*/public/**/.upload-*

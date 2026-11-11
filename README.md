@@ -104,7 +104,8 @@ git lfs install
 ```
 
 Until both are done, an added, renamed or deleted asset is still saved, but not committed, and Studio shows a warning.
-The next asset change after LFS is set up commits everything under `public/`. The existing escalator HDR is not
+Claude's turns, checkpoints and Undo also leave `public/audio/` and `public/images/` uncommitted then, so no raw media
+lands in history. The next asset change after LFS is set up commits everything under `public/`. The existing escalator HDR is not
 migrated.
 
 ## Chat attachments
