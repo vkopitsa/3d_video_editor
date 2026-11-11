@@ -108,6 +108,16 @@ Claude's turns, checkpoints and Undo also leave `public/audio/` and `public/imag
 lands in history. The next asset change after LFS is set up commits everything under `public/`. The existing escalator HDR is not
 migrated.
 
+## Captions
+
+Edit → Captions… manages captions per language. Files live in `public/captions/<lang>.srt` (so the video can
+load them with `staticFile`) and `studio.json` lists them: `"captions": {"languages": ["uk"], "active": "uk", "burnIn": false}`.
+The dialog adds and removes languages (optionally copying another language's timings), edits cues, imports SRT/VTT,
+exports SRT/VTT, picks the active language (shown on the timeline) and toggles **Burn into video**, which makes
+the project render `<Captions>` from `@studio/contract` (white text on a dark box, bottom centre). "Ask chat" puts a
+translate/create request in the chat input. Changes are committed without a `Studio-Turn` trailer and are blocked
+while Claude or a render is busy. The old `subtitles` manifest field is still read when `captions` is absent.
+
 ## Chat attachments
 
 Attach files to a chat message with 📎 Attach, drag and drop, or paste (for screenshots). They go to Claude with that

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ADD_ASSET, menuModel, moveIndex, type MenuItem } from './menuModel';
+import { CaptionsDialog } from '../captions/CaptionsDialog';
 import { AboutDialog, AlertDialog, NewProjectDialog, FormatDialog, RenderRangeDialog } from './dialogs';
 import { useProject } from '../projects/useProject';
 import type { RenderUi } from '../render/useRender';
 
 type Item = Exclude<MenuItem, { separator: true }>;
-type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'format' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
+type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'format' } | { kind: 'captions' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
 
 type Props = {
   /** Project title and folder, shown centred. */
@@ -59,6 +60,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       case 'still': render?.finalStill(frame); break;
       case 'cancel-render': render?.cancel(); break;
       case 'format': setDialog({ kind: 'format' }); break;
+      case 'captions': setDialog({ kind: 'captions' }); break;
       case 'about': setDialog({ kind: 'about' }); break;
     }
   }, [close, p, render, frame]);
@@ -178,6 +180,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       {dialog?.kind === 'new' && <NewProjectDialog existing={p.projects.map((x) => x.name)} onCreate={p.create} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'range' && render && <RenderRangeDialog durationInFrames={durationInFrames} onRender={(f) => render.startRender(f)} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'format' && <FormatDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'captions' && <CaptionsDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'alert' && <AlertDialog title={dialog.title} message={dialog.message} onClose={() => setDialog(null)} />}
     </div>
