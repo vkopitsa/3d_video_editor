@@ -2,6 +2,12 @@ import React from 'react';
 import { PlayerProvider } from './preview/usePlayer';
 import { Preview } from './preview/Preview';
 import { useManifest } from './manifest';
+import { ChatPanel } from './chat/ChatPanel';
+import { Timeline } from './timeline/Timeline';
+import { Layers } from './layers/Layers';
+import { addTag } from './tags/store';
+import { makePartTag } from './tags/partTag';
+import type { PickEvent } from '@studio/contract';
 
 export const App: React.FC = () => {
   const m = useManifest();
@@ -9,10 +15,10 @@ export const App: React.FC = () => {
     <PlayerProvider>
       <div className="shell">
         <header className="top">{m.title}</header>
-        <aside className="chat panel"><h3>Chat</h3><p className="muted">Coming in S3.</p></aside>
-        <main className="center"><Preview quality="draft" editor onPick={(e) => console.log('pick', e)} /></main>
-        <aside className="layers panel"><h3>Layers</h3><p className="muted">Coming in S4.</p></aside>
-        <footer className="timeline panel"><h3>Timeline</h3><p className="muted">Coming in S4.</p></footer>
+        <aside className="chat panel"><ChatPanel /></aside>
+        <main className="center"><Preview quality="draft" editor onPick={(e: PickEvent) => addTag(makePartTag(m, e.partId, e.frame, e.instance))} /></main>
+        <aside className="layers panel"><Layers /></aside>
+        <footer className="timeline panel"><Timeline /></footer>
       </div>
     </PlayerProvider>
   );

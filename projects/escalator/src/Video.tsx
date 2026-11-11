@@ -19,7 +19,7 @@ const CameraRig: React.FC<{ t: number }> = ({ t }) => {
   return null;
 };
 
-export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "final", onPick }) => {
+export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "final", onPick, onHover }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
@@ -35,7 +35,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
           <ThreeCanvas> would leave useStudio() in <Part> empty and clicks would never fire.
           So the provider lives inside the canvas.
         */}
-        <StudioProvider value={{ editor, quality, onPick, frame }}>
+        <StudioProvider value={{ editor, quality, onPick, onHover, frame }}>
         <CameraRig t={t} />
         <ambientLight intensity={0.55} />
         <hemisphereLight args={["#ffffff", "#9aa4b0", 0.6]} />
