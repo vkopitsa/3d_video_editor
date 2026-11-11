@@ -46,11 +46,8 @@ function isProtected(rel: string): boolean {
 }
 
 const WS = '[A-Za-z0-9@/_.-]+';
-const ARG = '[A-Za-z0-9@%+=:,./_-]+';
 const BASH_ALLOWED = [
   new RegExp(`^npm (?:-w ${WS} )?run typecheck(?: -w ${WS})?$`),
-  new RegExp(`^npm (?:-w ${WS} )?run still -- ${ARG}(?: ${ARG})*(?: -w ${WS})?$`),
-  new RegExp(`^npm (?:-w ${WS} )?test(?: -w ${WS})?$`),
 ];
 const BASH_META = /;|&&|\||`|\$\(|[\n\r<>]|\.\.|(?:^|[ =])\/|~/;
 

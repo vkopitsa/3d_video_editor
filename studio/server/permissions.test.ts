@@ -79,10 +79,12 @@ describe('decideTool', () => {
   it('bash allowlist', () => {
     const b = (command: string) => decideTool('Bash', { command }, proj);
     expect(b('npm run typecheck')).toBe('allow');
-    expect(b('npm run still -- --frame=1')).toBe('allow');
-    expect(b('npm test')).toBe('allow');
     expect(b('npm run typecheck -w projects/escalator')).toBe('allow');
-    expect(b('npm -w projects/escalator test')).toBe('allow');
+    expect(b('npm -w projects/escalator run typecheck')).toBe('allow');
+    expect(b('npm run still -- --frame=1')).toBe('ask');
+    expect(b('npm test')).toBe('ask');
+    expect(b('npm test -w projects/escalator')).toBe('ask');
+    expect(b('npm -w projects/escalator test')).toBe('ask');
     for (const c of ['npm install x', 'rm -rf /', 'git push', 'npm run typecheck; rm -rf x', 'npm test && ls',
       'npm test | cat', 'npm run still -- `id`', 'npm run still -- $(id)', 'npm run render', 'npm run still -- --out=/home/u/x.png', 'npm run still -- ../../x'])
       expect(b(c)).toBe('ask');
