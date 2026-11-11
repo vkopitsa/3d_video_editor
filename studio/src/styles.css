@@ -65,3 +65,15 @@ button:disabled { opacity: .5; cursor: default; }
 .tl-playhead-handle { position: absolute; top: 0; left: -8px; width: 14px; height: 14px; background: #ff4d4d; border-radius: 3px 3px 7px 7px; pointer-events: auto; cursor: ew-resize; }
 .preview-stage { position: relative; }
 .hover-tip { display: none; position: absolute; left: 0; top: 0; z-index: 10; pointer-events: none; background: rgba(14,15,17,.92); border: 1px solid var(--accent); border-radius: 4px; padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+.render-controls { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px; }
+.render-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.render-frames { width: 130px; } .render-frames[aria-invalid="true"] { border-color: #ff4d4d; }
+.progress { flex: 1; min-width: 120px; height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); transition: width .3s; }
+.render-pct { font-variant-numeric: tabular-nums; color: var(--muted); }
+.render-ok { color: #7bd88f; } .render-note { color: var(--muted); }
+.render-error { border: 1px solid #ff4d4d; border-radius: 4px; padding: 6px 10px; color: #ff9a9a; }
+.render-error pre { max-height: 160px; overflow: auto; margin: 4px 0; font-size: 11px; white-space: pre-wrap; }
+.still-overlay { position: absolute; inset: 0; z-index: 20; background: #000; display: flex; align-items: center; justify-content: center; }
+.still-overlay img { max-width: 100%; max-height: 100%; }
+.still-close { position: absolute; top: 8px; right: 8px; }
