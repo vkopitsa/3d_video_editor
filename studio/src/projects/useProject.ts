@@ -2,7 +2,6 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { api, studioToken, WS_UNAUTHORIZED } from '../session';
 import { PROJECT_CHANGED } from '../manifest';
 import { clearTags } from '../tags/store';
-import { resetSavedFrame } from '../preview/usePlayer';
 import type { ProjectInfo } from '../menu/menuModel';
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -37,8 +36,8 @@ async function post(url: string, body?: unknown): Promise<Result> {
 
 /**
  * Which project is open, the list of projects, and the busy state the menu needs. Owns one socket that follows
- * `project-changed`: a switch clears tags, resets the frame to 0 and re-reads the manifest (the shell below
- * ManifestProvider is remounted per project, which reloads the preview iframe and empties the chat).
+ * `project-changed`: a switch clears tags and re-reads the manifest (the shell below
+ * ManifestProvider is remounted per project, which reloads the preview iframe and empties the chat; the saved frame is keyed by project, so it starts at 0).
  */
 export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [project, setProject] = useState<string | null | undefined>(undefined);
@@ -63,7 +62,6 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setProject(name);
     if (!first) {
       clearTags();
-      resetSavedFrame();
       window.dispatchEvent(new Event(PROJECT_CHANGED));
     }
     void refresh();

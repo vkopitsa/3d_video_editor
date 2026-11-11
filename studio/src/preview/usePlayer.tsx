@@ -1,18 +1,12 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { useManifest } from '../manifest';
+import { useManifest, useProjectName } from '../manifest';
+import { loadFrame, saveFrame, type FrameStorage } from './frameStore';
 import type { ToPreview } from '../../shared/bridge';
 
-const FRAME_KEY = 'studio.frame';
-
-const loadFrame = (max: number): number => {
-  try {
-    const n = Number(sessionStorage.getItem(FRAME_KEY));
-    return Number.isFinite(n) ? Math.min(Math.max(0, Math.round(n)), max) : 0;
-  } catch { return 0; }
+/** sessionStorage, or nothing when it is unavailable. */
+const storage = (): FrameStorage => {
+  try { return sessionStorage; } catch { return { getItem: () => null, setItem: () => {} }; }
 };
-const saveFrame = (f: number) => { try { sessionStorage.setItem(FRAME_KEY, String(f)); } catch { /* ignore */ } };
-/** A different project starts at frame 0: the next PlayerProvider mount reads this. */
-export const resetSavedFrame = () => saveFrame(0);
 
 export type PlayerApi = {
   frame: number; time: number;
@@ -38,8 +32,9 @@ const Ctx = createContext<Internal | null>(null);
  */
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { fps, durationInFrames } = useManifest();
+  const project = useProjectName();
   const sendRef = useRef<((m: ToPreview) => void) | null>(null);
-  const frameRef = useRef<number>(loadFrame(durationInFrames - 1));
+  const frameRef = useRef<number>(loadFrame(storage(), project, durationInFrames - 1));
   const rateRef = useRef(1);
   const loopRef = useRef(false);
   const [frame, setFrame] = useState(frameRef.current);
@@ -48,9 +43,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [loop, setLoopState] = useState(false);
 
   const sync = useCallback((p: { frame?: number; playing?: boolean }) => {
-    if (p.frame !== undefined) { frameRef.current = p.frame; setFrame(p.frame); saveFrame(p.frame); }
+    if (p.frame !== undefined) { frameRef.current = p.frame; setFrame(p.frame); saveFrame(storage(), project, p.frame); }
     if (p.playing !== undefined) setPlaying(p.playing);
-  }, []);
+  }, [project]);
   const seek = useCallback((f: number) => {
     const n = Math.min(Math.max(0, Math.round(f)), durationInFrames - 1);
     sync({ frame: n });
