@@ -11,12 +11,14 @@ import { decideTool } from './permissions';
 import { diffParts, resolvePartSource } from './parts';
 import { buildPrompt } from './prompt';
 import { toContentBlocks, type AttachmentStore } from './attachments';
+import { isModelId } from '../shared/models';
+import { enabledSkillsText } from './skills';
 import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
 
 export type ClientMsg =
-  | { type: 'ask'; text: string; tags: Tag[]; attachments?: string[] }
+  | { type: 'ask'; text: string; tags: Tag[]; attachments?: string[]; model?: string }
   | { type: 'approve'; id: string; allow: boolean }
   | { type: 'cancel' }
   | { type: 'undo'; commit: string }
@@ -109,7 +111,7 @@ export class Session {
     this.working = true;
     this.turnStartedAt = Date.now();
     try {
-      if (msg.type === 'ask') await this.ask(msg.text, msg.tags ?? [], msg.attachments ?? []);
+      if (msg.type === 'ask') await this.ask(msg.text, msg.tags ?? [], msg.attachments ?? [], msg.model);
       else if (msg.type === 'undo') await this.undo(msg.commit);
       else if (msg.type === 'undo-last') await this.undoLast();
     } catch (e) {
@@ -130,7 +132,11 @@ export class Session {
     return stdout.split('\n').filter(Boolean).length;
   }
 
-  private async ask(text: string, tags: Tag[], attachmentIds: string[]): Promise<void> {
+  private async ask(text: string, tags: Tag[], attachmentIds: string[], model?: string): Promise<void> {
+    if (model !== undefined && !isModelId(model)) {
+      this.o.send({ type: 'error', message: `Unknown model: ${String(model).slice(0, 80)}` });
+      return;
+    }
     let atts: ReturnType<AttachmentStore['take']> = [];
     try {
       atts = this.o.attachments.take(attachmentIds);
@@ -143,7 +149,8 @@ export class Session {
     const before = await this.readManifest();
     const sources: Record<string, { file: string; line: number } | null> = {};
     for (const t of tags) if (t.kind === 'part') sources[t.partId] = await resolvePartSource(this.o.projectDir, t.partId);
-    const built = buildPrompt(text, tags, before, sources);
+    const skills = await enabledSkillsText(this.o.projectDir).catch(() => '');
+    const built = buildPrompt(text, tags, before, sources) + (skills ? `\n\n${skills}` : '');
     const prompt = atts.length ? toContentBlocks(built, atts) : built;
 
     const abort = new AbortController();
@@ -168,7 +175,7 @@ export class Session {
 
     let ok = true;
     try {
-      const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, signal: abort.signal }, (e) => this.o.send(e));
+      const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, signal: abort.signal, ...(model ? { model } : {}) }, (e) => this.o.send(e));
       ok = r.ok;
       if (!r.ok) this.o.send({ type: 'error', message: abort.signal.aborted ? 'Stopped by you.' : r.error ?? 'The agent failed.' });
     } catch (e) {

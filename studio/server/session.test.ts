@@ -38,6 +38,31 @@ const setup = (agent: RunAgent) => {
 };
 
 describe('Session', () => {
+  it('rejects an unknown model without running a turn, and passes a valid one through', async () => {
+    let called = 0;
+    let model: string | undefined;
+    const { s, out } = setup(async (o) => { called++; model = o.model; return { ok: true }; });
+    await s.handle({ type: 'ask', text: 'x', tags: [], model: 'gpt-9' });
+    expect(called).toBe(0);
+    expect(out.some((m) => m.type === 'error')).toBe(true);
+    await s.handle({ type: 'ask', text: 'x', tags: [], model: 'claude-opus-5-5' });
+    expect(model).toBe('claude-opus-5-5');
+  });
+
+  it('adds enabled skills (without frontmatter) to the prompt, not disabled ones', async () => {
+    const { addSkill, setEnabled } = await import('./skills');
+    await addSkill(proj, 'on', '---\nname: on\n---\nUSE-ME');
+    await addSkill(proj, 'off', 'HIDE-ME');
+    await setEnabled(proj, 'off', false);
+    let prompt = '';
+    const { s } = setup(async (o) => { prompt = o.prompt as string; return { ok: true }; });
+    await s.handle({ type: 'ask', text: 'x', tags: [] });
+    expect(prompt).toContain('Skills (follow when relevant):');
+    expect(prompt).toContain('### on\nUSE-ME');
+    expect(prompt).not.toContain('name: on');
+    expect(prompt).not.toContain('HIDE-ME');
+  });
+
   it('passes attachments to the agent as a content-block prompt', async () => {
     let prompt: unknown;
     const { s, attachments } = setup(async (o) => { prompt = o.prompt; return { ok: true }; });

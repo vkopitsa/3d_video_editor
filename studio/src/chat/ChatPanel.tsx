@@ -4,6 +4,8 @@ import { tagLabel, useChat, type ChatItem } from './useChat';
 import { AUTH_MESSAGE } from '../session';
 import { checkPending, kindOf, type Pending } from './attachments';
 import { AttachmentCards } from './AttachmentCards';
+import { MODELS } from '../../shared/models';
+import { SkillsPanel } from './SkillsPanel';
 import type { ApprovalDetail } from '../../server/approvalDetail';
 
 /** The complete content of what will run or change, scrollable, never truncated. */
@@ -66,7 +68,14 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
   }
 };
 
+const MODEL_KEY = 'studio.model';
+const loadModel = (): string => {
+  try { const v = localStorage.getItem(MODEL_KEY) ?? ''; return MODELS.some((m) => m.id === v) ? v : ''; } catch { return ''; }
+};
+
 export const ChatPanel: React.FC = () => {
+  const [model, setModel] = useState(loadModel);
+  const pickModel = (v: string) => { setModel(v); try { localStorage.setItem(MODEL_KEY, v); } catch { /* ignore */ } };
   const { items, busy, connected, authFailed, ask, approve, undo, cancel } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
@@ -105,7 +114,7 @@ export const ChatPanel: React.FC = () => {
   const submit = async () => {
     const t = text.trim();
     if (!t || busy || !connected) return;
-    if (await ask(t, tags, pending)) {
+    if (await ask(t, tags, pending, model)) {
       setText('');
       clearTags();
       setPending([]); // previews now belong to the sent bubble
@@ -128,6 +137,7 @@ export const ChatPanel: React.FC = () => {
         <div ref={endRef} />
       </div>
       <div className="chat-input">
+        <SkillsPanel />
         {tags.length > 0 && (
           <div className="chips">
             {tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}<button aria-label="Remove tag" onClick={() => removeTag(i)}>×</button></span>)}
@@ -149,6 +159,9 @@ export const ChatPanel: React.FC = () => {
         <div className="row">
           <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
           <button disabled={!connected} title="Attach images, PDFs or text files" onClick={() => fileRef.current?.click()}>📎 Attach</button>
+          <select aria-label="Model" title="Model for the next request" value={model} disabled={busy} onChange={(e) => pickModel(e.target.value)}>
+            {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
           <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
         </div>
       </div>

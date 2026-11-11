@@ -17,6 +17,7 @@ import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
 import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTracks';
+import { listSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths } from './skills';
 import { lfsReady } from './lfs';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
@@ -230,6 +231,49 @@ async function main() {
       catch (e) { warning = `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
       res.json({ ok: true, ...(warning ? { warning } : {}) });
     });
+  });
+
+  // Skills: <project>/.studio/skills/<name>/SKILL.md + .studio/skills.json. Same held change + commit as assets.
+  const skillChange = async (res: express.Response, ctx: ProjectContext, action: string, name: string, fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    await assetChange(res, ctx, async () => {
+      const r = await fn();
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      broadcast({ type: 'skills-changed' });
+      let warning: string | undefined;
+      try { await commitPaths(repoDir, skillPaths(ctx.dir), `studio: skill ${action} ${name}`); }
+      catch (e) { warning = `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
+      res.json({ ok: true, ...(warning ? { warning } : {}) });
+    });
+  };
+  app.get('/api/skills', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try { res.json(await listSkills(ctx.dir)); } catch (e) { assetError(res, e); }
+  });
+  app.get('/api/skills/:name', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try {
+      const content = await readSkill(ctx.dir, req.params.name);
+      if (content === null) res.status(404).json({ error: 'Skill not found.' }); else res.json({ name: req.params.name, content });
+    } catch (e) { assetError(res, e); }
+  });
+  app.post('/api/skills', express.json({ limit: '256kb' }), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const name = req.body?.name;
+    await skillChange(res, ctx, 'add', String(name), () => addSkill(ctx.dir, name, req.body?.content, req.body?.overwrite === true));
+  });
+  app.post('/api/skills/:name/enabled', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const on = req.body?.enabled === true;
+    await skillChange(res, ctx, on ? 'enable' : 'disable', req.params.name, () => setEnabled(ctx.dir, req.params.name, on));
+  });
+  app.post('/api/skills/:name/delete', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await skillChange(res, ctx, 'delete', req.params.name, () => deleteSkill(ctx.dir, req.params.name));
   });
 
   app.post('/api/render', express.json(), async (req, res) => {

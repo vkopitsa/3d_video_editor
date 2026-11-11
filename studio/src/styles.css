@@ -183,3 +183,9 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .tl-handle.l { left: 0; } .tl-handle.r { right: 0; }
 .tl-sel { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .tl-sel input[type=range] { width: 90px; }
+
+.skills-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-height: 240px; overflow: auto; }
+.skills-panel input:not([type]), .skills-panel textarea { background: #0e0f11; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
+.skills-panel textarea { min-height: 80px; resize: vertical; }
+.skills-panel .row { display: flex; gap: 6px; justify-content: space-between; }
+.skill-row { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
