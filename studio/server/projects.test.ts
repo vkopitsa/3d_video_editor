@@ -105,6 +105,22 @@ describe('createProject', () => {
     expect(walk(templateDir).map((f) => readFileSync(f, 'utf8'))).toEqual(before);
   });
 
+  it('refuses names already used by a workspace package or folder, or an installed package', async () => {
+    writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ workspaces: ['packages/*', 'projects/*', 'studio'] }));
+    mkdirSync(path.join(repo, 'studio'));
+    writeFileSync(path.join(repo, 'studio/package.json'), JSON.stringify({ name: '@studio/app' }));
+    mkdirSync(path.join(repo, 'packages/lib'), { recursive: true });
+    writeFileSync(path.join(repo, 'packages/lib/package.json'), JSON.stringify({ name: 'mylib' }));
+    mkdirSync(path.join(repo, 'node_modules/react'), { recursive: true });
+    let installs = 0;
+    for (const name of ['studio', 'mylib', 'react']) {
+      expect(await make(name, async () => { installs++; })).toEqual({ ok: false, error: expect.stringMatching(new RegExp(`"${name}" is already used by a package`)) });
+      expect(existsSync(path.join(repo, 'projects', name))).toBe(false);
+    }
+    expect(installs).toBe(0);
+    expect((await make('fresh-name')).ok).toBe(true);
+  });
+
   it('removes the folder and reports the error when install fails', async () => {
     const r = await make('bridge-demo', async () => { throw new Error('npm exploded'); });
     expect(r).toEqual({ ok: false, error: expect.stringContaining('npm exploded') });

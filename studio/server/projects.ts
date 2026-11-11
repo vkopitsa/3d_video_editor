@@ -57,6 +57,40 @@ async function copyTemplate(src: string, dest: string, vars: Record<string, stri
   }
 }
 
+/** Package names of the root's npm workspaces plus single-folder workspace paths (e.g. `studio`, usable with `-w`). */
+async function workspaceNames(repoDir: string): Promise<Set<string>> {
+  const names = new Set<string>();
+  let patterns: unknown;
+  try { patterns = JSON.parse(await readFile(path.join(repoDir, 'package.json'), 'utf8')).workspaces; } catch { return names; }
+  if (!Array.isArray(patterns)) return names;
+  for (const p of patterns) {
+    if (typeof p !== 'string') continue;
+    let dirs = [p];
+    if (p.endsWith('/*')) {
+      const base = p.slice(0, -2);
+      dirs = (await readdir(path.join(repoDir, base), { withFileTypes: true }).catch(() => []))
+        .filter((e) => e.isDirectory()).map((e) => `${base}/${e.name}`);
+    } else names.add(p);
+    for (const d of dirs) {
+      try {
+        const name = JSON.parse(await readFile(path.join(repoDir, d, 'package.json'), 'utf8')).name;
+        if (typeof name === 'string') names.add(name);
+      } catch { /* not a package */ }
+    }
+  }
+  return names;
+}
+
+/**
+ * Why `name` cannot be a new workspace: it equals a workspace package name or folder, or an installed
+ * top-level `node_modules/<name>` (npm would clash on the link and `-w <name>` would be ambiguous). Else null.
+ */
+async function nameCollision(repoDir: string, name: string): Promise<string | null> {
+  const taken = (await workspaceNames(repoDir)).has(name)
+    || (await lstat(path.join(repoDir, 'node_modules', name)).then(() => true, () => false));
+  return taken ? `The name "${name}" is already used by a package in this repo. Choose another name.` : null;
+}
+
 /**
  * Creates `projects/<name>` from the template, runs `install` at the repo root (links the new workspace)
  * and commits the folder plus `package-lock.json` (no Studio-Turn trailer).
@@ -74,6 +108,8 @@ export async function createProject(o: {
   }
   const dir = path.join(o.projectsDir, o.name);
   if (await stat(dir).then(() => true, () => false)) return { ok: false, error: `Project "${o.name}" already exists.` };
+  const collision = await nameCollision(o.repoDir, o.name);
+  if (collision) return { ok: false, error: collision };
   const title = (o.title ?? '').trim() || o.name;
   const lockFile = path.join(o.repoDir, 'package-lock.json');
   const lockBefore = await readFile(lockFile, 'utf8').catch(() => null);
