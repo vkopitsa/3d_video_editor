@@ -1,10 +1,10 @@
 1
 00:00:00,000 --> 00:00:05,000
-Every step of an escalator stays flat while the whole staircase moves. How?
+Every step stays perfectly flat while the whole staircase moves. How?
 
 2
 00:00:05,200 --> 00:00:10,000
-Let's take one apart and find the trick.
+Stay for the end: one step rides a loop you never see.
 
 3
 00:00:10,200 --> 00:00:17,500
@@ -12,43 +12,43 @@ Three questions: what pulls it, what guides it, and what keeps you safe.
 
 4
 00:00:18,000 --> 00:00:23,000
-First, we peel off the side cladding.
+To find out, we peel the cladding away.
 
 5
 00:00:23,200 --> 00:00:29,000
-Underneath: the truss, a steel frame spanning two floors.
+Underneath is the truss: a steel frame spanning two floors.
 
 6
 00:00:29,200 --> 00:00:35,000
-It holds the steps, the machinery, and every passenger.
+It carries the steps, the machinery, and every passenger.
 
 7
 00:00:35,200 --> 00:00:39,500
-Everything else hides inside it.
+Everything else hides inside it. Let's go in.
 
 8
 00:00:40,000 --> 00:00:44,500
-Part one: the step. Our first suspect.
+Part one: the step. Suspect number one.
 
 9
 00:00:45,000 --> 00:00:50,000
-The tread is grooved, so your shoes grip.
+The tread is grooved so shoes grip. Remember the grooves.
 
 10
 00:00:50,200 --> 00:00:54,000
-The riser is grooved too.
+The riser is grooved too, and it's no accident.
 
 11
 00:00:54,200 --> 00:00:57,500
-Now look at the wheels.
+Now, the wheels.
 
 12
 00:00:57,700 --> 00:01:00,000
-Front wheels driven, rear wheels free.
+Front and rear wheels ride separate paths.
 
 13
 00:01:00,200 --> 00:01:05,000
-Yellow edging shows where each step ends. Never stand on a joint.
+Yellow edging marks each step's end. Never stand on a joint.
 
 14
 00:01:05,200 --> 00:01:07,800
@@ -60,19 +60,19 @@ Two traction chains, one on each side of the steps.
 
 16
 00:01:14,200 --> 00:01:20,000
-Between them, an axle carries every single step.
+An axle between them carries every single step.
 
 17
 00:01:20,200 --> 00:01:26,000
-Closed loops: steps climb on top, then ride back beneath.
+Each chain is a closed loop: steps climb on top, then ride back beneath.
 
 18
 00:01:26,200 --> 00:01:31,800
-But the chain only pulls. It can't keep a step level.
+But a chain only pulls. It can't keep a step level.
 
 19
 00:01:32,500 --> 00:01:37,000
-That is the job of the tracks.
+Keeping it level is the job of the tracks.
 
 20
 00:01:37,200 --> 00:01:43,000
@@ -80,7 +80,7 @@ Blue guides the front wheels. Green guides the rear.
 
 21
 00:01:43,200 --> 00:01:49,000
-On flat sections, the two tracks run side by side.
+On flat sections, both tracks run side by side.
 
 22
 00:01:49,200 --> 00:01:56,000
@@ -88,7 +88,7 @@ On the incline, the rear track drops below the front one.
 
 23
 00:01:56,200 --> 00:02:04,500
-That's the trick: each step stays level, and together they form a staircase.
+So each step stays level, and together they form a staircase.
 
 24
 00:02:05,000 --> 00:02:10,000
@@ -100,7 +100,7 @@ A fast motor with little force.
 
 26
 00:02:14,200 --> 00:02:19,000
-Its brake stops the escalator if power fails.
+Its brake stops everything if power fails.
 
 27
 00:02:19,200 --> 00:02:25,000
@@ -116,15 +116,15 @@ Sprockets on the main shaft grip the traction chains and haul the steps around.
 
 30
 00:02:40,000 --> 00:02:45,000
-At the bottom, a second pair of sprockets turns the chains.
+Now the bottom: a second pair of sprockets turns the chains.
 
 31
 00:02:45,200 --> 00:02:51,000
-This is the tension station. Its shaft can slide.
+This is the tension station, and its shaft can slide.
 
 32
 00:02:51,200 --> 00:02:57,500
-Springs pull it back, keeping the chains tight, never slack.
+Springs pull it back, so the chains stay tight, never slack.
 
 33
 00:02:58,000 --> 00:03:03,000
@@ -132,7 +132,7 @@ Now what you hold: the handrail, a rubber loop.
 
 34
 00:03:03,200 --> 00:03:08,000
-It must match the steps' speed exactly.
+It must match the steps exactly, or you lose balance.
 
 35
 00:03:08,200 --> 00:03:13,000
@@ -148,11 +148,11 @@ Question three: safety. Start with the comb plates.
 
 38
 00:03:25,200 --> 00:03:30,000
-Their teeth mesh with the grooves in each step.
+Remember the grooves? Their teeth mesh right into them.
 
 39
 00:03:30,200 --> 00:03:35,500
-They lift steps from under your feet and keep shoes out of the gap.
+Steps lift from under your feet, and shoes stay out of the gap.
 
 40
 00:03:36,000 --> 00:03:42,000
@@ -168,7 +168,7 @@ They steer your feet away from the side gap.
 
 43
 00:03:52,000 --> 00:03:57,000
-Now the finale: ride one step through a full loop.
+Now the payoff: ride one step through a full loop.
 
 44
 00:03:57,200 --> 00:04:03,000
@@ -212,4 +212,4 @@ Same principle: chain, sprockets, tracks.
 
 54
 00:04:56,200 --> 00:05:00,000
-Next time you ride, look down.
+Next time you ride, look down. The trick is under your feet.

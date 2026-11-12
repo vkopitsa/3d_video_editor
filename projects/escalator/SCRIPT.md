@@ -1,0 +1,51 @@
+# Escalator video: rewrite notes
+
+Narration lives in `public/captions/en.srt` and `uk.srt`. These are the recording scripts, and they have the same 54 cues and timings as before. Animation timing, camera keys and highlight windows are unchanged.
+
+## Topic and value
+- **Value:** teach. A familiar object has a hidden mechanism that is easy to see once it's opened up.
+- **Emotion:** awe, from a "never-seen" view. The step that goes upside down underneath you.
+- **Pitch:** "Why escalator steps never tilt, and where they go when you can't see them."
+
+## Packaging (to be tested)
+Titles:
+1. Why Escalator Steps Never Tilt
+2. The Escalator Trick Hiding Under Your Feet
+3. Where Does an Escalator Step Go?
+
+Thumbnail concepts (different focal points):
+1. **Novelty:** one step upside down beneath the working run, with a yellow arrow and the text "UPSIDE DOWN?".
+2. **Moment:** cutaway of the truss with the blue and green tracks splitting on the incline, and a foot above it.
+3. **Scale:** the whole exposed truss from the side, with a single highlighted step.
+
+## Hook (0-40 s, must work muted)
+- 0-5 s: the question, with the first shot matching the thumbnail (a flat step on a moving staircase). Suggested on-screen text: "Why don't the steps tilt?"
+- 5-10 s: plot promise and teaser for the end ("one step rides a loop you never see").
+- 10-17 s: three questions as an open loop (pulls / guides / keeps you safe).
+- 18-40 s: the cladding peels off and the truss is revealed. This is the first payoff of the packaging.
+- Do not open with a greeting or a subscribe ask.
+
+## Structure (setup / tension / payoff)
+| Cycle | Time | Setup | Tension | Payoff |
+|---|---|---|---|---|
+| Outer | 0-300 s | How can steps stay flat while the staircase moves? | Three questions | Step loop at 232 s |
+| 1. What pulls it | 40-92 s | Step, wheels, chains | A chain only pulls and can't keep a step level | The tracks lead into cycle 2 |
+| 2. What guides it | 92-125 s | Two tracks, two wheel sets | Rear track drops on the incline | The trick: level steps become a staircase |
+| 3. Drive and tension | 125-200 s | Motor, gearbox, shaft, springs | Force and speed trade-offs, handrail sync | Steps and handrail move as one |
+| 4. Safety | 200-232 s | Comb plates | "Remember the grooves?" | The grooves from 45 s pay off here (open loop closed) |
+| Final payoff | 232-256 s | Ride one step | Wrap around the top | Upside down under the run, then flip at the bottom |
+| Epilogue | 256-300 s | Cousins | Same principle in new shapes | "Look down" ending, answered but open |
+
+Planted and paid off: the grooves are mentioned at 45 s and again at the comb plate (205 s). The two tracks are introduced at 92 s and the loop at 232 s ties everything together.
+
+## Next video hook
+Pick ONE specific follow-up (for example "How escalators stop safely") and put it in the end card.
+
+## Editing and sound notes (not done, timing is locked)
+- If visual variety is wanted, use the highlight windows and add on-screen text per scene.
+- Voice clips in `audio-tracks.json` still point to the previous generated narration and no longer match the text. Replace them with your own recordings per cue.
+- `add-sfx` can add accents (comb plate click, emergency stop) once the voice is placed.
+
+## Recording tips
+- Read each cue inside its window. The tightest ones are cue 2 (4.8 s) and cue 34 (4.8 s).
+- Pause briefly at the "..." between cues 44 and 45.
