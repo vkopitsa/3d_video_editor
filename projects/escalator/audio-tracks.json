@@ -6,7 +6,16 @@
       "name": "Audio 1",
       "muted": false,
       "volume": 1,
-      "clips": []
+      "clips": [
+        {
+          "id": "clip-mwd8azt80wtq",
+          "src": "audio/mixkit-big-crowd-laughing-460.wav",
+          "from": 1079,
+          "trimStart": 0,
+          "duration": 223,
+          "volume": 1
+        }
+      ]
     }
   ]
 }
