@@ -4,7 +4,7 @@
     {
       "id": "voice-en",
       "name": "Voice (en)",
-      "muted": false,
+      "muted": true,
       "volume": 1,
       "clips": [
         {
