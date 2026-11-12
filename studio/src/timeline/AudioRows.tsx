@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AudioClip, AudioTrack, AudioTracksData } from '@studio/contract';
 import { endAssetDrag, isAssetDrag, readAssetDrag } from '../assets/assetsApi';
 import { AutomationLane } from './AutomationLane';
-import { addClip, makeClip, moveClip, patchClip, trimLeft, trimRight, updateTrack } from './audioModel';
+import { addClip, addTrack, makeClip, moveClip, patchClip, trimLeft, trimRight, updateTrack } from './audioModel';
 import { drawPeaks, knownDuration, loadPeaks } from './waveform';
 
 const DRAG_PX = 4;
-const ROW_H = 40;
+const ROW_H = 56;
+const WAVE_H = 38; // below the name label
 const baseName = (p: string) => p.split('/').pop() ?? p;
 
 const Wave: React.FC<{ clip: AudioClip; fps: number; widthPx: number }> = ({ clip, fps, widthPx }) => {
@@ -19,7 +20,7 @@ const Wave: React.FC<{ clip: AudioClip; fps: number; widthPx: number }> = ({ cli
     return () => { live = false; };
   }, [clip.src, clip.trimStart, clip.duration, fps, widthPx]);
   // The bitmap is capped (browsers limit canvas size); CSS stretches it to the clip.
-  return <canvas ref={ref} className="tl-wave" width={Math.min(4000, Math.max(1, Math.round(widthPx)))} height={ROW_H} />;
+  return <canvas ref={ref} className="tl-wave" width={Math.min(4000, Math.max(1, Math.round(widthPx)))} height={WAVE_H} />;
 };
 
 type Props = {
@@ -33,9 +34,18 @@ type Props = {
   rangeLane: string | null; onRangeDone(): void;
 };
 
+/** Adds the asset `src` as a clip on track `trackId` at frame `at`; returns the new clip id (null if no room). */
+export async function addAssetClip(latest: Props['latest'], set: Props['set'], trackId: string, src: string, at: number, fps: number, totalFrames: number): Promise<string | null> {
+  const { duration } = await loadPeaks(src);
+  const clip = makeClip(src, at, duration * fps, totalFrames);
+  if (clip) set(addClip(latest.current, trackId, clip));
+  return clip?.id ?? null;
+}
+
 /** One row per audio track, with draggable/trimmable clips and asset drops. */
 export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames, pps, timeAt, selected, onSelect, onError, rangeLane, onRangeDone }) => {
   const [dragId, setDragId] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null); // track id, or 'new'
   const frameAt = (clientX: number) => Math.round(timeAt(clientX) * fps);
   const xf = (frames: number) => (frames / fps) * pps;
 
@@ -74,27 +84,40 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
     window.addEventListener('pointerup', up);
   };
 
-  const onDrop = async (e: React.DragEvent, t: AudioTrack) => {
+  // One drop target for all lanes: a lane gets the clip where it is dropped; anywhere else adds a track.
+  const laneOf = (e: React.DragEvent) => (e.target as Element).closest?.('[data-track-id]')?.getAttribute('data-track-id') ?? 'new';
+  const onDragOver = (e: React.DragEvent) => {
+    if (!isAssetDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    const lane = laneOf(e);
+    if (lane !== dropOn) setDropOn(lane);
+  };
+  const onDrop = async (e: React.DragEvent) => {
     const src = readAssetDrag(e.dataTransfer);
+    setDropOn(null);
     if (!src) return;
     e.preventDefault();
     endAssetDrag();
+    let trackId = laneOf(e);
     const at = frameAt(e.clientX);
     try {
-      const { duration } = await loadPeaks(src);
-      const clip = makeClip(src, at, duration * fps, totalFrames);
-      if (clip) set(addClip(latest.current, t.id, clip));
-      onSelect(clip?.id ?? null);
-    } catch (err) { onError(`Could not add ${baseName(src)}: ${err instanceof Error ? err.message : String(err)}`); }
+      await loadPeaks(src); // decode first, so a bad file leaves no empty track behind
+      if (trackId === 'new') {
+        const next = addTrack(latest.current);
+        trackId = next.tracks[next.tracks.length - 1].id;
+        set(next, false);
+      }
+      onSelect(await addAssetClip(latest, set, trackId, src, at, fps, totalFrames));
+    }
+    catch (err) { onError(`Could not add ${baseName(src)}: ${err instanceof Error ? err.message : String(err)}`); }
   };
 
   return (
-    <>
+    <div className="tl-audio" onDragEnter={onDragOver} onDragOver={onDragOver} onDrop={(e) => void onDrop(e)}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null); }}>
       {data.tracks.map((t) => (
-        <div key={t.id} className={`tl-row audio${t.muted ? ' muted' : ''}`} data-track-id={t.id}
-          onDragEnter={(e) => { if (isAssetDrag(e.dataTransfer)) e.preventDefault(); }}
-          onDragOver={(e) => { if (isAssetDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
-          onDrop={(e) => void onDrop(e, t)}
+        <div key={t.id} className={`tl-row audio${t.muted ? ' muted' : ''}${dropOn === t.id ? ' drop' : ''}`} data-track-id={t.id}
           onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
           {t.clips.map((c) => (
             <div key={c.id} className={`tl-aclip${selected === c.id ? ' selected' : ''}${dragId === c.id ? ' dragging' : ''}`}
@@ -113,6 +136,7 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
             onChange={(pts, commit) => set(updateTrack(latest.current, t.id, { volumeKeys: pts.length ? pts.map((p) => ({ frame: p.frame, volume: p.value })) : undefined }), commit)} />
         </div>
       ))}
-    </>
+      <div className={`tl-row audio-new${dropOn === 'new' ? ' drop' : ''}`}>Drop audio here to add a track</div>
+    </div>
   );
 };

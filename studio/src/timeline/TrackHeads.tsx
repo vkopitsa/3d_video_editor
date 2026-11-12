@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AudioTrack, CameraParam } from '@studio/contract';
 import { CAMERA_LANES } from './automationModel';
+import { endAssetDrag, isAssetDrag, readAssetDrag } from '../assets/assetsApi';
 
 /** Eye toggle (editor-only visibility) for the scenes and subtitles rows. */
 export const EyeHead: React.FC<{ label: string; className: string; hidden: boolean; onToggle(): void }> = ({ label, className, hidden, onToggle }) => (
@@ -16,8 +17,13 @@ export const AudioHead: React.FC<{
   onDelete(): void;
   rangeArmed: boolean;
   onRange(): void;
-}> = ({ track, onChange, onDelete, rangeArmed, onRange }) => (
-  <div className="tl-head audio">
+  /** An asset dropped on the header (added at the playhead). */
+  onAssetDrop(src: string): void;
+}> = ({ track, onChange, onDelete, rangeArmed, onRange, onAssetDrop }) => (
+  <div className="tl-head audio" title="Drop an audio asset here to add it at the playhead"
+    onDragEnter={(e) => { if (isAssetDrag(e.dataTransfer)) e.preventDefault(); }}
+    onDragOver={(e) => { if (isAssetDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+    onDrop={(e) => { const src = readAssetDrag(e.dataTransfer); if (!src) return; e.preventDefault(); endAssetDrag(); onAssetDrop(src); }}>
     <button type="button" className="tl-icon" aria-label={`${track.muted ? 'Unmute' : 'Mute'} ${track.name}`} aria-pressed={track.muted} onClick={() => onChange({ muted: !track.muted })}>{track.muted ? '🔇' : '🔊'}</button>
     <input className="tl-head-name" aria-label="Track name" defaultValue={track.name} key={track.name}
       onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== track.name) onChange({ name: v }); else e.target.value = track.name; }}

@@ -5,7 +5,7 @@ import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
 import { cameraParamPoints, parseSrt, type CameraParam, type Cue } from '@studio/contract';
-import { AudioRows } from './AudioRows';
+import { AudioRows, addAssetClip } from './AudioRows';
 import { AudioHead, CameraHead, EyeHead } from './TrackHeads';
 import { AutomationLane } from './AutomationLane';
 import { CAMERA_LANES } from './automationModel';
@@ -213,6 +213,10 @@ export const Timeline: React.FC = () => {
         {audio.data.tracks.map((t) => (
           <AudioHead key={t.id} track={t} rangeArmed={rangeLane === t.id} onRange={() => setRangeLane((r) => (r === t.id ? null : t.id))}
             onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
+            onAssetDrop={(src) => {
+              addAssetClip(audio.latest, audio.set, t.id, src, Math.round(p.time * m.fps), m.fps, m.durationInFrames)
+                .then(setSelected, (err) => setAudioError(`Could not add ${src}: ${err instanceof Error ? err.message : String(err)}`));
+            }}
             onDelete={() => {
               if (t.clips.length && !window.confirm(`Delete "${t.name}" and its ${t.clips.length} clip(s)?`)) return;
               if (sel && t.clips.some((c) => c.id === sel.clip.id)) setSelected(null);

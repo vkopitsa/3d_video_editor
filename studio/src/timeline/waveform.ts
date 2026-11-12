@@ -41,19 +41,19 @@ async function decode(src: string): Promise<Peaks> {
   return { duration: buf.duration, perSecond: PER_SECOND, peaks };
 }
 
-/** Draws the part [startSec, startSec+lenSec) of the peaks as mirrored bars. */
+/** Draws the part [startSec, startSec+lenSec) of the peaks as bars rising from the bottom. */
 export function drawPeaks(canvas: HTMLCanvasElement, pk: Peaks, startSec: number, lenSec: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillStyle = '#2f9bff';
   for (let x = 0; x < w; x++) {
     const a = Math.floor((startSec + (x / w) * lenSec) * pk.perSecond);
     const b = Math.max(a + 1, Math.floor((startSec + ((x + 1) / w) * lenSec) * pk.perSecond));
     let m = 0;
     for (let i = a; i < b && i < pk.peaks.length; i++) if (pk.peaks[i] > m) m = pk.peaks[i];
     const bar = Math.max(1, m * h);
-    ctx.fillRect(x, (h - bar) / 2, 1, bar);
+    ctx.fillRect(x, h - bar, 1, bar);
   }
 }
