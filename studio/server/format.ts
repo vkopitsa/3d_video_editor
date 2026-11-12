@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { validateManifest, validateSize, type StudioManifest } from '@studio/contract';
+import { validateManifest, type StudioManifest } from '@studio/contract/src/manifest';
+import { validateSize } from '@studio/contract/src/format';
 
 /** Sets width/height in <projectDir>/studio.json, preserving every other field. studio.json is read as data only. */
 export async function setProjectFormat(projectDir: string, width: unknown, height: unknown): Promise<{ ok: true; width: number; height: number } | { ok: false; error: string }> {
