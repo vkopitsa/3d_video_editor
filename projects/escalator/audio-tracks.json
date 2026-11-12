@@ -1,4 +1,12 @@
 {
   "version": 1,
-  "tracks": []
+  "tracks": [
+    {
+      "id": "track-mwd7ts200xrd",
+      "name": "Audio 1",
+      "muted": false,
+      "volume": 1,
+      "clips": []
+    }
+  ]
 }
