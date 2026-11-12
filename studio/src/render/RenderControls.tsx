@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { usePlayer } from '../preview/usePlayer';
 import { etaText, useRender } from './useRender';
 
-/** Render / Final still buttons plus progress, result and error panels (preview toolbar). */
+/** Render progress, result and error panels (preview toolbar). Render actions live in the Render menu. */
 export const RenderControls: React.FC = () => {
   const r = useRender();
-  const p = usePlayer();
-  const [frames, setFrames] = useState('');
   const [, tick] = useState(0);
   useEffect(() => {
     if (r.running !== 'render') return;
@@ -15,18 +12,11 @@ export const RenderControls: React.FC = () => {
   }, [r.running]);
 
   const pct = r.total ? Math.floor((r.done / r.total) * 100) : 0;
-  const framesOk = frames === '' || /^\d+-\d+$/.test(frames);
+  if (!r.running && !r.outputPath && !r.notice && !r.error) return null;
   return (
     <div className="render-controls">
       <div className="render-row">
-        <button disabled={r.running !== null} onClick={() => r.finalStill(p.frame)} title="Render this frame at final quality on the GPU">
-          {r.running === 'still' ? 'Rendering still…' : 'Final still'}
-        </button>
-        <input
-          className="render-frames" placeholder="frames a-b (all)" value={frames} onChange={(e) => setFrames(e.target.value.trim())}
-          aria-label="Frame range" aria-invalid={!framesOk} disabled={r.running !== null}
-        />
-        <button className="on" disabled={r.running !== null || !framesOk} onClick={() => r.startRender(frames || undefined)}>Render</button>
+        {r.running === 'still' && <span className="render-pct">Rendering still…</span>}
         {r.running === 'render' && (
           <>
             <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
