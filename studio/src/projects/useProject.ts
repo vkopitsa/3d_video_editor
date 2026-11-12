@@ -87,6 +87,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const m = JSON.parse(ev.data);
         switch (m.type) {
           case 'project-changed': setWorking(false); setRendering(false); setExporting(false); changed(m.name ?? null); break;
+          case 'files-changed': window.dispatchEvent(new Event(PROJECT_CHANGED)); break;
           case 'state': setWorking(!!m.working); break;
           case 'busy': setWorking(!!m.working); break;
           case 'text': case 'tool': case 'approval': setWorking(true); break;

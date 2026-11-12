@@ -6,7 +6,7 @@ import type { ExportManager } from './export';
 import { readManifestFile } from './projectFiles';
 import { PROJECT_NAME, anyLiveRenderLock } from './projects';
 
-export type ProjectContext = { name: string; dir: string; session: Session; render: RenderManager; export?: ExportManager };
+export type ProjectContext = { name: string; dir: string; session: Session; render: RenderManager; export?: ExportManager; watcher?: { close(): void } };
 
 export type HostDeps = {
   repoDir: string;

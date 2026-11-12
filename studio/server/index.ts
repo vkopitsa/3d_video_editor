@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
 import { setProjectFormat } from './format';
 import { setProjectCamera } from './camera';
+import { watchProject } from './projectWatcher';
 import { addLanguage, getCaptions, readCaption, removeLanguage, setCaptionSettings, writeCaption, MAX_CAPTION_BYTES } from './captions';
 import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
@@ -116,9 +117,11 @@ async function main() {
         send: broadcast,
         externalBusy: () => render.busyReason() ?? exporter.busyReason() ?? host.externalBusy(),
       });
-      return { name: path.basename(dir), dir, session, render, export: exporter };
+      const watcher = watchProject({ dir, onChange: (paths) => broadcast({ type: 'files-changed', paths }) });
+      return { name: path.basename(dir), dir, session, render, export: exporter, watcher };
     },
     async disposeContext(c) {
+      c.watcher?.close();
       await c.session.handle({ type: 'cancel' }).catch(() => {});
       c.export?.cancel();
       await c.render.dispose();

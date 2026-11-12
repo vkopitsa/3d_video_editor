@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EMPTY_AUDIO_TRACKS, type AudioTracksData } from '@studio/contract';
 import { api } from '../session';
+import { PROJECT_CHANGED } from '../manifest';
 
 const DEBOUNCE_MS = 400;
 
@@ -26,6 +27,12 @@ export function useAudioTracks() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // Files changed on disk (agent turn, undo, hand edit): re-read unless an edit of ours is pending or being saved.
+  useEffect(() => {
+    const on = () => { if (!timer.current && !inflight.current) void load(); };
+    window.addEventListener(PROJECT_CHANGED, on);
+    return () => window.removeEventListener(PROJECT_CHANGED, on);
+  }, [load]);
 
   const flush = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
