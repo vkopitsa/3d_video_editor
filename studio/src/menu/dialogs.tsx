@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../session';
 import { parseFrameRange, projectNameError } from './menuModel';
-import { FORMAT_PRESETS, formatOf, validateSize } from '@studio/contract';
+import { FORMAT_PRESETS, formatOf, validateSize, validateCamera, CAMERA_LIMITS, type CameraSettings } from '@studio/contract';
 import { PROJECT_CHANGED, useManifest } from '../manifest';
 import type { Result } from '../projects/useProject';
 
@@ -151,6 +151,54 @@ export const FormatDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
         <div className="dialog-buttons">
           <button type="button" onClick={onClose} disabled={saving}>{free ? 'Cancel' : 'Close'}</button>
           {free && <button type="button" className="on" disabled={!!err || saving} onClick={() => void save(Number(w), Number(h))}>Apply</button>}
+        </div>
+      </div>
+    </Dialog>
+  );
+};
+
+const Slider: React.FC<{ label: string; value: number; min: number; max: number; step: number; disabled?: boolean; onChange(v: number): void }> = ({ label, value, min, max, step, disabled, onChange }) => (
+  <label className="camera-row">
+    <span>{label}</span>
+    <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
+    <input type="number" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
+  </label>
+);
+
+export const CameraDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
+  const m = useManifest();
+  const [distance, setDistance] = useState(m.camera?.distance ?? 1);
+  const [auto, setAuto] = useState(m.camera?.fov === undefined);
+  const [fov, setFov] = useState(m.camera?.fov ?? 38);
+  const [heightOffset, setHeightOffset] = useState(m.camera?.heightOffset ?? 0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const camera: CameraSettings = { distance, ...(auto ? {} : { fov }), heightOffset };
+  const err = validateCamera(camera);
+  const save = async (body: CameraSettings | null) => {
+    setSaving(true); setError(null);
+    try {
+      const r = await api('/api/camera', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ camera: body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? 'Could not change the camera.'); setSaving(false); return; }
+      window.dispatchEvent(new Event(PROJECT_CHANGED));
+      onClose();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setSaving(false); }
+  };
+  const L = CAMERA_LIMITS;
+  return (
+    <Dialog title="Camera" onClose={onClose} locked={saving}>
+      <div className="dialog-form">
+        <Slider label="Distance (×)" value={distance} min={L.distance[0]} max={L.distance[1]} step={0.05} disabled={saving} onChange={setDistance} />
+        <Slider label="Field of view (°)" value={fov} min={L.fov[0]} max={L.fov[1]} step={1} disabled={saving || auto} onChange={setFov} />
+        <label className="camera-auto"><input type="checkbox" checked={auto} disabled={saving} onChange={(e) => setAuto(e.target.checked)} /> Auto (project default field of view)</label>
+        <Slider label="Height offset" value={heightOffset} min={L.heightOffset[0]} max={L.heightOffset[1]} step={0.1} disabled={saving} onChange={setHeightOffset} />
+        <div className={`dialog-hint ${err ? 'bad' : ''}`}>{err ?? (m.height > m.width ? 'Tip: for 9:16 try distance 1.6.' : 'Distance 1 and auto field of view keep the original framing.')}</div>
+        {error && <div className="dialog-error">{error}</div>}
+        <div className="dialog-buttons">
+          <button type="button" disabled={saving} onClick={() => void save(null)}>Reset</button>
+          <button type="button" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="on" disabled={!!err || saving} onClick={() => void save(camera)}>Apply</button>
         </div>
       </div>
     </Dialog>

@@ -48,6 +48,7 @@ export function menuModel(s: MenuState): Menu[] {
       items: [
         { id: 'undo-last', label: 'Undo last Claude change', ...gate(none, busy) },
         { id: 'format', label: 'Video format…', ...gate(none, busy) },
+        { id: 'camera', label: 'Camera…', ...gate(none, busy) },
         { id: 'captions', label: 'Captions…', ...gate(none, busy) },
         { id: 'mcp', label: 'MCP Servers…', ...gate(none, busy) },
       ],

@@ -195,6 +195,8 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .format-icon { display: block; box-sizing: border-box; border: 2px solid currentColor; border-radius: 2px; }
 .format-icon.free { width: 22px; height: 16px; border-style: dashed; }
 .format-free { display: flex; gap: 10px; } .format-free label { flex: 1; }
+.camera-row { display: grid; grid-template-columns: 130px 1fr 70px; gap: 10px; align-items: center; }
+.camera-auto { display: flex; gap: 6px; align-items: center; font-size: 12px; }
 .captions-dialog { width: 760px; max-height: calc(100vh - 48px); }
 .captions-dialog .dialog-form { overflow: auto; min-height: 0; }
 .cap-bar { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
