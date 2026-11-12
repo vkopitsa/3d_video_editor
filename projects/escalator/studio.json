@@ -438,5 +438,13 @@
       "label": "Ceiling lights",
       "group": "Station"
     }
-  ]
+  ],
+  "camera": {
+    "keys": [
+      {
+        "frame": 533,
+        "distance": 2.417
+      }
+    ]
+  }
 }
