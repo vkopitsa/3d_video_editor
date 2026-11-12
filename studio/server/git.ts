@@ -89,8 +89,12 @@ export class GitUndo {
    * everything in scope is already committed, so no user work is destroyed. (A hard reset is avoided
    * because dirty files outside scope could be lost.)
    */
-  async revertTo(commit: string): Promise<{ ok: true; reverted: string[] } | { ok: false; conflict: string[] } | { ok: false; alreadyUndone: true }> {
+  async revertTo(commit: string): Promise<{ ok: true; reverted: string[] } | { ok: false; conflict: string[] } | { ok: false; alreadyUndone: true } | { ok: false; notUndoable: true }> {
     const target = (await this.git('rev-parse', commit)).trim();
+    // Only Studio-Turn commits that touch this project's folder may be undone.
+    const meta = await this.git('show', '-s', '--format=%(trailers:key=Studio-Turn,valueonly)', target);
+    const touched = await this.git('diff-tree', '--no-commit-id', '--name-only', '-r', target, '--', this.scopeDir);
+    if (!meta.trim() || !touched.trim()) return { ok: false, notUndoable: true };
     // Never revert a revert: refuse when a later commit already reverted this one.
     const prior = await this.git('log', '--fixed-strings', `--grep=This reverts commit ${target}`, '--format=%H', `${target}..HEAD`);
     if (prior.trim()) return { ok: false, alreadyUndone: true };

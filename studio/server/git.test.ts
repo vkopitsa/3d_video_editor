@@ -50,6 +50,19 @@ describe('GitUndo', () => {
     expect(readFileSync(path.join(repo, 'other/x.txt'), 'utf8')).toBe('x\n');
   });
 
+  it('revertTo refuses non-turn commits and other projects', async () => {
+    const g = make();
+    writeFileSync(path.join(repo, 'proj/b.txt'), 'A\n');
+    git('add', '.');
+    git('commit', '-qm', 'plain');
+    expect(await g.revertTo('HEAD')).toEqual({ ok: false, notUndoable: true });
+    mkdirSync(path.join(repo, 'other'));
+    writeFileSync(path.join(repo, 'other/x.txt'), 'x\n');
+    const C = (await new GitUndo(repo, path.join(repo, 'other')).commitAgentTurn('C'))!;
+    expect(await g.revertTo(C)).toEqual({ ok: false, notUndoable: true });
+    expect(readFileSync(path.join(repo, 'other/x.txt'), 'utf8')).toBe('x\n');
+  });
+
   it('lastUndoableTurn ignores turns in another project folder', async () => {
     mkdirSync(path.join(repo, 'other'));
     writeFileSync(path.join(repo, 'other/x.txt'), 'x\n');

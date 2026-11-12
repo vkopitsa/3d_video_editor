@@ -215,6 +215,7 @@ export class Session {
     const r = await this.git.revertTo(commit);
     if (r.ok) this.o.send({ type: 'notice', message: 'Went back to before that change.', reverted: r.reverted, undone: commit });
     else if ('alreadyUndone' in r) this.o.send({ type: 'error', message: 'That change was already undone.' });
+    else if ('notUndoable' in r) this.o.send({ type: 'error', message: 'That change cannot be undone here.' });
     else this.o.send({ type: 'error', message: `Could not undo: your edits conflict in ${r.conflict.join(', ')}. Nothing was changed.` });
   }
 }
