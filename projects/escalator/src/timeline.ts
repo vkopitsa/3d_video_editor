@@ -111,6 +111,23 @@ const KEYS: Key[] = [
   { s: 300, p: [3.2, 6.4, 1.4], t: [5, 1.0, 0] }, // look down onto the steps
 ];
 const ease = Easing.inOut(Easing.cubic);
+// Dolly arcs: for the long moves (keyed by segment start second) the camera position bows by this
+// offset mid-move (sin curve), so the path curves instead of running in a straight line.
+// Zero at both ends, so every key and every timing is unchanged.
+const ARC: Record<number, V3> = {
+  9: [0, 1.2, 2.5],
+  18: [0, 0.8, 2],
+  86: [0.5, 0.6, 1.5],
+  93: [0, 0.5, 1.2],
+  103: [0, 0.6, 1.5],
+  113: [0.5, 0.5, 1.5],
+  125: [0, 0.4, 1.5],
+  135: [0.5, 0.3, 1.2],
+  160: [0, 0.3, 1.2],
+  169: [0, 0.3, 1.2],
+  178: [0.5, 0.5, 1.5],
+  188: [0, 0.5, 2],
+};
 export const cameraKey = (t: number) => {
   let i = 0;
   while (i < KEYS.length - 2 && t > KEYS[i + 1].s) i++;
@@ -118,7 +135,11 @@ export const cameraKey = (t: number) => {
   const b = KEYS[i + 1];
   const u = ease(ramp(t, a.s, b.s));
   const mix = (x: V3, y: V3) => x.map((v, k) => v + (y[k] - v) * u) as V3;
-  return { p: mix(a.p, b.p), t: mix(a.t, b.t) };
+  const arc = ARC[a.s];
+  const bow = arc ? Math.sin(Math.PI * u) : 0;
+  const p = mix(a.p, b.p);
+  if (arc) for (let j = 0; j < 3; j++) p[j] += arc[j] * bow;
+  return { p, t: mix(a.t, b.t) };
 };
 
 export const camera = (t: number) => {
