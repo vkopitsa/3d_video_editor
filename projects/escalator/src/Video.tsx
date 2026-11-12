@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { MainEscalator } from "./Main";
 import { MovingWalk, Spiral, HORIZONTAL, INCLINED } from "./Others";
-import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig } from "@studio/contract";
+import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig, applyCamera, type CameraSettings } from "@studio/contract";
 import { AudioTracks } from "./AudioTracks";
 import audioTracks from "../audio-tracks.json";
 import studio from "../studio.json";
@@ -15,12 +15,16 @@ import { Lighting } from "./look/Lighting";
 import { ShadowFlags } from "./look/ShadowFlags";
 import { Post } from "./look/Post";
 
+const settings = (studio as { camera?: CameraSettings }).camera; // studio.json `camera`: distance / fov / heightOffset
+
 const CameraRig: React.FC<{ t: number }> = ({ t }) => {
   const { camera: cam, invalidate } = useThree();
   React.useLayoutEffect(() => {
-    const { p, t: tg } = camera(t);
+    const k = camera(t);
+    const { p, t: tg } = applyCamera(k.p, k.t, settings);
     cam.position.set(...p);
     cam.lookAt(...tg);
+    if (settings?.fov !== undefined && cam instanceof THREE.PerspectiveCamera) cam.fov = settings.fov;
     cam.updateProjectionMatrix();
     invalidate();
   }, [t, cam, invalidate]);
