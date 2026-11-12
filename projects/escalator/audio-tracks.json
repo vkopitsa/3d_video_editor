@@ -698,7 +698,7 @@
     {
       "id": "voice-uk",
       "name": "Voice (uk)",
-      "muted": true,
+      "muted": false,
       "volume": 1,
       "clips": []
     }
