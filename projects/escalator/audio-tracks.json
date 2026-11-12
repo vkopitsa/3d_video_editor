@@ -2,22 +2,6 @@
   "version": 1,
   "tracks": [
     {
-      "id": "track-mwd8whfw1i2a",
-      "name": "Audio 1",
-      "muted": false,
-      "volume": 1,
-      "clips": [
-        {
-          "id": "clip-mwd8x7v94lad",
-          "src": "audio/mixkit-big-crowd-laughing-460.wav",
-          "from": 0,
-          "trimStart": 0,
-          "duration": 223,
-          "volume": 1
-        }
-      ]
-    },
-    {
       "id": "track-mwd8x3ns2tu2",
       "name": "Audio 2",
       "muted": false,
