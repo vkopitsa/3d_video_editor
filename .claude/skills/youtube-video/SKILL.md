@@ -23,9 +23,11 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 - Thumbnail: one focal subject, few words, readable at phone size. Two types: **novelty** (something extreme/bizarre/impossible) or **moment** (split second before a reaction: "what happens next?").
 - Make ≥3 distinct thumbnail concepts (different composition/focal point, not just colours) and A/B test; keep testing variants of the winner.
 
-## 3. Hook (first 5-30 s; biggest drop-off is the first 5 s)
+## 3. Hook (first 5-20 s; biggest drop-off is the first 5 s; target ~70% retention overall)
 - First line matches the title; first shot matches the thumbnail (subject + colours). Pay off the packaging within 30 s: most intro shots show the promised subject.
 - **Plot promise**: state the storyline in the first 30 s and tease the end shot ("Jenga storytelling": the ending is known, the wobble is the fun).
+- By ~20 s: context + stakes/payoff + curiosity gap, then start the body (first challenge/point) no later than 20 s.
+- Match expectations, then **exceed** them: show the scale of effort in one glance (input bias).
 - Open 1+ curiosity gaps (open loop, "N steps", partly hidden thing). Give just enough context.
 - Must work **muted** (autoplay, TV): show, don't tell; text on screen.
 - Visual change every ~1.5 s early on.
@@ -47,6 +49,9 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 - Length: make it good, then long (TV viewers favour 12-20 min). Shorter videos can serve as high-CTR entry points.
 
 ## 5. Editing
+- Keep the retention curve flat: (1) **visual variety**, a new shot every 3-5 s (second angle or zoom/scale change if one camera); (2) **contrast**, cut away to a side story or different footage so one long thread never goes stale; (3) **energy cycles**, high-energy intro of each segment then lower-energy exploring, 2-4 min each, shorter early, longer late; slow/emotional parts only in the last ~20%.
+- Ending: reveal the big payoff, then end on a high note (dramatic, wholesome or funny), not a fade-out.
+- Final cut pass: watch people (ideally fans, honest friends) watch it; where they get bored or reach for their phone, rework or cut.
 - Pace matches the audience. Alternate peaks (fast cuts = energy) and valleys (holds = weight).
 - One focal point per frame (position, contrast, blur, zoom, arrow). Keep it in a consistent place across cuts.
 - Shot variety: extreme wide (scale), wide, medium, close-up, extreme close-up (detail). Camera emotion: tight = intimate, wide = isolation, slow push = tension, snap-in = urgency/humour.
