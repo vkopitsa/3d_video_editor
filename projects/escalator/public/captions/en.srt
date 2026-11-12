@@ -1,215 +1,215 @@
 1
 00:00:00,000 --> 00:00:05,000
-A staircase that moves, yet every step stays perfectly level. How?
+Every step of an escalator stays flat while the whole staircase moves. How?
 
 2
 00:00:05,200 --> 00:00:10,000
-Today we take an escalator apart to find the one trick behind it.
+Let's take one apart and find the trick.
 
 3
 00:00:10,200 --> 00:00:17,500
-Three things to find: what pulls, what guides, what keeps you safe.
+Three questions: what pulls it, what guides it, and what keeps you safe.
 
 4
 00:00:18,000 --> 00:00:23,000
-Step one: strip off the side cladding.
+First, we peel off the side cladding.
 
 5
 00:00:23,200 --> 00:00:29,000
-Underneath is the truss, a steel frame that spans two floors.
+Underneath: the truss, a steel frame spanning two floors.
 
 6
 00:00:29,200 --> 00:00:35,000
-It carries the steps, the machinery and every passenger.
+It holds the steps, the machinery, and every passenger.
 
 7
 00:00:35,200 --> 00:00:39,500
-Everything we are about to explore lives inside this frame.
+Everything else hides inside it.
 
 8
 00:00:40,000 --> 00:00:44,500
-First suspect: the step itself.
+Part one: the step. Our first suspect.
 
 9
 00:00:45,000 --> 00:00:50,000
-The tread on top is grooved, so your feet never slip.
+The tread is grooved, so your shoes grip.
 
 10
 00:00:50,200 --> 00:00:54,000
-The riser at the front is grooved too.
+The riser is grooved too.
 
 11
 00:00:54,200 --> 00:00:57,500
-Look closer: each step rides on two pairs of wheels.
+Now look at the wheels.
 
 12
 00:00:57,700 --> 00:01:00,000
-The front wheels sit on an axle tied to the chain. The rear wheels roll free.
+Front wheels driven, rear wheels free.
 
 13
 00:01:00,200 --> 00:01:05,000
-Yellow edging marks where the step ends, so you never stand on a joint.
+Yellow edging shows where each step ends. Never stand on a joint.
 
 14
 00:01:05,200 --> 00:01:07,800
-So what pulls all these steps?
+So what pulls them?
 
 15
 00:01:08,500 --> 00:01:14,000
-Two traction chains, one on each side.
+Two traction chains, one on each side of the steps.
 
 16
 00:01:14,200 --> 00:01:20,000
-Every step is fixed to an axle between them.
+Between them, an axle carries every single step.
 
 17
 00:01:20,200 --> 00:01:26,000
-The chains form a closed loop: steps rise, then travel back underneath.
+Closed loops: steps climb on top, then ride back beneath.
 
 18
 00:01:26,200 --> 00:01:31,800
-But here is the catch: the chain only pulls. It does not decide how the steps tilt.
+But the chain only pulls. It can't keep a step level.
 
 19
 00:01:32,500 --> 00:01:37,000
-That job belongs to the tracks, the rails the wheels roll along.
+That is the job of the tracks.
 
 20
 00:01:37,200 --> 00:01:43,000
-Blue is the track for the front wheels, green for the rear.
+Blue guides the front wheels. Green guides the rear.
 
 21
 00:01:43,200 --> 00:01:49,000
-On the flat parts, the two tracks run almost side by side.
+On flat sections, the two tracks run side by side.
 
 22
 00:01:49,200 --> 00:01:56,000
-On the incline, the rear track dips below the front one.
+On the incline, the rear track drops below the front one.
 
 23
 00:01:56,200 --> 00:02:04,500
-That is the trick. Every step stays level, and together they rise like a staircase.
+That's the trick: each step stays level, and together they form a staircase.
 
 24
 00:02:05,000 --> 00:02:10,000
-Mystery solved. But what moves the chains? The drive station at the top.
+Question two: what turns the chains? The drive station.
 
 25
 00:02:10,200 --> 00:02:14,000
-The electric motor spins fast, but with very little force.
+A fast motor with little force.
 
 26
 00:02:14,200 --> 00:02:19,000
-On its shaft sits a brake: if power fails, the escalator stops.
+Its brake stops the escalator if power fails.
 
 27
 00:02:19,200 --> 00:02:25,000
-The gearbox slows the motor and multiplies its force many times over.
+The gearbox slows it down and multiplies the force.
 
 28
 00:02:25,200 --> 00:02:31,000
-A drive chain passes that rotation to the main shaft.
+A drive chain carries that turn to the main shaft.
 
 29
 00:02:31,200 --> 00:02:39,500
-The main shaft's sprockets bite into the traction chains and pull the steps along.
+Sprockets on the main shaft grip the traction chains and haul the steps around.
 
 30
 00:02:40,000 --> 00:02:45,000
-At the bottom, the chains wrap around a second pair of sprockets.
+At the bottom, a second pair of sprockets turns the chains.
 
 31
 00:02:45,200 --> 00:02:51,000
-This is the tension station, and its shaft is free to slide.
+This is the tension station. Its shaft can slide.
 
 32
 00:02:51,200 --> 00:02:57,500
-Springs pull it back, so the chains stay tight and never sag.
+Springs pull it back, keeping the chains tight, never slack.
 
 33
 00:02:58,000 --> 00:03:03,000
-Now the part you actually touch: the handrail, a rubber belt in a loop.
+Now what you hold: the handrail, a rubber loop.
 
 34
 00:03:03,200 --> 00:03:08,000
-It has to match the speed of the steps exactly.
+It must match the steps' speed exactly.
 
 35
 00:03:08,200 --> 00:03:13,000
-So the same main shaft drives it, through its own chain.
+So the main shaft drives it too, by a separate chain.
 
 36
 00:03:13,200 --> 00:03:19,500
-A friction wheel and a pressure roller grip the belt and pull it along.
+A friction wheel and pressure rollers grip the belt and pull.
 
 37
 00:03:20,000 --> 00:03:25,000
-Last question: what keeps you safe? Start at the ends, with the comb plates.
+Question three: safety. Start with the comb plates.
 
 38
 00:03:25,200 --> 00:03:30,000
-Their teeth slot into the grooves of every step.
+Their teeth mesh with the grooves in each step.
 
 39
 00:03:30,200 --> 00:03:35,500
-They lift each step off your feet and stop shoes from being dragged into the gap.
+They lift steps from under your feet and keep shoes out of the gap.
 
 40
 00:03:36,000 --> 00:03:42,000
-Panic? The red emergency stop button is near each end.
+If something goes wrong, hit the red emergency stop at either end.
 
 41
 00:03:42,200 --> 00:03:47,000
-Along the sides, brushes guard the edge.
+Brushes line both sides.
 
 42
 00:03:47,200 --> 00:03:51,500
-They nudge your feet away from the gap between step and wall.
+They steer your feet away from the side gap.
 
 43
 00:03:52,000 --> 00:03:57,000
-Now put it all together and ride one step through a full revolution.
+Now the finale: ride one step through a full loop.
 
 44
 00:03:57,200 --> 00:04:03,000
-It climbs, then curls around the sprocket at the top...
+It climbs, then wraps around the top sprocket...
 
 45
 00:04:03,200 --> 00:04:09,000
-...and returns upside down, hidden beneath the working run.
+...and returns upside down beneath the working run.
 
 46
 00:04:09,200 --> 00:04:15,500
-At the bottom it turns again, and the journey starts over.
+At the bottom it flips again, and the loop restarts.
 
 47
 00:04:16,000 --> 00:04:21,000
-But the escalator has relatives.
+But escalators have cousins.
 
 48
 00:04:21,200 --> 00:04:27,500
-The horizontal moving walk: flat pallets instead of steps.
+The horizontal moving walk swaps steps for flat pallets.
 
 49
 00:04:28,000 --> 00:04:34,000
-The inclined walk climbs at up to 12 degrees.
+The inclined walk climbs up to 12 degrees.
 
 50
 00:04:34,200 --> 00:04:39,500
-Its pallets stay flat, so a cart or suitcase rolls on safely.
+Pallets stay flat, so carts and suitcases ride along.
 
 51
 00:04:40,000 --> 00:04:46,000
-The spiral escalator bends the whole idea around a center.
+The spiral escalator bends the steps around a center.
 
 52
 00:04:46,200 --> 00:04:51,500
-Wedge-shaped steps, tracks curved in plan.
+Wedge-shaped steps on curved tracks.
 
 53
 00:04:52,000 --> 00:04:56,000
-Different shapes, one principle: chain, sprockets and tracks.
+Same principle: chain, sprockets, tracks.
 
 54
 00:04:56,200 --> 00:05:00,000
-Next time you ride, look down. You now know what is moving beneath your feet.
+Next time you ride, look down.

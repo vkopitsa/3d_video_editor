@@ -22,31 +22,31 @@
   "scenes": [
     {
       "id": "intro",
-      "label": "Intro / truss",
+      "label": "Hook / truss",
       "start": 0,
       "end": 40
     },
     {
       "id": "step",
-      "label": "Step",
+      "label": "Part 1: the step",
       "start": 40,
       "end": 68
     },
     {
       "id": "chain",
-      "label": "Step chain",
+      "label": "Chains",
       "start": 68,
       "end": 92.5
     },
     {
       "id": "tracks",
-      "label": "Tracks",
+      "label": "Tracks: the trick",
       "start": 92.5,
       "end": 125
     },
     {
       "id": "drive",
-      "label": "Drive",
+      "label": "Part 2: drive",
       "start": 125,
       "end": 160
     },
@@ -58,19 +58,19 @@
     },
     {
       "id": "safety",
-      "label": "Handrail, comb, stop, brushes",
+      "label": "Part 3: handrail, comb, stop, brushes",
       "start": 178,
       "end": 232
     },
     {
       "id": "follow",
-      "label": "Follow a step",
+      "label": "Finale: follow a step",
       "start": 232,
       "end": 250
     },
     {
       "id": "others",
-      "label": "Other types",
+      "label": "Cousins: other types",
       "start": 250,
       "end": 300
     }
@@ -78,12 +78,12 @@
   "parts": [
     {
       "id": "truss-far",
-      "label": "Truss (far side)",
+      "label": "Truss, far side",
       "group": "Structure"
     },
     {
       "id": "truss-near",
-      "label": "Truss (near side)",
+      "label": "Truss, near side",
       "group": "Structure"
     },
     {
@@ -93,52 +93,52 @@
     },
     {
       "id": "cladding-far",
-      "label": "Cladding (far side)",
+      "label": "Side cladding, far",
       "group": "Structure"
     },
     {
       "id": "cladding-near",
-      "label": "Cladding (near side)",
+      "label": "Side cladding, near",
       "group": "Structure"
     },
     {
       "id": "glass-far",
-      "label": "Balustrade glass (far side)",
+      "label": "Balustrade glass, far",
       "group": "Structure"
     },
     {
       "id": "glass-near",
-      "label": "Balustrade glass (near side)",
+      "label": "Balustrade glass, near",
       "group": "Structure"
     },
     {
       "id": "lower-floor",
-      "label": "Lower floor",
+      "label": "Floor, bottom landing",
       "group": "Structure"
     },
     {
       "id": "upper-floor",
-      "label": "Upper floor",
+      "label": "Floor, top landing",
       "group": "Structure"
     },
     {
       "id": "lower-landing-plate",
-      "label": "Lower landing plate",
+      "label": "Landing plate, bottom",
       "group": "Structure"
     },
     {
       "id": "upper-landing-plate",
-      "label": "Upper landing plate",
+      "label": "Landing plate, top",
       "group": "Structure"
     },
     {
       "id": "lower-newel-cladding",
-      "label": "Lower newel cladding",
+      "label": "Newel cladding, bottom",
       "group": "Structure"
     },
     {
       "id": "upper-newel-cladding",
-      "label": "Upper newel cladding",
+      "label": "Newel cladding, top",
       "group": "Structure"
     },
     {
@@ -164,39 +164,39 @@
     },
     {
       "id": "showcase-pedestal",
-      "label": "Showcase pedestal",
+      "label": "Demo step pedestal",
       "group": "Steps"
     },
     {
       "id": "showcase-step",
-      "label": "Showcase step",
+      "label": "Demo step",
       "group": "Steps"
     },
     {
       "id": "chain-links",
-      "label": "Chain links",
+      "label": "Traction chain links",
       "group": "Chains & tracks",
       "instanced": true,
       "instanceLabel": "Chain link"
     },
     {
       "id": "main-track",
-      "label": "Main wheel track",
+      "label": "Front-wheel track (blue)",
       "group": "Chains & tracks"
     },
     {
       "id": "trailer-track",
-      "label": "Trailer wheel track",
+      "label": "Rear-wheel track (green)",
       "group": "Chains & tracks"
     },
     {
       "id": "motor",
-      "label": "Motor",
+      "label": "Electric motor",
       "group": "Drive"
     },
     {
       "id": "brake",
-      "label": "Brake",
+      "label": "Motor brake",
       "group": "Drive"
     },
     {
@@ -211,7 +211,7 @@
     },
     {
       "id": "drive-chain",
-      "label": "Drive chain",
+      "label": "Drive chain to main shaft",
       "group": "Drive"
     },
     {
@@ -221,12 +221,12 @@
     },
     {
       "id": "main-drive-sprocket",
-      "label": "Main drive sprocket",
+      "label": "Main shaft drive sprocket",
       "group": "Drive"
     },
     {
       "id": "step-sprockets",
-      "label": "Step chain sprockets",
+      "label": "Traction chain sprockets",
       "group": "Drive"
     },
     {
@@ -246,7 +246,7 @@
     },
     {
       "id": "handrail-drive-wheels",
-      "label": "Handrail drive wheels",
+      "label": "Handrail friction wheels",
       "group": "Drive"
     },
     {
@@ -256,7 +256,7 @@
     },
     {
       "id": "tension-shaft",
-      "label": "Tension shaft",
+      "label": "Sliding tension shaft",
       "group": "Tension"
     },
     {
@@ -281,12 +281,12 @@
     },
     {
       "id": "handrail-belt-far",
-      "label": "Handrail belt (far side)",
+      "label": "Handrail belt, far",
       "group": "Handrail"
     },
     {
       "id": "handrail-belt-near",
-      "label": "Handrail belt (near side)",
+      "label": "Handrail belt, near",
       "group": "Handrail"
     },
     {
@@ -298,22 +298,22 @@
     },
     {
       "id": "lower-comb-plate",
-      "label": "Lower comb plate",
+      "label": "Comb plate, bottom",
       "group": "Safety"
     },
     {
       "id": "upper-comb-plate",
-      "label": "Upper comb plate",
+      "label": "Comb plate, top",
       "group": "Safety"
     },
     {
       "id": "lower-emergency-stop",
-      "label": "Lower emergency stop",
+      "label": "Emergency stop, bottom",
       "group": "Safety"
     },
     {
       "id": "upper-emergency-stop",
-      "label": "Upper emergency stop",
+      "label": "Emergency stop, top",
       "group": "Safety"
     },
     {
@@ -325,58 +325,58 @@
     },
     {
       "id": "pallets",
-      "label": "Moving-walk pallets",
+      "label": "Walk pallets",
       "group": "Other types",
       "instanced": true,
       "instanceLabel": "Pallet"
     },
     {
       "id": "pallet-rollers",
-      "label": "Moving-walk pallet rollers",
+      "label": "Walk pallet rollers",
       "group": "Other types",
       "instanced": true,
       "instanceLabel": "Pallet roller"
     },
     {
       "id": "walk-handrail",
-      "label": "Moving-walk handrail",
+      "label": "Walk handrail",
       "group": "Other types"
     },
     {
       "id": "walk-handrail-markers",
-      "label": "Moving-walk handrail markers",
+      "label": "Walk handrail markers",
       "group": "Other types",
       "instanced": true,
       "instanceLabel": "Handrail marker"
     },
     {
       "id": "walk-glass",
-      "label": "Moving-walk glass",
+      "label": "Walk glass",
       "group": "Other types"
     },
     {
       "id": "walk-cladding",
-      "label": "Moving-walk cladding",
+      "label": "Walk cladding",
       "group": "Other types"
     },
     {
       "id": "walk-sprockets",
-      "label": "Moving-walk sprockets",
+      "label": "Walk sprockets",
       "group": "Other types"
     },
     {
       "id": "walk-landing-plates",
-      "label": "Moving-walk landing plates",
+      "label": "Walk landing plates",
       "group": "Other types"
     },
     {
       "id": "walk-comb-plates",
-      "label": "Moving-walk comb plates",
+      "label": "Walk comb plates",
       "group": "Other types"
     },
     {
       "id": "walk-plinths",
-      "label": "Moving-walk plinths",
+      "label": "Walk plinths",
       "group": "Other types"
     },
     {
