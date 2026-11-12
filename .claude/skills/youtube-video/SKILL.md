@@ -13,14 +13,19 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 - Pick topics big channels don't serve. Stay inside one clear audience/niche; narrow is fine. No off-niche trend-hopping.
 - Mix evergreen with timely topics.
 - Value proposition = entertain, teach or inform. Name it in one sentence.
+- Idea filter (both required): (1) strong emotion, ideally awe (record, extreme, never-seen, scale big/small, long effort, big transformation); anger shares well but avoid; sadness shares worst. (2) A big payoff: know the ending before accepting the idea.
+- Pitch test: if it can't be explained in 1-3 sentences and get "dope, cool idea", drop it.
 
 ## 2. Packaging first (before script)
 - Write title + thumbnail concept before anything else. Proceed only at ~90% confidence it gets clicks.
 - Borrow proven formulas (e.g. "value concentration": "I tested 500 X"). Show effort/scale ("3 years", "7 days").
-- Thumbnail: one focal subject, few words, readable at phone size.
+- Title: short (~40 chars), title case, simple words, poses an unanswered question (curiosity gap): "Can you blow your own sail?"
+- Thumbnail: one focal subject, few words, readable at phone size. Two types: **novelty** (something extreme/bizarre/impossible) or **moment** (split second before a reaction: "what happens next?").
+- Make ≥3 distinct thumbnail concepts (different composition/focal point, not just colours) and A/B test; keep testing variants of the winner.
 
 ## 3. Hook (first 5-30 s; biggest drop-off is the first 5 s)
-- First line matches the title; first shot matches the thumbnail (subject + colours).
+- First line matches the title; first shot matches the thumbnail (subject + colours). Pay off the packaging within 30 s: most intro shots show the promised subject.
+- **Plot promise**: state the storyline in the first 30 s and tease the end shot ("Jenga storytelling": the ending is known, the wobble is the fun).
 - Open 1+ curiosity gaps (open loop, "N steps", partly hidden thing). Give just enough context.
 - Must work **muted** (autoplay, TV): show, don't tell; text on screen.
 - Visual change every ~1.5 s early on.
@@ -28,7 +33,14 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 - Test: watch muted, in a noisy room, with a bored viewer. Cut where attention drifts.
 
 ## 4. Script & structure
-- Skeleton of ~8 beats: setup → progress → payoff. Cut anything that doesn't serve a beat.
+- Story cycle = **setup → tension → payoff**, for the whole video and inside it. Cut anything that doesn't serve a beat ("every quarter second is sacred").
+- Setup has two promises: **plot** (what happens) and **purpose / desire** (why it matters: a stake beyond the plot, e.g. "can she go home?", not "can it solve a maze?").
+- Characterise the subject first (personality, quirks) so the desire lands; a twist that raises the stakes works well right after.
+- Middle = 2-4 **inner story cycles** (phases), each with its own setup, rising tension and payoff.
+- Tension: escalate difficulty step by step; **signpost** (return to an establishing/overview shot so viewers know where they are); confusion loses viewers.
+- **Input bias**: show the effort (time, builds, CAD, prototypes, "56 pages of notes") so viewers value the result.
+- Before each inner payoff, remind the outer payoff to re-hook.
+- Final payoff gets its own mini cycle and full craft: wide/scale shots, music that fits the mood (e.g. bittersweet), and tie it to something bigger than the video.
 - Make people care before context: mystery, problem, stake, decision.
 - Low cognitive load: metaphors, humour, simple words. Fun, not homework.
 - End "answered but open" and point to ONE specific next video (bingeability). CTA only after value, or none.
@@ -60,4 +72,4 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 ## Applying this in this repo
 - Respect the project rules in CLAUDE.md: timing, camera keys and captions of an existing video are fixed. Propose changes as notes or for a new video/cut, unless the user explicitly unlocks timing.
 - In 3D/Remotion terms: the "first shot" is the opening camera key and composition; "B-roll/cuts" are camera keys and highlight windows; "music/SFX" go through audio tracks (see the `add-sfx` skill).
-- Output for a plan: topic + value prop, 3 title options, thumbnail concept, hook script (≤30 s, with the muted-visual plan), 8-beat skeleton, end/next-video hook.
+- Output for a plan: topic + value prop, 3 title options, thumbnail concept, hook script (≤30 s, with the muted-visual plan), plot + purpose promises, story cycles (outer + inner, each setup/tension/payoff), final payoff plan, end/next-video hook.
