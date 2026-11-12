@@ -675,6 +675,54 @@
           "volume": 0.6
         }
       ]
+    },
+    {
+      "id": "sfx-handrail",
+      "name": "SFX: handrail",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-handrail-0",
+          "src": "audio/sfx-handrail-a.mp3",
+          "from": 5340,
+          "trimStart": 0,
+          "duration": 450,
+          "volume": 0.3
+        },
+        {
+          "id": "sfx-handrail-1",
+          "src": "audio/sfx-handrail-a.mp3",
+          "from": 5790,
+          "trimStart": 0,
+          "duration": 195,
+          "volume": 0.3
+        }
+      ]
+    },
+    {
+      "id": "sfx-comb",
+      "name": "SFX: comb plate",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-comb-0",
+          "src": "audio/sfx-comb-a.mp3",
+          "from": 6000,
+          "trimStart": 0,
+          "duration": 300,
+          "volume": 0.3
+        },
+        {
+          "id": "sfx-comb-1",
+          "src": "audio/sfx-comb-b.mp3",
+          "from": 6300,
+          "trimStart": 0,
+          "duration": 165,
+          "volume": 0.3
+        }
+      ]
     }
   ]
 }
