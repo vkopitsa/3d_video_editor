@@ -12,7 +12,7 @@
       "en"
     ],
     "burnIn": false,
-    "active": "uk"
+    "active": "en"
   },
   "scripts": {
     "render": "render",
