@@ -23,13 +23,20 @@ export const distAt = (frame: number) => DIST[Math.max(0, Math.min(DIST.length -
 
 // the step the camera follows in the full-loop shot
 const FOLLOW_START = 232;
-export const FOLLOW_INDEX = (() => {
-  const d = distAt(FOLLOW_START * FPS);
+// index of the step that sits on the lower landing at second `startS`
+const stepAtLanding = (startS: number) => {
+  const d = distAt(startS * FPS);
   const target = 0.6; // on the lower landing
   let i = Math.round((target - d) / PITCH) % N_STEPS;
   if (i < 0) i += N_STEPS;
   return i;
-})();
+};
+export const FOLLOW_INDEX = stepAtLanding(FOLLOW_START);
+// hook tease (5.2-9.6 s): a different step is shown riding up from the landing
+export const TEASE_START = 5.2;
+export const TEASE_END = 9.6;
+export const TEASE_INDEX = stepAtLanding(TEASE_START);
+export const followIndexAt = (t: number) => (t < 100 ? TEASE_INDEX : FOLLOW_INDEX);
 
 // ---------- highlights ----------
 const H: Record<string, [number, number][]> = {
@@ -52,7 +59,7 @@ const H: Record<string, [number, number][]> = {
   comb: [[202, 214]],
   stop: [[217, 223]],
   brushes: [[223, 231]],
-  follow: [[232, 256]],
+  follow: [[TEASE_START, TEASE_END], [232, 256]],
 };
 export const hl = (key: string, t: number) => {
   const r = H[key];
@@ -101,7 +108,7 @@ const KEYS: Key[] = [
   { s: 281, p: [5, 7.5, -12], t: [5, 1.5, -20] },
   { s: 287, p: [11.5, 4.0, -15.5], t: [5, 1.5, -20] },
   { s: 293, p: [17, 9, 10], t: [5, 0.5, -9] },
-  { s: 300, p: [21, 12, 14], t: [5, 0.5, -9] },
+  { s: 300, p: [3.2, 6.4, 1.4], t: [5, 1.0, 0] }, // look down onto the steps
 ];
 const ease = Easing.inOut(Easing.cubic);
 export const cameraKey = (t: number) => {
@@ -116,12 +123,14 @@ export const cameraKey = (t: number) => {
 
 export const camera = (t: number) => {
   const k = cameraKey(t);
-  const w = ease(pulse(t, 232, 256, 2.5));
+  const tease = t < 100;
+  const w = tease ? ease(pulse(t, TEASE_START, TEASE_END, 1.2)) : ease(pulse(t, 232, 256, 2.5));
   if (w <= 0) return k;
-  const s = FOLLOW_INDEX * PITCH + distAt(t * FPS);
+  const s = followIndexAt(t) * PITCH + distAt(t * FPS);
   const q = chainLoop.sample(s);
-  const tgt: V3 = [q.x - 0.2, q.y + 0.1, 0];
-  const pos: V3 = [q.x + 0.6, q.y + 1.5, 3.4];
+  // the tease looks down over the balustrade (cladding is still closed); the finale rides beside the step
+  const tgt: V3 = tease ? [q.x + 0.6, q.y, 0] : [q.x - 0.2, q.y + 0.1, 0];
+  const pos: V3 = tease ? [q.x - 1.6, q.y + 4.4, 1.0] : [q.x + 0.6, q.y + 1.5, 3.4];
   const mix = (x: V3, y: V3) => x.map((v, j) => v + (y[j] - v) * w) as V3;
   return { p: mix(k.p, pos), t: mix(k.t, tgt) };
 };

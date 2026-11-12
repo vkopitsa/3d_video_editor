@@ -41,7 +41,14 @@ Planted and paid off: the grooves are mentioned at 45 s and again at the comb pl
 ## Next video hook
 Pick ONE specific follow-up (for example "How escalators stop safely") and put it in the end card.
 
-## Editing and sound notes (not done, timing is locked)
+## Animation changes (src/timeline.ts, src/Main.tsx)
+Scene boundaries, cue timings, all other camera keys and all part ids are unchanged, so captions stay in sync.
+- **Hook tease, 5.2-9.6 s:** the camera drops over the balustrade and follows one highlighted step riding up from the landing. This pays off the "stay for the end" promise in the first 10 seconds. It uses its own step (`TEASE_INDEX`), separate from the finale step (`FOLLOW_INDEX`), and Main.tsx hides whichever one is active (`followIndexAt(t)`).
+- **Ending, 293-300 s:** the last camera key now descends onto the grooved treads, matching "look down. The trick is under your feet". It used to end on a high aerial shot.
+- Highlight windows already fit the new cue text, so they are unchanged.
+- Not done: more camera cuts in the long middle scenes (keys are eased, so extra keys would cause stop-go motion), and burn-in captions (`captions.burnIn` in studio.json) for muted viewing.
+
+## Editing and sound notes
 - If visual variety is wanted, use the highlight windows and add on-screen text per scene.
 - Voice clips in `audio-tracks.json` still point to the previous generated narration and no longer match the text. Replace them with your own recordings per cue.
 - `add-sfx` can add accents (comb plate click, emergency stop) once the voice is placed.

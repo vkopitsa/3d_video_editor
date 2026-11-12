@@ -7,7 +7,7 @@ import {
 } from "./geometry";
 import { Part, useStudio, makePickHandler } from "@studio/contract";
 import { Inst, xf, xfIn } from "./Inst";
-import { distAt, hl, FOLLOW_INDEX, FPS } from "./timeline";
+import { distAt, hl, followIndexAt, FPS } from "./timeline";
 import { M } from "./look/materials";
 import {
   treadGeometry, riserGeometry, yellowGeometry, stepBodyGeometry, tyreGeometry, hubGeometry, gearGeometry,
@@ -84,6 +84,7 @@ const Steps: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const ctx = useStudio();
   const d = distAt(frame);
   const follow = hl("follow", t);
+  const FOLLOW_INDEX = followIndexAt(t);
   const hide = follow > 0.001 ? FOLLOW_INDEX : -1; // the followed step is drawn highlighted, outside the instances
   const spin = -d / WHEEL_R;
   const poses = Array.from({ length: N_STEPS }, (_, i) => chainLoop.sample(i * PITCH + d));
