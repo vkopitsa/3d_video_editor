@@ -47,6 +47,12 @@ describe('persistence', () => {
     expect((await loadServers(d))[0]).toMatchObject({ env: { TOKEN: 'secret' } });
     expect(statSync(await configFile(d)).mode & 0o777).toBe(0o600);
   });
+  it('update keeps stored enabled/trusted when omitted', async () => {
+    const d = dir();
+    await addServer(d, { ...stdio, enabled: false, trusted: true });
+    await updateServer(d, 'fs', { ...stdio });
+    expect((await loadServers(d))[0]).toMatchObject({ enabled: false, trusted: true });
+  });
   it('update keeps masked secrets, replaces edited ones, refuses renames', async () => {
     const d = dir();
     await addServer(d, { ...stdio, env: { TOKEN: 'secret', OTHER: 'o' } });

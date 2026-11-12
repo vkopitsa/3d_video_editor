@@ -72,9 +72,10 @@ async function workspaceNames(repoDir: string): Promise<Set<string>> {
         .filter((e) => e.isDirectory()).map((e) => `${base}/${e.name}`);
     } else names.add(p);
     for (const d of dirs) {
+      names.add(path.basename(d)); // folder names also collide (`-w <folder>`)
       try {
         const name = JSON.parse(await readFile(path.join(repoDir, d, 'package.json'), 'utf8')).name;
-        if (typeof name === 'string') names.add(name);
+        if (typeof name === 'string') { names.add(name); names.add(name.replace(/^@[^/]+\//, '')); }
       } catch { /* not a package */ }
     }
   }

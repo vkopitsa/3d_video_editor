@@ -57,8 +57,8 @@ export function validateServer(raw: unknown, stored?: McpServer): Result<McpServ
   if (!validName(raw.name)) return fail('The name may only use letters, digits, "_" and "-" (max 40, no "__").');
   const common = {
     name: raw.name,
-    enabled: raw.enabled === undefined ? true : raw.enabled === true,
-    trusted: raw.trusted === true,
+    enabled: raw.enabled === undefined ? (stored?.enabled ?? true) : raw.enabled === true,
+    trusted: raw.trusted === undefined ? (stored?.trusted ?? false) : raw.trusted === true,
   };
   if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') return fail('"enabled" must be true or false.');
   if (raw.trusted !== undefined && typeof raw.trusted !== 'boolean') return fail('"trusted" must be true or false.');

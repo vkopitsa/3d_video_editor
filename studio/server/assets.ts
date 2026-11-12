@@ -111,6 +111,7 @@ export async function addAsset(
       body.on('close', () => { if (!(body as { readableEnded?: boolean }).readableEnded && !over) end(new Error('Upload was interrupted.')); });
       out.on('error', (e) => end(e));
     });
+    if ((await fs.stat(tmp)).size === 0) { await fs.rm(tmp, { force: true }); return fail('The file is empty.'); }
     const final = await placeUnique(tmp, dir, clean, true);
     return { ok: true, path: `${folder}/${final}` };
   } catch (e) {

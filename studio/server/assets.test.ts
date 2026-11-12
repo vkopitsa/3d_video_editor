@@ -26,6 +26,12 @@ describe('sanitizeAssetName', () => {
 });
 
 describe('addAsset', () => {
+  it('refuses empty uploads', async () => {
+    const r = await addAsset(dir, 'song.mp3', Readable.from([]));
+    expect(r.ok).toBe(false);
+    expect(existsSync(path.join(dir, 'public/audio/song.mp3'))).toBe(false);
+    expect(readdirSync(path.join(dir, 'public/audio'))).toEqual([]);
+  });
   it('stores by kind and avoids collisions', async () => {
     expect(await addAsset(dir, 'song.mp3', body('a'))).toEqual({ ok: true, path: 'audio/song.mp3' });
     expect(await addAsset(dir, 'logo.png', body('a'))).toEqual({ ok: true, path: 'images/logo.png' });

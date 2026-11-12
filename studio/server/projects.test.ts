@@ -113,7 +113,7 @@ describe('createProject', () => {
     writeFileSync(path.join(repo, 'packages/lib/package.json'), JSON.stringify({ name: 'mylib' }));
     mkdirSync(path.join(repo, 'node_modules/react'), { recursive: true });
     let installs = 0;
-    for (const name of ['studio', 'mylib', 'react']) {
+    for (const name of ['studio', 'mylib', 'lib', 'app', 'react']) {
       expect(await make(name, async () => { installs++; })).toEqual({ ok: false, error: expect.stringMatching(new RegExp(`"${name}" is already used by a package`)) });
       expect(existsSync(path.join(repo, 'projects', name))).toBe(false);
     }
