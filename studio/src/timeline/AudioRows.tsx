@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AudioClip, AudioTrack, AudioTracksData } from '@studio/contract';
 import { ASSET_DRAG_TYPE } from '../assets/assetsApi';
-import { addClip, makeClip, moveClip, patchClip, trimLeft, trimRight } from './audioModel';
+import { AutomationLane } from './AutomationLane';
+import { addClip, makeClip, moveClip, patchClip, trimLeft, trimRight, updateTrack } from './audioModel';
 import { drawPeaks, knownDuration, loadPeaks } from './waveform';
 
 const DRAG_PX = 4;
@@ -29,10 +30,11 @@ type Props = {
   timeAt(clientX: number): number;
   selected: string | null; onSelect(id: string | null): void;
   onError(message: string): void;
+  rangeLane: string | null; onRangeDone(): void;
 };
 
 /** One row per audio track, with draggable/trimmable clips and asset drops. */
-export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames, pps, timeAt, selected, onSelect, onError }) => {
+export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames, pps, timeAt, selected, onSelect, onError, rangeLane, onRangeDone }) => {
   const [dragId, setDragId] = useState<string | null>(null);
   const frameAt = (clientX: number) => Math.round(timeAt(clientX) * fps);
   const xf = (frames: number) => (frames / fps) * pps;
@@ -102,6 +104,11 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
               <div className="tl-handle r" onPointerDown={(e) => startDrag(e, c, 'right')} />
             </div>
           ))}
+          <AutomationLane label={`${t.name} volume`} points={(t.volumeKeys ?? []).map((k) => ({ frame: k.frame, value: k.volume }))}
+            lo={0} hi={1} fallback={1} fps={fps} totalFrames={totalFrames} pps={pps} height={ROW_H} color="#ffd34d"
+            format={(v) => `${Math.round(v * 100)}%`}
+            rangeArmed={rangeLane === t.id} onRangeDone={onRangeDone}
+            onChange={(pts, commit) => set(updateTrack(latest.current, t.id, { volumeKeys: pts.length ? pts.map((p) => ({ frame: p.frame, volume: p.value })) : undefined }), commit)} />
         </div>
       ))}
     </>

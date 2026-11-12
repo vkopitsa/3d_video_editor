@@ -4,9 +4,12 @@ import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
-import { parseSrt, type Cue } from '@studio/contract';
+import { cameraParamPoints, parseSrt, type CameraParam, type Cue } from '@studio/contract';
 import { AudioRows } from './AudioRows';
-import { AudioHead, EyeHead } from './TrackHeads';
+import { AudioHead, CameraHead, EyeHead } from './TrackHeads';
+import { AutomationLane } from './AutomationLane';
+import { CAMERA_LANES } from './automationModel';
+import { useCameraKeys } from './useCameraKeys';
 import { addTrack, deleteClip, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
 import { useAudioTracks } from './useAudioTracks';
 
@@ -66,6 +69,10 @@ export const Timeline: React.FC = () => {
   const audio = useAudioTracks();
   const [selected, setSelected] = useState<string | null>(null);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const cam = useCameraKeys();
+  const [camParam, setCamParam] = useState<CameraParam>('distance');
+  const [rangeLane, setRangeLane] = useState<string | null>(null); // lane whose Range helper is armed
+  const lane = CAMERA_LANES.find((l) => l.param === camParam)!;
   const sel = selected ? findClip(audio.data, selected) : null;
 
   const minPps = () => Math.max(1, (scroller.current?.clientWidth ?? 800) / total);
@@ -191,9 +198,9 @@ export const Timeline: React.FC = () => {
         <button aria-label="Zoom out" onClick={() => zoom(1 / 1.5)}>-</button>
         <button aria-label="Zoom in" onClick={() => zoom(1.5)}>+</button>
       </div>
-      {(audioError || audio.error) && (
-        <div className="dialog-error" role="alert">{audioError ?? audio.error}
-          <button type="button" aria-label="Dismiss" onClick={() => { setAudioError(null); audio.clearError(); }}>×</button></div>
+      {(audioError || audio.error || cam.error) && (
+        <div className="dialog-error" role="alert">{audioError ?? audio.error ?? cam.error}
+          <button type="button" aria-label="Dismiss" onClick={() => { setAudioError(null); audio.clearError(); cam.clearError(); }}>×</button></div>
       )}
       <div className="tl-body">
       <div className="tl-heads">
@@ -202,8 +209,9 @@ export const Timeline: React.FC = () => {
         {subTracks.map((t) => (
           <EyeHead key={t.key} label={t.label} className="subs" hidden={!!hidden[t.key]} onToggle={() => toggle(t.key)} />
         ))}
+        <CameraHead param={camParam} onParam={(p) => { setCamParam(p); setRangeLane(null); }} rangeArmed={rangeLane === 'camera'} onRange={() => setRangeLane((r) => (r === 'camera' ? null : 'camera'))} />
         {audio.data.tracks.map((t) => (
-          <AudioHead key={t.id} track={t}
+          <AudioHead key={t.id} track={t} rangeArmed={rangeLane === t.id} onRange={() => setRangeLane((r) => (r === t.id ? null : t.id))}
             onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
             onDelete={() => {
               if (t.clips.length && !window.confirm(`Delete "${t.name}" and its ${t.clips.length} clip(s)?`)) return;
@@ -246,8 +254,16 @@ export const Timeline: React.FC = () => {
               ))}
             </div>
           ))}
+          <div className="tl-row cam">
+            <AutomationLane key={camParam} label={`Camera ${lane.label}`} points={cameraParamPoints(cam.settings, camParam)}
+              lo={lane.lo} hi={lane.hi} fallback={cam.settings?.[camParam] ?? lane.fallback} fps={m.fps} totalFrames={m.durationInFrames} pps={pps} height={40} color="#4fc3f7"
+              format={(v) => `${lane.label} ${Math.round(v * 100) / 100}${lane.unit}`}
+              rangeArmed={rangeLane === 'camera'} onRangeDone={() => setRangeLane(null)}
+              onChange={(pts, commit) => cam.edit(camParam, pts, commit)} />
+          </div>
           <AudioRows data={audio.data} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
-            timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError} />
+            timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError}
+            rangeLane={rangeLane} onRangeDone={() => setRangeLane(null)} />
           <div className="tl-playhead" style={{ left: x(p.time) }}>
             <div className="tl-playhead-handle" onPointerDown={onPlayheadDown} />
           </div>

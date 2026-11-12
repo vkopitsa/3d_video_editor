@@ -204,3 +204,17 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .cap-check { justify-content: flex-end; }
 .cap-table { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
 .cap-row { display: grid; grid-template-columns: 110px 110px 1fr auto auto; gap: 6px; align-items: start; }
+
+/* automation lanes (camera and audio volume) */
+.tl-auto { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; }
+.tl-auto svg { display: block; overflow: visible; }
+.tl-auto-hit { pointer-events: stroke; cursor: crosshair; }
+.tl-auto-pt { pointer-events: all; cursor: grab; }
+.tl-auto-pt:hover { fill: #fff; }
+.tl-auto-capture { position: absolute; inset: 0; pointer-events: auto; cursor: col-resize; background: rgba(255,170,40,.08); }
+.tl-auto-range { position: absolute; top: 0; bottom: 0; background: rgba(79,140,255,.3); border: 1px solid var(--accent); pointer-events: none; }
+.tl-auto-tip { position: absolute; padding: 1px 5px; font-size: 10px; white-space: nowrap; background: #000c; border: 1px solid var(--line); border-radius: 3px; pointer-events: none; z-index: 4; }
+.tl-head.cam, .tl-row.cam { height: 40px; }
+.tl-row.cam { background: rgba(255,255,255,.03); }
+.tl-head select { font-size: 11px; max-width: 92px; }
+.tl-icon[aria-pressed="true"].range { opacity: 1; background: var(--accent); }

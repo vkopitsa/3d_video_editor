@@ -173,7 +173,8 @@ export const CameraDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
   const [heightOffset, setHeightOffset] = useState(m.camera?.heightOffset ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const camera: CameraSettings = { distance, ...(auto ? {} : { fov }), heightOffset };
+  const keys = m.camera?.keys; // animation keyframes (Timeline > Camera row) survive Apply and Reset
+  const camera: CameraSettings = { distance, ...(auto ? {} : { fov }), heightOffset, ...(keys?.length ? { keys } : {}) };
   const err = validateCamera(camera);
   const save = async (body: CameraSettings | null) => {
     setSaving(true); setError(null);
@@ -196,7 +197,7 @@ export const CameraDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
         <div className={`dialog-hint ${err ? 'bad' : ''}`}>{err ?? (m.height > m.width ? 'Tip: for 9:16 try distance 1.6.' : 'Distance 1 and auto field of view keep the original framing.')}</div>
         {error && <div className="dialog-error">{error}</div>}
         <div className="dialog-buttons">
-          <button type="button" disabled={saving} onClick={() => void save(null)}>Reset</button>
+          <button type="button" disabled={saving} onClick={() => void save(keys?.length ? { keys } : null)}>Reset</button>
           <button type="button" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="button" className="on" disabled={!!err || saving} onClick={() => void save(camera)}>Apply</button>
         </div>
