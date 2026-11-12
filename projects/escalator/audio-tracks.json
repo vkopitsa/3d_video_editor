@@ -468,6 +468,12 @@
           "duration": 38,
           "volume": 1
         }
+      ],
+      "volumeKeys": [
+        {
+          "frame": 532,
+          "volume": 0.177
+        }
       ]
     }
   ]
