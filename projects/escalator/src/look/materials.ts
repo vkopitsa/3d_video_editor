@@ -177,7 +177,8 @@ export const M: React.FC<MProps> = ({ k, h = 0, opacity = 1, glow = GLOW }) => {
     own.current = null;
   }, []);
   const base = mat(k);
-  const active = h > 0.002 || opacity < 0.999;
+  // once a private clone exists keep using it: flipping back to the shared material at rest left stale transparent/depth state on replay
+  const active = h > 0.002 || opacity < 0.999 || own.current !== null;
   let m = base;
   if (active) {
     if (!own.current) own.current = withRim(base.clone());
