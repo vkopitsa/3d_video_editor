@@ -14,6 +14,14 @@
           "trimStart": 0,
           "duration": 223,
           "volume": 1
+        },
+        {
+          "id": "clip-mwd8dx150anr",
+          "src": "audio/mixkit-big-crowd-laughing-460.wav",
+          "from": 4317,
+          "trimStart": 0,
+          "duration": 223,
+          "volume": 1
         }
       ]
     }
