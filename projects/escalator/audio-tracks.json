@@ -694,6 +694,13 @@
           "volume": 0.3
         }
       ]
+    },
+    {
+      "id": "voice-uk",
+      "name": "Voice (uk)",
+      "muted": true,
+      "volume": 1,
+      "clips": []
     }
   ]
 }
