@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addSkill, deleteSkill, enabledSkillsText, listSkills, MAX_SKILL_BYTES, parseSkill, readSkill, setEnabled } from './skills';
+import { addSkill, deleteSkill, enabledSkillsText, listAllSkills, listSkills, MAX_SKILL_BYTES, parseSkill, readSkill, setEnabled } from './skills';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'skills-')); });
@@ -46,5 +46,26 @@ describe('skills', () => {
     expect(t).toContain('### a\nAAA');
     expect(t).not.toContain('BBB');
     expect(t).not.toContain('name: a');
+  });
+
+  it('merges global (repo root) and project skills; a project skill hides the global one', async () => {
+    const repo = mkdtempSync(path.join(tmpdir(), 'skills-repo-'));
+    await addSkill(repo, 'shared', 'GLOBAL SHARED');
+    await addSkill(repo, 'only-global', 'GLOBAL ONLY');
+    await addSkill(repo, 'off', 'GLOBAL OFF');
+    await setEnabled(repo, 'off', false);
+    await addSkill(dir, 'shared', 'PROJECT SHARED');
+    await setEnabled(dir, 'shared', false);
+
+    const all = await listAllSkills(dir, repo);
+    expect(all.map((s) => `${s.scope}:${s.name}${s.overridden ? '!' : ''}`))
+      .toEqual(['global:off', 'global:only-global', 'global:shared!', 'project:shared']);
+    expect((await listAllSkills(null, repo)).every((s) => s.scope === 'global' && !s.overridden)).toBe(true);
+
+    const t = await enabledSkillsText(dir, repo);
+    expect(t).toContain('### only-global\nGLOBAL ONLY');
+    expect(t).not.toContain('GLOBAL OFF');
+    expect(t).not.toContain('SHARED'); // project copy is disabled and still hides the global one
+    expect(await enabledSkillsText(dir)).toBe('');
   });
 });

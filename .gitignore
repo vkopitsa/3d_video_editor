@@ -11,4 +11,6 @@ exports/
 .DS_Store
 *.log
 projects/*/public/**/.upload-*
-.studio/
+**/.studio/*
+!**/.studio/skills/
+!**/.studio/skills.json

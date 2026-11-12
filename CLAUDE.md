@@ -87,10 +87,16 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
 - Only one agent turn or render runs at a time, in any project. Busy also blocks switching, creating or closing
   projects and asset changes (see `ProjectHost.busyReason`). Undo is `git revert` of commits that carry a
   `Studio-Turn:` trailer.
-- **Skills:** Studio skills live in `<project>/.studio/skills/<name>/SKILL.md` (state in `.studio/skills.json`); the
-  Skills panel reads only there. A skill created via Studio chat goes there (the agent may write exactly that path,
-  with approval; the rest of `.studio/` stays denied), never in `.claude/skills`. Skills for Claude Code working on
-  this repo go in the root `.claude/skills/`.
+- **Skills:** Studio has two skill scopes, each `.studio/skills/<name>/SKILL.md` with its state in `.studio/skills.json`:
+  - **Project:** `projects/<name>/.studio/skills/`, for one video only.
+  - **Global:** the repo-root `.studio/skills/`, shared by every project (`?scope=global` on `/api/skills*`).
+
+  The Skills panel and the agent prompt merge both, global first. A project skill hides a global skill with the same
+  name, even when the project skill is disabled. A skill created via Studio chat goes in the project scope: the agent
+  may write exactly that path, with approval, and the rest of `.studio/` stays denied. Global skills are added only
+  from the Skills panel or by hand. Never put Studio skills in `.claude/skills`; that root folder holds skills for
+  Claude Code working on this repo. `.gitignore` ignores `.studio/` except `skills/` and `skills.json`, so skills get
+  committed while chats and `mcp.json` stay local.
 - Per-project state lives in `ProjectHost`. Switching is exclusive and refused while busy, so nothing is left
   half on one project and half on another.
 

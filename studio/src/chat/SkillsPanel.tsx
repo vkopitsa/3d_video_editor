@@ -9,7 +9,14 @@ async function call(path: string, body?: unknown): Promise<void> {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Request failed (${r.status})`);
 }
 
-/** Per-project skills: toggle, add (paste or .md file) and delete. Enabled skills are added to each request. */
+const skillUrl = (s: Pick<SkillInfo, 'name' | 'scope'>, action: string) =>
+  `/api/skills/${encodeURIComponent(s.name)}/${action}${s.scope === 'global' ? '?scope=global' : ''}`;
+const key = (s: SkillInfo) => `${s.scope}:${s.name}`;
+
+/**
+ * Project and global skills (global: repo-root .studio/skills, shared by every project): toggle, add (paste or .md
+ * file) and delete. Enabled skills are added to each request; a project skill hides a global one of the same name.
+ */
 export const SkillsPanel: React.FC = () => {
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [open, setOpen] = useState(false);
@@ -17,6 +24,7 @@ export const SkillsPanel: React.FC = () => {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
+  const [global, setGlobal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
@@ -58,32 +66,35 @@ export const SkillsPanel: React.FC = () => {
   };
 
   const add = () => act(async () => {
-    await call('/api/skills', { name: name.trim(), content });
+    await call(global ? '/api/skills?scope=global' : '/api/skills', { name: name.trim(), content });
     setName('');
     setContent('');
   });
 
   return (
     <div className="skills">
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>Skills ({skills.filter((s) => s.enabled).length}/{skills.length})</button>
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>Skills ({skills.filter((s) => s.enabled && !s.overridden).length}/{skills.length})</button>
       {open && (
         <div className="skills-panel">
           {skills.length === 0 && <div className="muted">No skills yet. Enabled skills are added to every request.</div>}
           {skills.map((s) => (
-            <div key={s.name} className="skill-row">
-              <label title={s.description}>
-                <input type="checkbox" checked={s.enabled} onChange={(e) => act(() => call(`/api/skills/${encodeURIComponent(s.name)}/enabled`, { enabled: e.target.checked }))} />
-                {' '}<b>{s.name}</b> <span className="muted">{s.description}</span>
+            <div key={key(s)} className="skill-row">
+              <label title={s.overridden ? 'Hidden by the project skill of the same name.' : s.description}>
+                <input type="checkbox" checked={s.enabled} onChange={(e) => act(() => call(skillUrl(s, 'enabled'), { enabled: e.target.checked }))} />
+                {' '}<b style={s.overridden ? { textDecoration: 'line-through' } : undefined}>{s.name}</b>
+                {s.scope === 'global' && <span className="muted"> [global]</span>}
+                {' '}<span className="muted">{s.description}</span>
               </label>
-              {confirm === s.name
-                ? <span><button onClick={() => { setConfirm(null); void act(() => call(`/api/skills/${encodeURIComponent(s.name)}/delete`)); }}>Delete?</button><button onClick={() => setConfirm(null)}>Keep</button></span>
-                : <button aria-label={`Delete ${s.name}`} onClick={() => setConfirm(s.name)}>×</button>}
+              {confirm === key(s)
+                ? <span><button onClick={() => { setConfirm(null); void act(() => call(skillUrl(s, 'delete'))); }}>Delete?</button><button onClick={() => setConfirm(null)}>Keep</button></span>
+                : <button aria-label={`Delete ${s.scope === 'global' ? 'global ' : ''}${s.name}`} onClick={() => setConfirm(key(s))}>×</button>}
             </div>
           ))}
           <input value={name} placeholder="skill-name" onChange={(e) => setName(e.target.value)} />
           <textarea value={content} placeholder="SKILL.md content (optional frontmatter: name, description)" onChange={(e) => setContent(e.target.value)} />
           <div className="row">
             <input ref={fileRef} type="file" accept=".md,text/markdown" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void loadFile(f); }} />
+            <label title="Global skills live in the repo-root .studio/skills and apply to every project."><input type="checkbox" checked={global} onChange={(e) => setGlobal(e.target.checked)} /> Global</label>
             <button onClick={() => fileRef.current?.click()}>Load file…</button>
             <button className="on" disabled={!name.trim() || !content.trim()} onClick={add}>Add skill</button>
           </div>

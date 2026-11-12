@@ -14,7 +14,7 @@ export const RULES = [
   'Keep part ids stable: never rename or remove a part id unless the request asks for it.',
   'Captions: public/captions/<lang>.srt (SRT; <lang> like uk, en), listed in studio.json captions.languages. Keep cue timing in sync with the video; a translation is a new file with the same timings, added to captions.languages.',
   'Edit only inside the project folder.',
-  'Skills: when asked to create or edit a skill, write it to .studio/skills/<name>/SKILL.md (<name>: lowercase letters, digits, dashes; frontmatter with name and description, then the body). That is the only place the Skills panel reads. Never put skills in .claude/skills. Do not touch anything else under .studio/.',
+  'Skills: when asked to create or edit a skill, write it to .studio/skills/<name>/SKILL.md (<name>: lowercase letters, digits, dashes; frontmatter with name and description, then the body). That is the only place the Skills panel reads. Never put skills in .claude/skills. Do not touch anything else under .studio/. Global skills (shared by all projects) live in the repo-root .studio/skills and are managed only from the Skills panel.',
 ];
 
 export function buildPrompt(

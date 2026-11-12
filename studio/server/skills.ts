@@ -5,7 +5,14 @@ import path from 'node:path';
 export const MAX_SKILL_BYTES = 64 * 1024;
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-export type SkillInfo = { name: string; description: string; enabled: boolean; size: number };
+/** 'project': <project>/.studio/skills; 'global': <repo>/.studio/skills, shared by every project. */
+export type SkillScope = 'project' | 'global';
+export type SkillInfo = {
+  name: string; description: string; enabled: boolean; size: number; scope: SkillScope;
+  /** Global skill hidden by a project skill of the same name. */
+  overridden?: boolean;
+};
+export const isSkillScope = (s: unknown): s is SkillScope => s === 'project' || s === 'global';
 type Result = { ok: true } | { ok: false; error: string };
 
 export const isSkillName = (n: unknown): n is string => typeof n === 'string' && NAME.test(n);
@@ -52,7 +59,7 @@ export async function readSkill(dir: string, name: string): Promise<string | nul
   catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null; throw e; }
 }
 
-export async function listSkills(dir: string): Promise<SkillInfo[]> {
+export async function listSkills(dir: string, scope: SkillScope = 'project'): Promise<SkillInfo[]> {
   let names: string[];
   try { names = (await readdir(skillsDir(dir))).filter(isSkillName).sort(); }
   catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return []; throw e; }
@@ -61,7 +68,7 @@ export async function listSkills(dir: string): Promise<SkillInfo[]> {
   for (const name of names) {
     const content = await readSkill(dir, name);
     if (content === null) continue;
-    out.push({ name, description: parseSkill(content).meta.description ?? '', enabled: !off.has(name), size: Buffer.byteLength(content) });
+    out.push({ name, description: parseSkill(content).meta.description ?? '', enabled: !off.has(name), size: Buffer.byteLength(content), scope });
   }
   return out;
 }
@@ -91,12 +98,24 @@ export async function setEnabled(dir: string, name: string, enabled: boolean): P
   return { ok: true };
 }
 
-/** Prompt section for the enabled skills ('' when none). */
-export async function enabledSkillsText(dir: string): Promise<string> {
+/**
+ * Global skills (from `globalDir`, the repo root) then project skills (`projectDir`, null when none is open).
+ * A project skill hides the global one of the same name, whatever its enabled state.
+ */
+export async function listAllSkills(projectDir: string | null, globalDir: string): Promise<SkillInfo[]> {
+  const project = projectDir ? await listSkills(projectDir, 'project') : [];
+  const local = new Set(project.map((s) => s.name));
+  const global = (await listSkills(globalDir, 'global')).map((s) => (local.has(s.name) ? { ...s, overridden: true } : s));
+  return [...global, ...project];
+}
+
+/** Prompt section for the enabled skills ('' when none). Pass `globalDir` to include global skills. */
+export async function enabledSkillsText(projectDir: string, globalDir?: string): Promise<string> {
   const parts: string[] = [];
-  for (const s of await listSkills(dir)) {
-    if (!s.enabled) continue;
-    const body = parseSkill((await readSkill(dir, s.name)) ?? '').body.trim();
+  const skills = globalDir ? await listAllSkills(projectDir, globalDir) : await listSkills(projectDir);
+  for (const s of skills) {
+    if (!s.enabled || s.overridden) continue;
+    const body = parseSkill((await readSkill(s.scope === 'global' ? globalDir! : projectDir, s.name)) ?? '').body.trim();
     if (body) parts.push(`### ${s.name}\n${body}`);
   }
   return parts.length ? `Skills (follow when relevant):\n\n${parts.join('\n\n')}` : '';

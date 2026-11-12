@@ -20,7 +20,7 @@ import { createProject, listProjects } from './projects';
 import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
 import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTracks';
-import { listSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths } from './skills';
+import { listAllSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths, type SkillScope } from './skills';
 import { addServer, deleteServer, listMasked, loadServers, setServerFlags, updateServer } from './mcp';
 import { randomBytes } from 'node:crypto';
 import { authStatus, handleCallback, signOut, startAuth } from './mcpOAuth';
@@ -465,47 +465,49 @@ async function main() {
     });
   });
 
-  // Skills: <project>/.studio/skills/<name>/SKILL.md + .studio/skills.json. Same held change + commit as assets.
-  const skillChange = async (res: express.Response, ctx: ProjectContext, action: string, name: string, fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+  // Skills: project skills in <project>/.studio/skills/<name>/SKILL.md (+ .studio/skills.json), global skills (shared by
+  // every project) in <repo>/.studio/skills. `?scope=global` picks the global set. Same held change + commit as assets.
+  const skillScope = (req: express.Request): SkillScope => (req.query.scope === 'global' ? 'global' : 'project');
+  const skillChange = async (req: express.Request, res: express.Response, action: string, name: string, fn: (dir: string) => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const scope = skillScope(req);
+    const dir = scope === 'global' ? repoDir : ctx.dir;
     await assetChange(res, ctx, async () => {
-      const r = await fn();
+      const r = await fn(dir);
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       broadcast({ type: 'skills-changed' });
       let warning: string | undefined;
-      try { await commitPaths(repoDir, skillPaths(ctx.dir), `studio: skill ${action} ${name}`); }
+      try { await commitPaths(repoDir, skillPaths(dir), `studio: ${scope === 'global' ? 'global ' : ''}skill ${action} ${name}`); }
       catch (e) { warning = `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
       res.json({ ok: true, ...(warning ? { warning } : {}) });
     });
   };
   app.get('/api/skills', async (_req, res) => {
-    const ctx = needProject(res);
-    if (!ctx) return;
-    try { res.json(await listSkills(ctx.dir)); } catch (e) { assetError(res, e); }
+    try { res.json(await listAllSkills(host.current()?.dir ?? null, repoDir)); } catch (e) { assetError(res, e); }
   });
   app.get('/api/skills/:name', async (req, res) => {
-    const ctx = needProject(res);
-    if (!ctx) return;
+    let dir = repoDir;
+    if (skillScope(req) === 'project') {
+      const ctx = needProject(res);
+      if (!ctx) return;
+      dir = ctx.dir;
+    }
     try {
-      const content = await readSkill(ctx.dir, req.params.name);
+      const content = await readSkill(dir, req.params.name);
       if (content === null) res.status(404).json({ error: 'Skill not found.' }); else res.json({ name: req.params.name, content });
     } catch (e) { assetError(res, e); }
   });
   app.post('/api/skills', express.json({ limit: '256kb' }), async (req, res) => {
-    const ctx = needProject(res);
-    if (!ctx) return;
     const name = req.body?.name;
-    await skillChange(res, ctx, 'add', String(name), () => addSkill(ctx.dir, name, req.body?.content, req.body?.overwrite === true));
+    await skillChange(req, res, 'add', String(name), (dir) => addSkill(dir, name, req.body?.content, req.body?.overwrite === true));
   });
   app.post('/api/skills/:name/enabled', express.json(), async (req, res) => {
-    const ctx = needProject(res);
-    if (!ctx) return;
     const on = req.body?.enabled === true;
-    await skillChange(res, ctx, on ? 'enable' : 'disable', req.params.name, () => setEnabled(ctx.dir, req.params.name, on));
+    await skillChange(req, res, on ? 'enable' : 'disable', req.params.name, (dir) => setEnabled(dir, req.params.name, on));
   });
   app.post('/api/skills/:name/delete', async (req, res) => {
-    const ctx = needProject(res);
-    if (!ctx) return;
-    await skillChange(res, ctx, 'delete', req.params.name, () => deleteSkill(ctx.dir, req.params.name));
+    await skillChange(req, res, 'delete', req.params.name, (dir) => deleteSkill(dir, req.params.name));
   });
 
   app.post('/api/render', express.json(), async (req, res) => {

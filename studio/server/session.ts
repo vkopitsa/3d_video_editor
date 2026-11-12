@@ -207,7 +207,7 @@ export class Session {
     const before = await this.readManifest();
     const sources: Record<string, { file: string; line: number } | null> = {};
     for (const t of tags) if (t.kind === 'part') sources[t.partId] = await resolvePartSource(this.o.projectDir, t.partId);
-    const skills = await enabledSkillsText(this.o.projectDir).catch(() => '');
+    const skills = await enabledSkillsText(this.o.projectDir, this.o.repoDir).catch(() => '');
     const systemAppend = buildSystemAppend(skills, await readProjectInstructions(this.o.projectDir));
     const built = buildPrompt(text, tags, before, sources);
     const prompt = atts.length ? toContentBlocks(built, atts) : built;
