@@ -27,6 +27,10 @@ const lumpy = (r: number, amp: number, seed: number) => {
 };
 const torsoGeo = lumpy(0.15, 0.05, 1);
 const breastGeo = lumpy(0.1, 0.045, 7);
+const appleMat = mat("#8fb83a", 0.35);
+const leafMat = new THREE.MeshStandardMaterial({ color: "#3f6b2a", roughness: 0.6, side: THREE.DoubleSide });
+const apples: [number, number, number][] = [[-0.3, 0.12, 0.04], [-0.22, 0.2, 0.038], [-0.05, 0.22, 0.04], [0.12, 0.21, 0.038], [0.28, 0.14, 0.04], [0.3, -0.12, 0.038], [0.12, -0.21, 0.04], [-0.08, -0.22, 0.038], [-0.25, -0.18, 0.04], [-0.32, -0.02, 0.036]];
+const leaves: [number, number, number][] = [[-0.27, 0.2, 0.5], [0.0, 0.17, 2.2], [0.2, 0.19, 1.0], [0.26, -0.2, 2.9], [-0.15, -0.2, 1.7], [-0.3, -0.12, 0.2]];
 const twine = mat("#d9c9a0", 0.9);
 const herbMat = mat("#4f7a32", 0.8);
 const juice = new THREE.MeshStandardMaterial({ color: "#7a4a1a", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
@@ -77,10 +81,10 @@ export const piePos = (frame: number, k: number) => {
 /** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
 export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
   const b = browning(frame);
-  const skin = lerpColor("#e8c3a0", "#8a4a1e", b);
-  const dark = lerpColor("#dcae88", "#7a3c12", b);
-  const crisp = lerpColor("#d09a72", "#4f230a", b);
-  const rough = 0.62 - 0.22 * b;
+  const skin = lerpColor("#e8c3a0", "#c9741f", b);
+  const dark = lerpColor("#dcae88", "#a9501a", b);
+  const crisp = lerpColor("#d09a72", "#6e2d0c", b);
+  const rough = 0.62 - 0.32 * b;
   const pos = turkeyPos(frame);
   const onTable = frame > 7650;
   return (
@@ -89,17 +93,20 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={panMat} position={[0, 0.02, 0]}><boxGeometry args={[0.7, 0.04, 0.5]} /></mesh>
         {[[0, 0.25], [0, -0.25]].map(([x, z], k) => <mesh key={k} material={panMat} position={[x, 0.045, z]}><boxGeometry args={[0.72, 0.03, 0.02]} /></mesh>)}
         {[-0.35, 0.35].map((x) => <mesh key={x} material={panMat} position={[x, 0.045, 0]}><boxGeometry args={[0.02, 0.03, 0.5]} /></mesh>)}
-        <mesh material={mat("#4c7a3a", 0.8)} position={[-0.2, 0.05, 0.1]}><sphereGeometry args={[0.04, 8, 8]} /></mesh>
-        <mesh material={mat("#d98a1f", 0.8)} position={[0.22, 0.05, -0.12]}><sphereGeometry args={[0.04, 8, 8]} /></mesh>
-        <mesh material={mat("#5b8a3a", 0.8)} position={[0.26, 0.05, 0.14]}><sphereGeometry args={[0.035, 8, 8]} /></mesh>
+        {apples.map(([x, z, r], i) => (
+          <mesh key={i} material={appleMat} position={[x, 0.045 + r * 0.4, z]} scale={[1, 0.92, 1]}><sphereGeometry args={[r, 14, 10]} /></mesh>
+        ))}
+        {leaves.map(([x, z, a], i) => (
+          <mesh key={i} material={leafMat} position={[x, 0.04, z]} rotation={[-Math.PI / 2, 0, a]} scale={[1.8, 1, 1]}><circleGeometry args={[0.025, 8]} /></mesh>
+        ))}
       </Part>
       <Part id="turkey">
         {/* torso: lumpy, slightly sagging body */}
-        <mesh geometry={torsoGeo} position={[0, 0.125, 0]} scale={[1.5, 0.92, 1.05]}><meshPhysicalMaterial color={skin} roughness={rough} clearcoat={0.35 + 0.4 * b} clearcoatRoughness={0.45} /></mesh>
+        <mesh geometry={torsoGeo} position={[0, 0.125, 0]} scale={[1.5, 0.92, 1.05]}><meshPhysicalMaterial color={skin} roughness={rough} clearcoat={0.3 + 0.65 * b} clearcoatRoughness={0.45} /></mesh>
         {/* breast lobes either side of the keel */}
         {[-1, 1].map((s) => (
           <mesh key={s} geometry={breastGeo} position={[-0.04, 0.21, s * 0.07]} scale={[1.35, 0.8, 0.85]} rotation={[s * 0.12, 0, -0.1]}>
-            <meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.3 + 0.4 * b} clearcoatRoughness={0.5} />
+            <meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.3 + 0.65 * b} clearcoatRoughness={0.5} />
           </mesh>
         ))}
         {/* crisp, darker ridge along the keel */}
@@ -113,8 +120,8 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
         ))}
         {/* trussed drumsticks: meaty thigh, tapering shank, bone with foil cap */}
         {[-1, 1].map((s) => (
-          <group key={s} position={[0.17, 0.1, s * 0.115]} rotation={[0, s * -0.3, 0.38]}>
-            <mesh position={[0.05, 0, 0]} scale={[1.45, 0.95, 0.95]}><sphereGeometry args={[0.062, 16, 12]} /><meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.4 * b + 0.2} /></mesh>
+          <group key={s} position={[0.15, 0.1, s * 0.12]} rotation={[0, s * -0.55, 0.3]} scale={1.15}>
+            <mesh position={[0.05, 0, 0]} scale={[1.45, 0.95, 0.95]}><sphereGeometry args={[0.062, 16, 12]} /><meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.7 * b + 0.2} /></mesh>
             <mesh position={[0.16, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.016, 0.034, 0.15, 12]} /><meshStandardMaterial color={skin} roughness={0.55} /></mesh>
             <mesh position={[0.235, 0, 0]} scale={[1, 0.9, 0.9]}><sphereGeometry args={[0.021, 10, 8]} /><meshStandardMaterial color="#f1e6cf" roughness={0.5} /></mesh>
             <mesh position={[0.255, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.02, 0.016, 0.03, 10]} /><meshStandardMaterial color="#d7dade" roughness={0.25} metalness={0.8} /></mesh>
