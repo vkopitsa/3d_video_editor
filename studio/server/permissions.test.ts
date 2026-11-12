@@ -193,6 +193,23 @@ describe('decideTool: explicit harmless tools, .git, braces', () => {
   });
 });
 
+describe('decideTool: .studio/skills/<name>/SKILL.md is ask-only', () => {
+  it('asks for the exact skill file', () => {
+    for (const tool of ['Write', 'Edit', 'MultiEdit', 'Read']) {
+      expect(decideTool(tool, { file_path: '.studio/skills/x/SKILL.md' }, proj)).toBe('ask');
+      expect(decideTool(tool, { file_path: path.join(proj, '.studio/skills/my-skill1/SKILL.md') }, proj)).toBe('ask');
+    }
+  });
+  it('denies everything else under .studio', () => {
+    for (const f of ['.studio/mcp.json', '.studio/skills.json', '.studio/skills/x/other.md', '.studio/skills/Bad_Name/SKILL.md',
+      '.studio/skills/x/y/SKILL.md', '.STUDIO/skills/x/SKILL.md', '.studio/Skills/x/SKILL.md', '.studio/skills/x/skill.md',
+      '.studio/skills/x/SKILL.md/z', '.studio/skills/../mcp.json', '.studio/skills/-x/SKILL.md', '.studio/skills/X/SKILL.md']) {
+      for (const tool of ['Write', 'Edit', 'Read']) expect(decideTool(tool, { file_path: f }, proj)).toBe('deny');
+    }
+    expect(decideTool('Grep', { pattern: 'x', path: '.studio/skills/x/SKILL.md' }, proj)).toBe('deny');
+  });
+});
+
 describe('decideTool: .studio (MCP config) is off limits', () => {
   it('denies reads and writes of any .studio path', () => {
     for (const f of ['.studio/mcp.json', 'a/.STUDIO/x', path.join(proj, '.studio', 'mcp.json'), '.studio']) {

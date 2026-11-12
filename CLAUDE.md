@@ -87,6 +87,10 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
 - Only one agent turn or render runs at a time, in any project. Busy also blocks switching, creating or closing
   projects and asset changes (see `ProjectHost.busyReason`). Undo is `git revert` of commits that carry a
   `Studio-Turn:` trailer.
+- **Skills:** Studio skills live in `<project>/.studio/skills/<name>/SKILL.md` (state in `.studio/skills.json`); the
+  Skills panel reads only there. A skill created via Studio chat goes there (the agent may write exactly that path,
+  with approval; the rest of `.studio/` stays denied), never in `.claude/skills`. Skills for Claude Code working on
+  this repo go in the root `.claude/skills/`.
 - Per-project state lives in `ProjectHost`. Switching is exclusive and refused while busy, so nothing is left
   half on one project and half on another.
 

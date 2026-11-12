@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { isSkillName } from './skills';
 
 export type Decision = 'allow' | 'deny' | 'ask';
 
@@ -62,6 +63,11 @@ const hasGitSegment = (rel: string) => rel.split('/').some((s) => s.toLowerCase(
 
 /** `.studio/` holds MCP server configs (secrets): the agent may neither read nor write it. Matches any case, anywhere in a path / command. */
 const hasStudioSegment = (rel: string) => rel.split('/').some((s) => s.toLowerCase() === '.studio');
+/** The one `.studio` file the agent may touch (with approval): `.studio/skills/<name>/SKILL.md`, exact case. */
+function isSkillFileRel(rel: string): boolean {
+  const m = /^\.studio\/skills\/([^/]+)\/SKILL\.md$/.exec(rel);
+  return m !== null && isSkillName(m[1]);
+}
 const MENTIONS_STUDIO_DIR = /\.studio/i;
 
 const WS = '[A-Za-z0-9@/_.-]+';
@@ -272,7 +278,12 @@ export function decideTool(tool: string, input: Record<string, unknown>, project
     hasPath = true;
     if (typeof v !== 'string') return 'deny';
     const rel = insideRel(projectDir, v);
-    if (rel === null || hasStudioSegment(rel)) return 'deny';
+    if (rel === null) return 'deny';
+    if (hasStudioSegment(rel)) {
+      if (!isSkillFileRel(rel) || (!isEdit && tool !== 'Read')) return 'deny';
+      decision = 'ask';
+      continue;
+    }
     if (isEdit && hasGitSegment(rel)) return 'deny';
     if (isEdit && isProtected(rel)) decision = 'ask';
   }
