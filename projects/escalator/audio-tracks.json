@@ -2,35 +2,6 @@
   "version": 1,
   "tracks": [
     {
-      "id": "track-mwd8x3ns2tu2",
-      "name": "Audio 2",
-      "muted": false,
-      "volume": 1,
-      "clips": [],
-      "volumeKeys": [
-        {
-          "frame": 1980,
-          "volume": 0.975
-        },
-        {
-          "frame": 2098,
-          "volume": 0
-        },
-        {
-          "frame": 2289,
-          "volume": 0.471
-        },
-        {
-          "frame": 2454,
-          "volume": 0
-        },
-        {
-          "frame": 3266,
-          "volume": 0.864
-        }
-      ]
-    },
-    {
       "id": "voice-en",
       "name": "Voice (en)",
       "muted": false,
