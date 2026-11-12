@@ -8,6 +8,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
 import { setProjectFormat } from './format';
+import { setProjectCamera } from './camera';
 import { addLanguage, getCaptions, readCaption, removeLanguage, setCaptionSettings, writeCaption, MAX_CAPTION_BYTES } from './captions';
 import { AttachmentStore, attachmentUpload } from './attachments';
 import { Session, type ClientMsg } from './session';
@@ -216,6 +217,19 @@ async function main() {
       broadcast({ type: 'format-changed', width: r.width, height: r.height });
       await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set video format to ${r.width}x${r.height}`);
       res.json({ ok: true, width: r.width, height: r.height });
+    });
+  });
+  // Camera framing: `camera` in studio.json (null/{} resets). Same held change + commit as format (no Studio-Turn trailer).
+  app.post('/api/camera', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await setProjectCamera(ctx.dir, req.body?.camera ?? null);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      const d = r.camera;
+      const desc = d ? [d.distance !== undefined && `distance ${d.distance}`, d.fov !== undefined && `fov ${d.fov}`, d.heightOffset !== undefined && `height ${d.heightOffset}`].filter(Boolean).join(', ') : 'reset to default';
+      await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set camera ${desc || 'reset to default'}`);
+      res.json({ ok: true, camera: r.camera });
     });
   });
   // Captions: public/captions/<lang>.srt + studio.json `captions`. Same held change + commit as assets (no Studio-Turn trailer).
