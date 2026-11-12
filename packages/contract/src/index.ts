@@ -8,3 +8,4 @@ export * from './camera';
 export * from './keyframes';
 export * from './captions';
 export { Captions } from './CaptionsOverlay';
+export * from './voiceTrack';

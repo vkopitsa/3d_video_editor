@@ -32,6 +32,8 @@ type Props = {
   selected: string | null; onSelect(id: string | null): void;
   onError(message: string): void;
   rangeLane: string | null; onRangeDone(): void;
+  /** Which tracks this instance draws (default: all). With a filter the "drop to add a track" row is omitted. */
+  filter?: (t: AudioTrack) => boolean;
 };
 
 /** Adds the asset `src` as a clip on track `trackId` at frame `at`; returns the new clip id (null if no room). */
@@ -43,7 +45,7 @@ export async function addAssetClip(latest: Props['latest'], set: Props['set'], t
 }
 
 /** One row per audio track, with draggable/trimmable clips and asset drops. */
-export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames, pps, timeAt, selected, onSelect, onError, rangeLane, onRangeDone }) => {
+export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames, pps, timeAt, selected, onSelect, onError, rangeLane, onRangeDone, filter }) => {
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null); // track id, or 'new'
   const frameAt = (clientX: number) => Math.round(timeAt(clientX) * fps);
@@ -116,7 +118,7 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
   return (
     <div className="tl-audio" onDragEnter={onDragOver} onDragOver={onDragOver} onDrop={(e) => void onDrop(e)}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null); }}>
-      {data.tracks.map((t) => (
+      {(filter ? data.tracks.filter(filter) : data.tracks).map((t) => (
         <div key={t.id} className={`tl-row audio${t.muted ? ' muted' : ''}${dropOn === t.id ? ' drop' : ''}`} data-track-id={t.id}
           onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
           {t.clips.map((c) => (
@@ -136,7 +138,7 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
             onChange={(pts, commit) => set(updateTrack(latest.current, t.id, { volumeKeys: pts.length ? pts.map((p) => ({ frame: p.frame, volume: p.value })) : undefined }), commit)} />
         </div>
       ))}
-      <div className={`tl-row audio-new${dropOn === 'new' ? ' drop' : ''}`}>Drop audio here to add a track</div>
+      {!filter && <div className={`tl-row audio-new${dropOn === 'new' ? ' drop' : ''}`}>Drop audio here to add a track</div>}
     </div>
   );
 };

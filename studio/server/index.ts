@@ -23,6 +23,10 @@ import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTrac
 import { listSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths } from './skills';
 import { addServer, deleteServer, listMasked, setServerFlags, updateServer } from './mcp';
 import { lfsReady } from './lfs';
+import { getSettings, getSettingsView, listLocalVoices, previewVoice, updateSettings } from './tts';
+import { generateVoice, importVoice } from './voice';
+import { ExportManager, exportInfo, type ExportMsg, type ExportOptions } from './export';
+import { isLangCode } from '@studio/contract/src/captions';
 import { commitPaths } from './git';
 import { previewConfig } from '../vite.preview.config';
 
@@ -93,6 +97,12 @@ async function main() {
       const render = new RenderManager({
         projectDir: dir,
         send: (m: RenderMsg) => broadcast(m),
+        externalBusy: () => (session.busy ? 'Claude is still working on a request.' : exporter.busyReason() ?? host.externalBusy()),
+      });
+      const exporter: ExportManager = new ExportManager({
+        projectDir: dir,
+        render,
+        send: (m: ExportMsg) => broadcast(m),
         externalBusy: () => (session.busy ? 'Claude is still working on a request.' : host.externalBusy()),
       });
       // One session for all browser tabs: only one agent turn may run at a time.
@@ -102,12 +112,13 @@ async function main() {
         runAgent,
         attachments,
         send: broadcast,
-        externalBusy: () => render.busyReason() ?? host.externalBusy(),
+        externalBusy: () => render.busyReason() ?? exporter.busyReason() ?? host.externalBusy(),
       });
-      return { name: path.basename(dir), dir, session, render };
+      return { name: path.basename(dir), dir, session, render, export: exporter };
     },
     async disposeContext(c) {
       await c.session.handle({ type: 'cancel' }).catch(() => {});
+      c.export?.cancel();
       await c.render.dispose();
     },
   });
@@ -345,6 +356,71 @@ async function main() {
     });
   });
 
+  // Generated caption voice-over: TTS settings are per user (secrets masked); generation/import are one held change that
+  // writes public/audio/voice-*, updates audio-tracks.json and commits both (no Studio-Turn trailer).
+  app.get('/api/tts/settings', async (_req, res) => {
+    try { res.json(await getSettingsView()); } catch (e) { assetError(res, e); }
+  });
+  app.put('/api/tts/settings', express.json(), async (req, res) => {
+    try {
+      const r = await updateSettings(req.body);
+      if (r.ok) res.json(r.settings); else res.status(400).json({ error: r.error });
+    } catch (e) { assetError(res, e); }
+  });
+  // Sample playback for the settings dialog: synthesized in memory and streamed back, never written to the project.
+  app.post('/api/tts/preview', express.json({ limit: '16kb' }), async (req, res) => {
+    try {
+      const r = await previewVoice(req.body);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      res.set('content-type', r.synth.ext === 'mp3' ? 'audio/mpeg' : 'audio/wav').set('cache-control', 'no-store').send(r.synth.data);
+    } catch (e) { assetError(res, e); }
+  });
+  app.get('/api/tts/voices', async (_req, res) => {
+    try { res.json({ platform: process.platform, voices: await listLocalVoices() }); } catch (e) { assetError(res, e); }
+  });
+  const commitVoice = async (ctx: ProjectContext, lang: string): Promise<string | undefined> => {
+    broadcast({ type: 'assets-changed' });
+    broadcast({ type: 'audio-tracks-changed' });
+    if (!(await lfsReady(repoDir))) return LFS_WARNING;
+    try { await commitPaths(repoDir, [`${ctx.dir}/public`, `${ctx.dir}/${AUDIO_TRACKS_FILE}`], `studio: generate caption voice (${lang})`); }
+    catch (e) { return `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
+    return undefined;
+  };
+  app.post('/api/captions/:lang/voice', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const lang = req.params.lang;
+    if (!isLangCode(lang)) { res.status(400).json({ error: 'Invalid language code.' }); return; }
+    const c = req.body?.cues;
+    if (c !== 'missing' && c !== 'all' && !(Array.isArray(c) && c.length > 0 && c.length <= 5000 && c.every((n: unknown) => Number.isInteger(n)))) {
+      res.status(400).json({ error: 'cues must be "missing", "all" or a list of cue numbers.' }); return;
+    }
+    await assetChange(res, ctx, async () => {
+      const r = await generateVoice(ctx.dir, lang, c, await getSettings());
+      if (!r.ok) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+      const warning = r.generated ? await commitVoice(ctx, lang) : undefined;
+      res.json({ ok: true, generated: r.generated, ...(r.error ? { error: r.error } : {}), ...(warning ? { warning } : {}) });
+    });
+  });
+  app.post('/api/captions/:lang/voice/import', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const lang = req.params.lang;
+    if (!isLangCode(lang)) { res.status(400).json({ error: 'Invalid language code.' }); return; }
+    const len = Number(req.headers['content-length']);
+    if (Number.isFinite(len) && len > MAX_ASSET_BYTES) { res.setHeader('Connection', 'close'); res.status(413).json({ error: tooLargeMessage(MAX_ASSET_BYTES) }); return; }
+    await assetChange(res, ctx, async () => {
+      const r = await importVoice(ctx.dir, lang, Number(req.query.cue), typeof req.query.name === 'string' ? req.query.name : '', Number(req.query.seconds), req);
+      if (!r.ok) {
+        if (r.tooLarge) res.setHeader('Connection', 'close');
+        res.status(r.status ?? 400).json({ error: r.error });
+        return;
+      }
+      const warning = await commitVoice(ctx, lang);
+      res.json({ ok: true, path: r.path, ...(warning ? { warning } : {}) });
+    });
+  });
+
   // Skills: <project>/.studio/skills/<name>/SKILL.md + .studio/skills.json. Same held change + commit as assets.
   const skillChange = async (res: express.Response, ctx: ProjectContext, action: string, name: string, fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     await assetChange(res, ctx, async () => {
@@ -397,6 +473,20 @@ async function main() {
       if (!r.ok) { broadcast({ type: 'busy', message: r.busy, working: ctx.session.busy }); res.status(409).json({ error: r.busy }); return; }
       res.json({ ok: true });
     } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  app.get('/api/export/info', async (_req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    res.json(await exportInfo(ctx.dir));
+  });
+  app.post('/api/export', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx?.export) return;
+    const b = req.body ?? {};
+    const opts: ExportOptions = { captions: b.captions === true, voice: b.voice === true, video: b.video === true, includeAudio: b.includeAudio === true, rerender: b.rerender === true };
+    const r = await ctx.export.start(opts);
+    if (!r.ok) { res.status(409).json({ error: r.busy }); return; }
+    res.json({ ok: true });
   });
   app.post('/api/still', express.json(), async (req, res) => {
     const ctx = needProject(res);
@@ -481,12 +571,13 @@ async function main() {
     for (const m of ctx?.session.hello() ?? []) ws.send(JSON.stringify(m)); // history before state: state re-adds pending approvals
     ws.send(JSON.stringify(ctx?.session.state() ?? { type: 'state', working: false, pendingApprovals: [] }));
     ws.send(JSON.stringify(ctx?.render.state() ?? { type: 'render-state', running: null, done: 0, total: 0 }));
+    if (ctx?.export) ws.send(JSON.stringify(ctx.export.state()));
     ws.on('message', (raw) => {
       let msg: ClientMsg;
       try { msg = JSON.parse(String(raw)); } catch { return; }
       const reply = (m: unknown) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
       const c = host.current();
-      if ((msg as { type?: string })?.type === 'cancel-render') { c?.render.cancel(); return; }
+      if ((msg as { type?: string })?.type === 'cancel-render') { c?.export?.cancel(); c?.render.cancel(); return; }
       if (!c) { if (msg?.type === 'ask' || msg?.type === 'undo') reply({ type: 'error', message: NO_PROJECT }); return; }
       c.session.handle(msg, reply).catch((e) => console.error(e));
     });

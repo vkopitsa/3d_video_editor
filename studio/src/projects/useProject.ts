@@ -43,7 +43,9 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [project, setProject] = useState<string | null | undefined>(undefined);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [working, setWorking] = useState(false);
-  const [rendering, setRendering] = useState(false);
+  const [renderRunning, setRendering] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const rendering = renderRunning || exporting;
   const current = useRef<string | null | undefined>(undefined);
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -84,12 +86,13 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         switch (m.type) {
-          case 'project-changed': setWorking(false); setRendering(false); changed(m.name ?? null); break;
+          case 'project-changed': setWorking(false); setRendering(false); setExporting(false); changed(m.name ?? null); break;
           case 'state': setWorking(!!m.working); break;
           case 'busy': setWorking(!!m.working); break;
           case 'text': case 'tool': case 'approval': setWorking(true); break;
           case 'done': case 'error': case 'notice': setWorking(false); break;
           case 'render-state': setRendering(m.running !== null); break;
+          case 'export-state': setExporting(!!m.running); break;
         }
       };
     };

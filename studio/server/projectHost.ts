@@ -2,10 +2,11 @@ import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Session } from './session';
 import type { RenderManager } from './render';
+import type { ExportManager } from './export';
 import { readManifestFile } from './projectFiles';
 import { PROJECT_NAME, anyLiveRenderLock } from './projects';
 
-export type ProjectContext = { name: string; dir: string; session: Session; render: RenderManager };
+export type ProjectContext = { name: string; dir: string; session: Session; render: RenderManager; export?: ExportManager };
 
 export type HostDeps = {
   repoDir: string;
@@ -69,7 +70,7 @@ export class ProjectHost {
   private async activityReason(): Promise<string | null> {
     const c = this.ctx;
     if (c?.session.busy) return 'Claude is still working on a request. Wait for it to finish or stop it.';
-    const r = c?.render.busyReason();
+    const r = c?.render.busyReason() ?? c?.export?.busyReason();
     if (r) return r;
     const locked = await this.refreshLock();
     return locked ? lockMessage(locked) : null;

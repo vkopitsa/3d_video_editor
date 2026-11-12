@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ADD_ASSET, menuModel, moveIndex, type MenuItem } from './menuModel';
 import { CaptionsDialog } from '../captions/CaptionsDialog';
 import { McpDialog } from '../mcp/McpDialog';
+import { ExportDialog } from './ExportDialog';
 import { AboutDialog, AlertDialog, NewProjectDialog, FormatDialog, CameraDialog, RenderRangeDialog } from './dialogs';
 import { useProject } from '../projects/useProject';
 import type { RenderUi } from '../render/useRender';
 
 type Item = Exclude<MenuItem, { separator: true }>;
-type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'format' } | { kind: 'camera' } | { kind: 'captions' } | { kind: 'mcp' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
+type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'export' } | { kind: 'format' } | { kind: 'camera' } | { kind: 'captions' } | { kind: 'mcp' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
 
 type Props = {
   /** Project title and folder, shown centred. */
@@ -56,6 +57,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       case 'undo-last':
         if (!p.undoLast()) setDialog({ kind: 'alert', title: 'Not connected', message: 'Not connected to Studio, so nothing was undone. Wait for it to reconnect and try again.' });
         break;
+      case 'export': setDialog({ kind: 'export' }); break;
       case 'render': render?.startRender(); break;
       case 'render-range': setDialog({ kind: 'range' }); break;
       case 'still': render?.finalStill(frame); break;
@@ -182,6 +184,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       <div className="menubar-right" />
       {dialog?.kind === 'new' && <NewProjectDialog existing={p.projects.map((x) => x.name)} onCreate={p.create} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'range' && render && <RenderRangeDialog durationInFrames={durationInFrames} onRender={(f) => render.startRender(f)} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'export' && <ExportDialog projectPath={projectPath ?? ''} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'camera' && <CameraDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'format' && <FormatDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'captions' && <CaptionsDialog onClose={() => setDialog(null)} />}

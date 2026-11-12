@@ -39,6 +39,7 @@ export function menuModel(s: MenuState): Menu[] {
         { id: 'open-project', label: 'Open project', shortcut: 'Ctrl+O', ...gate(busy), children: openItems },
         { separator: true },
         { id: 'add-asset', label: 'Add asset…', ...gate(none, busy) },
+        { id: 'export', label: 'Export…', ...gate(none, busy) },
         { separator: true },
         { id: 'close-project', label: 'Close project', ...gate(none, busy) },
       ],

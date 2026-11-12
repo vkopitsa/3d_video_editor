@@ -118,6 +118,19 @@ the project render `<Captions>` from `@studio/contract` (white text on a dark bo
 translate/create request in the chat input. Changes are committed without a `Studio-Turn` trailer and are blocked
 while Claude or a render is busy. The old `subtitles` manifest field is still read when `captions` is absent.
 
+## Caption voice-over (text to speech)
+
+Each caption language row on the timeline has a nested "Voice (lang)" row: an ordinary audio track (`voice-<lang>` in
+`audio-tracks.json`) with one clip per caption cue, placed at the cue start. Right-click a caption cue for "Generate voice" or
+"Import audio file..." (attach a file you made elsewhere, e.g. downloaded from elevenlabs.io). The voice row header has
+"Generate missing", "Regenerate all" and a settings button. Generated files are saved as `public/audio/voice-<lang>-<n>.wav|mp3`.
+
+- **Local (default, free):** macOS `say` (the voice for the caption language is chosen automatically, e.g. Lesya for `uk`), or
+  `espeak-ng` on other systems (install it yourself).
+- **ElevenLabs (paid credits):** set `ELEVENLABS_API_KEY` in the environment before `npm run dev`, or enter the key in the voice
+  settings dialog (write-only; stored per user in `~/.config/studio/tts.json`, mode 0600, never in the project or in git).
+  The environment variable wins. Every generated cue spends credits.
+
 ## MCP servers
 
 Edit → MCP Servers… adds, edits, enables and deletes MCP servers for the Claude agent of the open project. Two kinds:

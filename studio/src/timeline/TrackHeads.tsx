@@ -4,8 +4,9 @@ import { CAMERA_LANES } from './automationModel';
 import { endAssetDrag, isAssetDrag, readAssetDrag } from '../assets/assetsApi';
 
 /** Eye toggle (editor-only visibility) for the scenes and subtitles rows. */
-export const EyeHead: React.FC<{ label: string; className: string; hidden: boolean; onToggle(): void }> = ({ label, className, hidden, onToggle }) => (
+export const EyeHead: React.FC<{ label: string; className: string; hidden: boolean; onToggle(): void; collapsed?: boolean; onCollapse?(): void }> = ({ label, className, hidden, onToggle, collapsed, onCollapse }) => (
   <div className={`tl-head ${className}`}>
+    {onCollapse && <button type="button" className="tl-icon" aria-label={`${collapsed ? 'Expand' : 'Collapse'} voice of ${label}`} aria-expanded={!collapsed} onClick={onCollapse}>{collapsed ? '▸' : '▾'}</button>}
     <button type="button" className="tl-icon" aria-label={`${hidden ? 'Show' : 'Hide'} ${label}`} aria-pressed={hidden} onClick={onToggle}>{hidden ? '🙈' : '👁'}</button>
     <span className="tl-head-name">{label}</span>
   </div>
@@ -19,8 +20,10 @@ export const AudioHead: React.FC<{
   onRange(): void;
   /** An asset dropped on the header (added at the playhead). */
   onAssetDrop(src: string): void;
-}> = ({ track, onChange, onDelete, rangeArmed, onRange, onAssetDrop }) => (
-  <div className="tl-head audio" title="Drop an audio asset here to add it at the playhead"
+  /** Extra controls on a second line (the voice row's generate buttons); also marks the head as nested. */
+  extra?: React.ReactNode;
+}> = ({ track, onChange, onDelete, rangeArmed, onRange, onAssetDrop, extra }) => (
+  <div className={`tl-head audio${extra ? ' voice' : ''}`} title="Drop an audio asset here to add it at the playhead"
     onDragEnter={(e) => { if (isAssetDrag(e.dataTransfer)) e.preventDefault(); }}
     onDragOver={(e) => { if (isAssetDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
     onDrop={(e) => { const src = readAssetDrag(e.dataTransfer); if (!src) return; e.preventDefault(); endAssetDrag(); onAssetDrop(src); }}>
@@ -33,6 +36,7 @@ export const AudioHead: React.FC<{
     <span className="muted">%</span>
     <button type="button" className="tl-icon range" aria-label={`Range on ${track.name} volume line`} aria-pressed={rangeArmed} title="Range: drag over the row to add boundary points to the volume line (or hold Alt and drag)" onClick={onRange}>⇔</button>
     <button type="button" className="tl-icon" aria-label={`Delete ${track.name}`} onClick={onDelete}>×</button>
+    {extra && <div className="tl-voice-actions">{extra}</div>}
   </div>
 );
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudioClip, AudioTracksData } from '@studio/contract';
-import { addClip, addTrack, deleteClip, makeClip, moveClip, removeTrack, trimLeft, trimRight } from './audioModel';
+import { ensureVoiceTrack, addClip, addTrack, deleteClip, makeClip, moveClip, removeTrack, trimLeft, trimRight } from './audioModel';
 
 const clip = (o: Partial<AudioClip> = {}): AudioClip => ({ id: 'c', src: 'audio/a.mp3', from: 100, trimStart: 20, duration: 50, volume: 1, ...o });
 const data = (): AudioTracksData => addClip(addClip(addTrack(addTrack({ version: 1, tracks: [] }, 'a'), 'b'), 'a', clip()), 'b', clip({ id: 'd', from: 0 }));
@@ -32,5 +32,13 @@ describe('audio model', () => {
     expect(trimRight(clip(), 0, 300).duration).toBe(1);
     expect(trimRight(clip(), 900, 200).duration).toBe(100);
     expect(trimRight(clip(), 900, 900, 100).duration).toBe(80); // file has 100 frames, 20 trimmed
+  });
+});
+
+describe('ensureVoiceTrack', () => {
+  it('adds the voice track once', () => {
+    const d = ensureVoiceTrack({ version: 1, tracks: [] }, 'uk');
+    expect(d.tracks.map((t) => t.id)).toEqual(['voice-uk']);
+    expect(ensureVoiceTrack(d, 'uk')).toBe(d);
   });
 });

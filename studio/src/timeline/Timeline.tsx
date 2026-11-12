@@ -4,14 +4,15 @@ import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
 import { sceneTag } from '../tags/partTag';
-import { cameraParamPoints, parseSrt, type CameraParam, type Cue } from '@studio/contract';
+import { cameraParamPoints, parseSrt, voiceClipId, voiceTrackId, type AudioTrack, type CameraParam, type Cue } from '@studio/contract';
 import { AudioRows, addAssetClip } from './AudioRows';
 import { AudioHead, CameraHead, EyeHead } from './TrackHeads';
 import { AutomationLane } from './AutomationLane';
 import { CAMERA_LANES } from './automationModel';
 import { useCameraKeys } from './useCameraKeys';
-import { addTrack, deleteClip, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
+import { addTrack, deleteClip, ensureVoiceTrack, findClip, patchClip, removeTrack, updateTrack } from './audioModel';
 import { useAudioTracks } from './useAudioTracks';
+import { VoiceActions, VoiceSettingsDialog, useVoiceActions } from './voice';
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const TICKS = [1, 2, 5, 10, 15, 30, 60, 120];
@@ -32,7 +33,7 @@ function useHiddenRows() {
   return { hidden, toggle };
 }
 
-type CueTrack = { key: string; label: string; cues: Cue[] };
+type CueTrack = { key: string; label: string; cues: Cue[]; lang?: string };
 
 /** Cues of every caption language, active first (refetched whenever the manifest reloads, e.g. after a chat turn). */
 function useSubtitles(): CueTrack[] {
@@ -46,7 +47,7 @@ function useSubtitles(): CueTrack[] {
     const active = m.captions?.active;
     const ordered = active && langs.includes(active) ? [active, ...langs.filter((l) => l !== active)] : langs;
     const jobs = ordered.length
-      ? ordered.map((l) => text(`/api/captions/${encodeURIComponent(l)}`).then((t) => ({ key: l === ordered[0] ? 'subs' : `subs:${l}`, label: `Captions (${l})`, cues: parseSrt(t) })))
+      ? ordered.map((l) => text(`/api/captions/${encodeURIComponent(l)}`).then((t) => ({ key: l === ordered[0] ? 'subs' : `subs:${l}`, label: `Captions (${l})`, cues: parseSrt(t), lang: l })))
       : [text('/api/subtitles').then((t) => ({ key: 'subs', label: 'Subtitles', cues: parseSrt(t) }))];
     Promise.all(jobs).then((t) => live && setTracks(t));
     return () => { live = false; };
@@ -74,6 +75,37 @@ export const Timeline: React.FC = () => {
   const [rangeLane, setRangeLane] = useState<string | null>(null); // lane whose Range helper is armed
   const lane = CAMERA_LANES.find((l) => l.param === camParam)!;
   const sel = selected ? findClip(audio.data, selected) : null;
+  const voice = useVoiceActions(audio.settle, audio.reload, setAudioError);
+  const [voiceSettings, setVoiceSettings] = useState<string | null>(null);
+  const [cueMenu, setCueMenu] = useState<{ x: number; y: number; lang: string; cue: number } | null>(null);
+  const importTarget = useRef<{ lang: string; cue: number } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Caption languages get a nested voice row (bound to audio track voice-<lang>); other tracks keep the normal list.
+  const voiceLangs = subTracks.flatMap((t) => (t.lang ? [t.lang] : []));
+  const isNested = (t: AudioTrack) => voiceLangs.some((l) => voiceTrackId(l) === t.id);
+  const viewData = useMemo(() => voiceLangs.reduce(ensureVoiceTrack, audio.data), [audio.data, voiceLangs.join('|')]);
+  const plainTracks = audio.data.tracks.filter((t) => !isNested(t));
+  const audioHeadProps = (t: AudioTrack, ensure?: string) => ({
+    track: t, rangeArmed: rangeLane === t.id, onRange: () => setRangeLane((r) => (r === t.id ? null : t.id)),
+    onChange: (patch: Partial<Omit<AudioTrack, 'id' | 'clips'>>) => audio.set(updateTrack(ensure ? ensureVoiceTrack(audio.latest.current, ensure) : audio.latest.current, t.id, patch)),
+    onAssetDrop: (src: string) => {
+      if (ensure) audio.set(ensureVoiceTrack(audio.latest.current, ensure), false);
+      addAssetClip(audio.latest, audio.set, t.id, src, Math.round(p.time * m.fps), m.fps, m.durationInFrames)
+        .then(setSelected, (err) => setAudioError(`Could not add ${src}: ${err instanceof Error ? err.message : String(err)}`));
+    },
+    onDelete: () => {
+      if (t.clips.length && !window.confirm(`Delete "${t.name}" and its ${t.clips.length} clip(s)?`)) return;
+      if (sel && t.clips.some((c) => c.id === sel.clip.id)) setSelected(null);
+      audio.set(removeTrack(audio.latest.current, t.id));
+    },
+  });
+  useEffect(() => { // close the cue menu on Escape / any click / scroll
+    if (!cueMenu) return;
+    const close = () => setCueMenu(null);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('pointerdown', close); window.addEventListener('keydown', key); window.addEventListener('scroll', close, true);
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key); window.removeEventListener('scroll', close, true); };
+  }, [cueMenu]);
 
   const minPps = () => Math.max(1, (scroller.current?.clientWidth ?? 800) / total);
   useEffect(() => { // fit the whole video initially
@@ -207,22 +239,17 @@ export const Timeline: React.FC = () => {
         <div className="tl-head-ruler" />
         <EyeHead label="Scenes" className="scenes" hidden={!!hidden.scenes} onToggle={() => toggle('scenes')} />
         {subTracks.map((t) => (
-          <EyeHead key={t.key} label={t.label} className="subs" hidden={!!hidden[t.key]} onToggle={() => toggle(t.key)} />
+          <React.Fragment key={t.key}>
+            <EyeHead label={t.label} className="subs" hidden={!!hidden[t.key]} onToggle={() => toggle(t.key)}
+              collapsed={t.lang ? !!hidden[`voice:${t.lang}`] : undefined} onCollapse={t.lang ? () => toggle(`voice:${t.lang}`) : undefined} />
+            {t.lang && !hidden[`voice:${t.lang}`] && viewData.tracks.filter((v) => v.id === voiceTrackId(t.lang!)).map((v) => (
+              <AudioHead key={v.id} {...audioHeadProps(v, t.lang)}
+                extra={<VoiceActions lang={t.lang!} busy={voice.busy} onGenerate={(c, label) => void voice.generate(t.lang!, c, label)} onSettings={() => setVoiceSettings(t.lang!)} />} />
+            ))}
+          </React.Fragment>
         ))}
         <CameraHead param={camParam} onParam={(p) => { setCamParam(p); setRangeLane(null); }} rangeArmed={rangeLane === 'camera'} onRange={() => setRangeLane((r) => (r === 'camera' ? null : 'camera'))} />
-        {audio.data.tracks.map((t) => (
-          <AudioHead key={t.id} track={t} rangeArmed={rangeLane === t.id} onRange={() => setRangeLane((r) => (r === t.id ? null : t.id))}
-            onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
-            onAssetDrop={(src) => {
-              addAssetClip(audio.latest, audio.set, t.id, src, Math.round(p.time * m.fps), m.fps, m.durationInFrames)
-                .then(setSelected, (err) => setAudioError(`Could not add ${src}: ${err instanceof Error ? err.message : String(err)}`));
-            }}
-            onDelete={() => {
-              if (t.clips.length && !window.confirm(`Delete "${t.name}" and its ${t.clips.length} clip(s)?`)) return;
-              if (sel && t.clips.some((c) => c.id === sel.clip.id)) setSelected(null);
-              audio.set(removeTrack(audio.latest.current, t.id));
-            }} />
-        ))}
+        {plainTracks.map((t) => <AudioHead key={t.id} {...audioHeadProps(t)} />)}
         <button type="button" className="tl-add-track" aria-label="Add audio track" onClick={() => audio.set(addTrack(audio.latest.current))}>+</button>
       </div>
       <div className="tl-scroll" ref={scroller}>
@@ -250,13 +277,22 @@ export const Timeline: React.FC = () => {
             ))}
           </div>
           {subTracks.map((t) => (
-            <div key={t.key} className="tl-row subs">
-              {!hidden[t.key] && t.cues.map((c) => (
-                <div key={c.start} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
-                  {c.text}
-                </div>
-              ))}
-            </div>
+            <React.Fragment key={t.key}>
+              <div className="tl-row subs">
+                {!hidden[t.key] && t.cues.map((c, i) => (
+                  <div key={c.start} className={`tl-cue${t.lang && audio.data.tracks.some((v) => v.clips.some((cl) => cl.id === voiceClipId(t.lang!, i))) ? ' has-voice' : ''}`}
+                    style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={t.lang ? `${c.text}\n(right-click: generate or import voice)` : c.text}
+                    onContextMenu={t.lang ? (e) => { e.preventDefault(); setCueMenu({ x: e.clientX, y: e.clientY, lang: t.lang!, cue: i }); } : undefined}>
+                    {c.text}
+                  </div>
+                ))}
+              </div>
+              {t.lang && !hidden[`voice:${t.lang}`] && (
+                <AudioRows data={viewData} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
+                  timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError}
+                  rangeLane={rangeLane} onRangeDone={() => setRangeLane(null)} filter={(v) => v.id === voiceTrackId(t.lang!)} />
+              )}
+            </React.Fragment>
           ))}
           <div className="tl-row cam">
             <AutomationLane key={camParam} label={`Camera ${lane.label}`} points={cameraParamPoints(cam.settings, camParam)}
@@ -265,7 +301,7 @@ export const Timeline: React.FC = () => {
               rangeArmed={rangeLane === 'camera'} onRangeDone={() => setRangeLane(null)}
               onChange={(pts, commit) => cam.edit(camParam, pts, commit)} />
           </div>
-          <AudioRows data={audio.data} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
+          <AudioRows data={audio.data} filter={(v) => !isNested(v)} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
             timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError}
             rangeLane={rangeLane} onRangeDone={() => setRangeLane(null)} />
           <div className="tl-playhead" style={{ left: x(p.time) }}>
@@ -274,6 +310,19 @@ export const Timeline: React.FC = () => {
         </div>
       </div>
       </div>
+      {cueMenu && (
+        <div className="tl-cue-menu" role="menu" style={{ left: cueMenu.x, top: cueMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { const c = cueMenu; setCueMenu(null); void voice.generate(c.lang, [c.cue], 'Generating voice...'); }}>Generate voice</button>
+          <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { importTarget.current = { lang: cueMenu.lang, cue: cueMenu.cue }; setCueMenu(null); fileInput.current?.click(); }}>Import audio file…</button>
+        </div>
+      )}
+      <input ref={fileInput} type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" hidden aria-label="Import voice audio file"
+        onChange={(e) => {
+          const f = e.target.files?.[0]; const t = importTarget.current;
+          e.target.value = '';
+          if (f && t) void voice.importFile(t.lang, t.cue, f);
+        }} />
+      {voiceSettings && <VoiceSettingsDialog lang={voiceSettings} onClose={() => setVoiceSettings(null)} />}
     </div>
   );
 };

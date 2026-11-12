@@ -4,6 +4,7 @@ build/
 out/
 chunks/
 renders/
+exports/
 *.mp4
 *.mov
 .superpowers/

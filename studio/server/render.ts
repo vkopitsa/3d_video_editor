@@ -132,7 +132,8 @@ export class RenderManager {
     });
   }
 
-  async startRender(opts: { frames?: string; quality?: 'final' | 'draft' } = {}): Promise<StartResult> {
+  /** `hooks` let a caller (Export) follow this render: `onSettled` runs right after the job slot is freed. */
+  async startRender(opts: { frames?: string; quality?: 'final' | 'draft' } = {}, hooks: { onProgress?: (done: number, total: number) => void; onSettled?: (r: { done?: string; failed?: string; cancelled: boolean }) => void } = {}): Promise<StartResult> {
     const busy = this.busyReason() ?? this.o.externalBusy?.() ?? null;
     if (busy) return { ok: false, busy };
     this.starting = true; // reserved before any await
@@ -153,12 +154,14 @@ export class RenderManager {
       p = this.exec('render', SCRIPTS.render, args, (done, total) => {
         this.progress = { done, total };
         this.o.send({ type: 'render-progress', done, total });
+        hooks.onProgress?.(done, total);
       });
     } finally {
       this.starting = false; // exec has set this.job synchronously on success
     }
     this.o.send(this.state());
     void p.then((r) => {
+      hooks.onSettled?.({ done: r.code === 0 && r.failed === undefined ? r.done : undefined, failed: r.failed ?? (r.code === 0 ? undefined : `The render stopped unexpectedly (exit ${r.code}).`), cancelled: r.cancelled });
       if (r.cancelled) this.o.send({ type: 'render-cancelled' });
       else if (r.code === 0 && r.done && r.failed === undefined) this.o.send({ type: 'render-done', path: r.done });
       else this.o.send({ type: 'render-failed', reason: r.failed ?? (r.code === 0 ? 'The render ended without reporting an output file.' : `The render stopped unexpectedly (exit ${r.code}).`), stderrTail: r.stderr });

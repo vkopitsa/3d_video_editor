@@ -56,5 +56,11 @@ export function useAudioTracks() {
 
   useEffect(() => () => { if (timer.current) void flush(); }, [flush]); // save a pending change on unmount
 
-  return { data, set, latest, error, clearError: () => setError(null) };
+  /** Saves any pending edit and waits for the save to finish (so a server-side change does not race a stale PUT). */
+  const settle = useCallback(async () => {
+    if (timer.current) await flush();
+    while (inflight.current) await new Promise((r) => setTimeout(r, 40));
+  }, [flush]);
+
+  return { data, set, latest, reload: load, settle, error, clearError: () => setError(null) };
 }

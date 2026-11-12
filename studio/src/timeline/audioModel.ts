@@ -1,4 +1,4 @@
-import type { AudioClip, AudioTrack, AudioTracksData } from '@studio/contract';
+import { voiceTrackId, type AudioClip, type AudioTrack, type AudioTracksData } from '@studio/contract';
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 let counter = 0;
@@ -62,3 +62,8 @@ export function trimRight(c: AudioClip, newEnd: number, total: number, srcFrames
   const end = clamp(Math.round(newEnd), c.from + 1, Math.max(c.from + 1, max));
   return { ...c, duration: end - c.from };
 }
+
+/** Adds the (empty) generated-voice track `voice-<lang>` if missing. */
+export const ensureVoiceTrack = (d: AudioTracksData, lang: string): AudioTracksData =>
+  d.tracks.some((t) => t.id === voiceTrackId(lang)) ? d
+    : { ...d, tracks: [...d.tracks, { id: voiceTrackId(lang), name: `Voice (${lang})`, muted: false, volume: 1, clips: [] }] };
