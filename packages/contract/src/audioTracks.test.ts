@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateAudioTracks, type AudioTracksData } from './audioTracks';
+import { clipVolumeAt, envelopeAt, validateAudioTracks, type AudioTracksData } from './audioTracks';
 
 const clip = (o: Record<string, unknown> = {}) => ({ id: 'c1', src: 'audio/a.mp3', from: 0, trimStart: 0, duration: 30, volume: 1, ...o });
 const data = (clips: unknown[] = [clip()], o: Record<string, unknown> = {}) =>
@@ -36,4 +36,31 @@ describe('validateAudioTracks', () => {
     expect(validateAudioTracks(data([clip({ from: 80, duration: 20 })]), 100)).toEqual([]);
   });
   it('types', () => { const d: AudioTracksData = { version: 1, tracks: [] }; expect(d.tracks).toEqual([]); });
+});
+
+describe('volumeKeys', () => {
+  const errs = (keys: unknown) => validateAudioTracks(data([clip()], { volumeKeys: keys }), 60);
+  it('accepts sorted unique keys inside the video', () => {
+    expect(errs([{ frame: 0, volume: 0 }, { frame: 60, volume: 1 }])).toEqual([]);
+    expect(errs([])).toEqual([]);
+  });
+  it('rejects bad keys', () => {
+    for (const k of ['x', [{ frame: 1.5, volume: 1 }], [{ frame: 61, volume: 1 }], [{ frame: 5, volume: 1 }, { frame: 5, volume: 1 }],
+      [{ frame: 9, volume: 1 }, { frame: 3, volume: 1 }], [{ frame: 1, volume: 2 }], [{ frame: 1, volume: -0.1 }], [null]])
+      expect(errs(k).length).toBeGreaterThan(0);
+  });
+  it('envelope is 1 without keys, interpolated with them', () => {
+    expect(envelopeAt({}, 5)).toBe(1);
+    const t = { volumeKeys: [{ frame: 10, volume: 0 }, { frame: 20, volume: 1 }] };
+    expect(envelopeAt(t, 0)).toBe(0);
+    expect(envelopeAt(t, 15)).toBe(0.5);
+    expect(envelopeAt(t, 50)).toBe(1);
+  });
+  it('clip volume = track x envelope(absolute frame) x clip, converting clip-local frames', () => {
+    const t = { volume: 0.5, volumeKeys: [{ frame: 100, volume: 0 }, { frame: 200, volume: 1 }] };
+    const c = { from: 100, volume: 0.8 };
+    expect(clipVolumeAt(t, c, 0)).toBe(0);
+    expect(clipVolumeAt(t, c, 50)).toBeCloseTo(0.5 * 0.5 * 0.8);
+    expect(clipVolumeAt({ volume: 0.5 }, c, 7)).toBeCloseTo(0.4);
+  });
 });

@@ -40,7 +40,7 @@ export function validateManifest(m: StudioManifest): string[] {
   checkIds('scene', m.scenes.map((s) => s.id));
   checkIds('part', m.parts.map((p) => p.id));
 
-  const camErr = validateCamera(m.camera);
+  const camErr = validateCamera(m.camera, m.durationInFrames);
   if (camErr) errors.push(camErr);
 
   const c = m.captions;

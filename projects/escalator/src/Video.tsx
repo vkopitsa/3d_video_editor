@@ -4,7 +4,7 @@ import { useThree } from "@react-three/fiber";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { MainEscalator } from "./Main";
 import { MovingWalk, Spiral, HORIZONTAL, INCLINED } from "./Others";
-import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig, applyCamera, type CameraSettings } from "@studio/contract";
+import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig, applyCamera, cameraAt, type CameraSettings } from "@studio/contract";
 import { AudioTracks } from "./AudioTracks";
 import audioTracks from "../audio-tracks.json";
 import studio from "../studio.json";
@@ -17,17 +17,18 @@ import { Post } from "./look/Post";
 
 const settings = (studio as { camera?: CameraSettings }).camera; // studio.json `camera`: distance / fov / heightOffset
 
-const CameraRig: React.FC<{ t: number }> = ({ t }) => {
+const CameraRig: React.FC<{ t: number; frame: number }> = ({ t, frame }) => {
   const { camera: cam, invalidate } = useThree();
   React.useLayoutEffect(() => {
     const k = camera(t);
-    const { p, t: tg } = applyCamera(k.p, k.t, settings);
+    const cs = cameraAt(settings, frame); // static settings unless studio.json camera.keys animate them
+    const { p, t: tg } = applyCamera(k.p, k.t, cs);
     cam.position.set(...p);
     cam.lookAt(...tg);
-    if (settings?.fov !== undefined && cam instanceof THREE.PerspectiveCamera) cam.fov = settings.fov;
+    if (cs?.fov !== undefined && cam instanceof THREE.PerspectiveCamera) cam.fov = cs.fov;
     cam.updateProjectionMatrix();
     invalidate();
-  }, [t, cam, invalidate]);
+  }, [t, frame, cam, invalidate]);
   return null;
 };
 
@@ -52,7 +53,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
           So the provider lives inside the canvas.
         */}
         <StudioProvider value={{ editor, quality, onPick, onHover, frame }}>
-        <CameraRig t={t} />
+        <CameraRig t={t} frame={frame} />
         <EnvironmentMap />
         <Lighting quality={quality} t={t} />
         <Station />

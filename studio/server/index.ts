@@ -227,7 +227,7 @@ async function main() {
       const r = await setProjectCamera(ctx.dir, req.body?.camera ?? null);
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       const d = r.camera;
-      const desc = d ? [d.distance !== undefined && `distance ${d.distance}`, d.fov !== undefined && `fov ${d.fov}`, d.heightOffset !== undefined && `height ${d.heightOffset}`].filter(Boolean).join(', ') : 'reset to default';
+      const desc = d ? [d.distance !== undefined && `distance ${d.distance}`, d.fov !== undefined && `fov ${d.fov}`, d.heightOffset !== undefined && `height ${d.heightOffset}`, d.keys?.length && `${d.keys.length} keyframes`].filter(Boolean).join(', ') : 'reset to default';
       await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set camera ${desc || 'reset to default'}`);
       res.json({ ok: true, camera: r.camera });
     });

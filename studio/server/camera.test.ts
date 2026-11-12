@@ -28,6 +28,16 @@ describe('setProjectCamera', () => {
     for (const c of [{ distance: 9 }, { fov: 1 }, { distance: 'a' }, [], 5, { foo: 1 }]) expect((await setProjectCamera(dir, c)).ok).toBe(false);
     expect(read().camera).toBeUndefined();
   });
+  it('saves keys, drops an empty list, and rejects bad keys', async () => {
+    const keys = [{ frame: 0, distance: 1 }, { frame: 300, distance: 2 }];
+    expect(await setProjectCamera(dir, { distance: 1, keys })).toEqual({ ok: true, camera: { distance: 1, keys } });
+    expect(read().camera.keys).toEqual(keys);
+    expect(await setProjectCamera(dir, { distance: 2, keys: [] })).toEqual({ ok: true, camera: { distance: 2 } });
+    expect(await setProjectCamera(dir, { keys: [] })).toEqual({ ok: true, camera: null });
+    for (const bad of [[{ frame: 301, distance: 1 }], [{ frame: 5 }, { frame: 5 }], [{ frame: 1, distance: 9 }]])
+      expect((await setProjectCamera(dir, { keys: bad })).ok).toBe(false);
+    expect(read().camera).toBeUndefined();
+  });
   it('reports unreadable studio.json', async () => {
     writeFileSync(path.join(dir, 'studio.json'), '{nope');
     expect((await setProjectCamera(dir, { distance: 2 })).ok).toBe(false);

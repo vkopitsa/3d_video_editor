@@ -5,5 +5,6 @@ export type { StudioContextValue } from './pick';
 export * from './audioTracks';
 export * from './format';
 export * from './camera';
+export * from './keyframes';
 export * from './captions';
 export { Captions } from './CaptionsOverlay';
