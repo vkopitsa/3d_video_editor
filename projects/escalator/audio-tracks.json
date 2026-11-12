@@ -475,6 +475,206 @@
           "volume": 1
         }
       ]
+    },
+    {
+      "id": "sfx-ambience",
+      "name": "SFX: ambience",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-ambience-0",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 0,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-1",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 600,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-2",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 1200,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-3",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 1800,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-4",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 2400,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-5",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 3000,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-6",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 3600,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-7",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 4200,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-8",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 4800,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-9",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 5400,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-10",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 6000,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-11",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 6600,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-12",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 7200,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-13",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 7800,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        },
+        {
+          "id": "sfx-ambience-14",
+          "src": "audio/sfx-ambience-a.mp3",
+          "from": 8400,
+          "trimStart": 0,
+          "duration": 600,
+          "volume": 0.15
+        }
+      ]
+    },
+    {
+      "id": "sfx-chain",
+      "name": "SFX: chain",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-chain-0",
+          "src": "audio/sfx-chain-a.mp3",
+          "from": 2040,
+          "trimStart": 0,
+          "duration": 450,
+          "volume": 0.35
+        },
+        {
+          "id": "sfx-chain-1",
+          "src": "audio/sfx-chain-b.mp3",
+          "from": 2490,
+          "trimStart": 0,
+          "duration": 285,
+          "volume": 0.35
+        }
+      ]
+    },
+    {
+      "id": "sfx-motor",
+      "name": "SFX: motor",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-motor-0",
+          "src": "audio/sfx-motor-a.mp3",
+          "from": 3750,
+          "trimStart": 0,
+          "duration": 450,
+          "volume": 0.35
+        },
+        {
+          "id": "sfx-motor-1",
+          "src": "audio/sfx-motor-b.mp3",
+          "from": 4200,
+          "trimStart": 0,
+          "duration": 450,
+          "volume": 0.35
+        },
+        {
+          "id": "sfx-motor-2",
+          "src": "audio/sfx-motor-a.mp3",
+          "from": 4650,
+          "trimStart": 0,
+          "duration": 150,
+          "volume": 0.35
+        }
+      ]
+    },
+    {
+      "id": "sfx-estop",
+      "name": "SFX: emergency stop",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "sfx-estop-0",
+          "src": "audio/sfx-estop-a.mp3",
+          "from": 6480,
+          "trimStart": 0,
+          "duration": 90,
+          "volume": 0.6
+        }
+      ]
     }
   ]
 }
