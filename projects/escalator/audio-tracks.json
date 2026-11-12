@@ -23,6 +23,12 @@
           "duration": 223,
           "volume": 1
         }
+      ],
+      "volumeKeys": [
+        {
+          "frame": 2098,
+          "volume": 1
+        }
       ]
     }
   ]
