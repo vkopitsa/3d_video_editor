@@ -1,4 +1,5 @@
 import { isLangCode } from './captions';
+import { validateCamera, type CameraSettings } from './camera';
 
 export type SceneDef = { id: string; label: string; start: number; end: number }; // seconds
 export type PartInfo = { id: string; label: string; group: string; instanced?: boolean; instanceLabel?: string };
@@ -7,6 +8,7 @@ export type StudioManifest = {
   fps: number; width: number; height: number; durationInFrames: number;
   scenes: SceneDef[]; parts: PartInfo[];
   subtitles?: string; // legacy: path relative to project dir. Prefer `captions`.
+  camera?: CameraSettings; // framing: distance multiplier, fov override, height offset
   captions?: CaptionsConfig; // files: public/captions/<lang>.srt
   scripts: { render: string; still: string; typecheck: string }; // npm script names
 };
@@ -37,6 +39,9 @@ export function validateManifest(m: StudioManifest): string[] {
   };
   checkIds('scene', m.scenes.map((s) => s.id));
   checkIds('part', m.parts.map((p) => p.id));
+
+  const camErr = validateCamera(m.camera);
+  if (camErr) errors.push(camErr);
 
   const c = m.captions;
   if (c !== undefined) {
