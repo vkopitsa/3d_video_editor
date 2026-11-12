@@ -237,3 +237,14 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .tl-cue-menu button { text-align: left; font-size: 12px; }
 .tl-voice-busy { font-size: 11px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 8px; } .check.sub { margin-left: 22px; }
+
+.ctx { border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.ctx > button { width: 100%; text-align: left; background: none; border: 0; color: var(--fg); padding: 4px 8px; cursor: pointer; }
+.ctx-body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.ctx-sum { display: flex; justify-content: space-between; }
+.ctx-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #2a2d33; }
+.ctx-list { display: flex; flex-direction: column; gap: 2px; }
+.ctx-row { display: flex; align-items: center; gap: 6px; }
+.ctx-row .sq { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.ctx-row .nm { flex: 1; }
+.ctx-row .num { color: var(--muted, #9aa4b2); font-variant-numeric: tabular-nums; }

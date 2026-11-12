@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "studio", "runtimeExecutable": "env", "runtimeArgs": ["STUDIO_PORT=5279", "npx", "tsx", "studio/server/index.ts"], "port": 5279 }
+  ]
+}

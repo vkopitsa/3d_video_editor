@@ -4,6 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import type { StudioManifest } from '@studio/contract';
+import type { ContextUsage } from '../shared/contextUsage';
 import type { Tag } from '../shared/tags';
 import type { RunAgent, ToolVerdict } from './agent';
 import { GitUndo } from './git';
@@ -37,6 +38,7 @@ export type ServerMsg =
   | { type: 'history'; chatId: string | null; events: ChatEvent[] }
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; summary: string }
+  | { type: 'context'; usage: ContextUsage }
   | ({ type: 'approval' } & PendingApproval)
   | { type: 'resolved'; id: string; allow: boolean }
   | { type: 'state'; working: boolean; pendingApprovals: PendingApproval[]; turnStartedAt?: number }
@@ -63,7 +65,7 @@ export type SessionOptions = {
 
 const KNOWN = new Set(['ask', 'approve', 'cancel', 'undo', 'undo-last', 'new-chat', 'open-chat', 'delete-chat']);
 /** Events kept in the chat history (not state / busy / chat bookkeeping). */
-const RECORDED = new Set(['user', 'text', 'tool', 'approval', 'resolved', 'done', 'error', 'notice']);
+const RECORDED = new Set(['user', 'text', 'tool', 'approval', 'resolved', 'done', 'error', 'notice', 'context']);
 const SHA = /^[0-9a-f]{7,40}$/;
 const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 

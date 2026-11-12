@@ -1,10 +1,12 @@
 import { query, type CanUseTool, type HookCallback, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { toContextUsage, type ContextUsage } from '../shared/contextUsage';
 import type { ContentBlock } from './attachments';
 import type { SdkMcpConfig } from './mcp';
 
 export type AgentEvent =
   | { type: 'text'; text: string }
-  | { type: 'tool'; name: string; summary: string };
+  | { type: 'tool'; name: string; summary: string }
+  | { type: 'context'; usage: ContextUsage };
 
 export type ToolVerdict = { allow: true } | { allow: false; message: string };
 
@@ -90,6 +92,9 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
         }
       } else if (m.type === 'result' && !m.is_error) {
         ok = true;
+        try { // real numbers from the SDK ('summary' = last response's usage, no extra token-count calls)
+          onEvent({ type: 'context', usage: toContextUsage(await q.getContextUsage({ detail: 'summary' })) });
+        } catch { /* optional: the turn itself succeeded */ }
       } else if (m.type === 'result') {
         error = 'errors' in m && Array.isArray(m.errors) ? m.errors.join('; ') : String((m as { result?: string }).result ?? 'agent error');
       }

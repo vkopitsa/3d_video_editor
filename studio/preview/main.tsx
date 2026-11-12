@@ -118,6 +118,7 @@ const App: React.FC = () => {
         controls={false}
         clickToPlay={false}
         acknowledgeRemotionLicense
+        numberOfSharedAudioTags={32}
         style={{ width: '100%', height: '100%' }}
       />
     </div>

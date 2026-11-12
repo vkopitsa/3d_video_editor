@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTags } from '../tags/store';
+import { ContextUsageView } from './ContextUsage';
 import { tagLabel, useChat, type ChatItem } from './useChat';
 import { AUTH_MESSAGE } from '../session';
 import { checkPending, kindOf, type Pending } from './attachments';
@@ -89,7 +90,7 @@ export const ChatPanel: React.FC = () => {
   const pickModel = (v: string) => { setModel(v); try { localStorage.setItem(MODEL_KEY, v); } catch { /* ignore */ } };
   const [approveMode, setApproveMode] = useState(loadApprove);
   const pickApprove = (v: string) => { setApproveMode(v); try { localStorage.setItem(APPROVE_KEY, v); } catch { /* storage unavailable */ } };
-  const { items, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat } = useChat();
+  const { items, context, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
   useEffect(() => { // e.g. the Captions dialog's "Ask chat": fill the input, never send
@@ -165,6 +166,7 @@ export const ChatPanel: React.FC = () => {
       </div>
       <div className="chat-input">
         <SkillsPanel />
+        <ContextUsageView usage={context} />
         {tags.length > 0 && (
           <div className="chips">
             {tags.map((t, i) => <span key={i} className="chip">{tagLabel(t)}<button aria-label="Remove tag" onClick={() => removeTag(i)}>×</button></span>)}

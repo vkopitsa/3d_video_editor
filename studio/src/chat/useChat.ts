@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Tag } from '../../shared/tags';
 import type { ApprovalDetail } from '../../server/approvalDetail';
+import type { ContextUsage } from '../../shared/contextUsage';
 import { api, studioToken, WS_UNAUTHORIZED } from '../session';
 import { downscaleImage, type Pending } from './attachments';
 import { PROJECT_CHANGED } from '../manifest';
@@ -21,6 +22,14 @@ export function tagLabel(t: Tag): string {
   if (t.kind === 'scene') return `Scene: ${t.label}`;
   if (t.kind === 'asset') return t.path.split('/').pop() ?? t.path;
   return `${t.start.toFixed(1)}s–${t.end.toFixed(1)}s`;
+}
+
+/** Pure: the latest context usage in a live message or a replayed history (null for an empty history). */
+export function applyContext(cur: ContextUsage | null, m: any): ContextUsage | null {
+  if (m.type === 'context') return m.usage as ContextUsage;
+  if (m.type === 'history') return (m.events as any[]).reduce<ContextUsage | null>((acc, e) => (e.type === 'context' ? e.usage : acc), null);
+  if (m.type === 'project-changed') return null;
+  return cur;
 }
 
 /** Pure: folds one server message into the chat items (live messages and replayed history alike). */
@@ -68,6 +77,7 @@ export function useChat() {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [chats, setChats] = useState<ChatInfo[]>([]);
   const [currentChat, setCurrentChat] = useState<string | null>(null);
+  const [context, setContext] = useState<ContextUsage | null>(null);
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
   const [authFailed, setAuthFailed] = useState(false);
@@ -88,6 +98,7 @@ export function useChat() {
       };
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
+        setContext((cur) => applyContext(cur, m));
         switch (m.type) {
           case 'state': setBusy(!!m.working); break;
           case 'chats': setChats(m.chats); setCurrentChat(m.current); return;
@@ -150,5 +161,5 @@ export function useChat() {
   const openChat = useCallback((id: string) => { send({ type: 'open-chat', id }); }, []);
   const deleteChat = useCallback((id: string) => { send({ type: 'delete-chat', id }); }, []);
 
-  return { items, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat };
+  return { items, context, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat };
 }
