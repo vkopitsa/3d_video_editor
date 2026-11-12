@@ -11,6 +11,27 @@ const potMat = mat("#7a1f1f", 0.4, 0.4);
 const lidMat = mat("#a8adb2", 0.35, 0.7);
 const cranberry = mat("#a0142b", 0.35);
 
+
+/** Deterministic lumpy sphere: vertex noise comes from a hash of the position, never Math.random. */
+const lumpy = (r: number, amp: number, seed: number) => {
+  const g = new THREE.SphereGeometry(r, 40, 28);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = Math.sin(x * 61 + seed) * Math.sin(y * 53 + seed * 2) * Math.sin(z * 47 + seed * 3) * 0.6 + Math.sin((x + z) * 29 + y * 17 + seed) * 0.4;
+    const k = 1 + n * amp;
+    p.setXYZ(i, x * k, y * k - (y < 0 ? 0 : 0), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+const torsoGeo = lumpy(0.15, 0.05, 1);
+const breastGeo = lumpy(0.1, 0.045, 7);
+const twine = mat("#d9c9a0", 0.9);
+const herbMat = mat("#4f7a32", 0.8);
+const juice = new THREE.MeshStandardMaterial({ color: "#7a4a1a", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
+const herbs: [number, number, number][] = [[-0.12, 0.03, 0.4], [-0.02, -0.04, 1.9], [0.07, 0.05, 1.1], [0.12, -0.03, 2.6], [-0.2, -0.02, 0.2], [0.0, 0.09, 0.9]];
+
 /** Rising steam puffs; every puff is a function of the frame (looping, fixed hash offsets). */
 export const Steam: React.FC<{ frame: number; amount: number; n?: number; radius?: number; height?: number; seed?: number }> = ({ frame, amount, n = 8, radius = 0.06, height = 0.35, seed = 0 }) => {
   if (amount <= 0.02) return null;
@@ -57,7 +78,9 @@ export const piePos = (frame: number, k: number) => {
 export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
   const b = browning(frame);
   const skin = lerpColor("#e8c3a0", "#8a4a1e", b);
-  const dark = lerpColor("#d8a883", "#6d3410", b);
+  const dark = lerpColor("#dcae88", "#7a3c12", b);
+  const crisp = lerpColor("#d09a72", "#4f230a", b);
+  const rough = 0.62 - 0.22 * b;
   const pos = turkeyPos(frame);
   const onTable = frame > 7650;
   return (
@@ -71,22 +94,42 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={mat("#5b8a3a", 0.8)} position={[0.26, 0.05, 0.14]}><sphereGeometry args={[0.035, 8, 8]} /></mesh>
       </Part>
       <Part id="turkey">
-        <mesh position={[0, 0.14, 0]} scale={[1.5, 1, 1.05]}><sphereGeometry args={[0.15, 24, 18]} /><meshStandardMaterial color={skin} roughness={0.55} /></mesh>
-        <mesh position={[-0.02, 0.2, 0]} scale={[1.2, 0.7, 1.0]}><sphereGeometry args={[0.13, 20, 14]} /><meshStandardMaterial color={dark} roughness={0.5} /></mesh>
-        {/* wings */}
+        {/* torso: lumpy, slightly sagging body */}
+        <mesh geometry={torsoGeo} position={[0, 0.125, 0]} scale={[1.5, 0.92, 1.05]}><meshPhysicalMaterial color={skin} roughness={rough} clearcoat={0.35 + 0.4 * b} clearcoatRoughness={0.45} /></mesh>
+        {/* breast lobes either side of the keel */}
         {[-1, 1].map((s) => (
-          <mesh key={s} position={[0.0, 0.15, s * 0.17]} scale={[1.1, 0.5, 0.45]} rotation={[0, 0, 0.2]}><sphereGeometry args={[0.1, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
+          <mesh key={s} geometry={breastGeo} position={[-0.04, 0.21, s * 0.07]} scale={[1.35, 0.8, 0.85]} rotation={[s * 0.12, 0, -0.1]}>
+            <meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.3 + 0.4 * b} clearcoatRoughness={0.5} />
+          </mesh>
         ))}
-        {/* drumsticks */}
+        {/* crisp, darker ridge along the keel */}
+        <mesh position={[-0.04, 0.262, 0]} scale={[1.9, 0.18, 0.28]}><sphereGeometry args={[0.1, 16, 10]} /><meshStandardMaterial color={crisp} roughness={0.7} /></mesh>
+        {/* wings tucked against the sides, with folded tips */}
         {[-1, 1].map((s) => (
-          <group key={s} position={[0.2, 0.1, s * 0.1]} rotation={[0, s * -0.35, 0.5]}>
-            <mesh position={[0.08, 0, 0]} scale={[1.5, 0.9, 0.9]}><sphereGeometry args={[0.06, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.5} /></mesh>
-            <mesh position={[0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.02, 0.14, 8]} /><meshStandardMaterial color={skin} roughness={0.6} /></mesh>
-            <mesh position={[0.26, 0, 0]}><sphereGeometry args={[0.02, 8, 8]} /><meshStandardMaterial color="#f4ead8" roughness={0.6} /></mesh>
+          <group key={s} position={[-0.03, 0.17, s * 0.165]} rotation={[s * 0.25, s * 0.15, -0.1]}>
+            <mesh geometry={breastGeo} scale={[0.85, 0.36, 0.34]}><meshStandardMaterial color={crisp} roughness={0.6} /></mesh>
+            <mesh position={[0.1, -0.015, s * 0.02]} scale={[0.6, 0.28, 0.3]} rotation={[0, s * 0.4, 0.2]}><sphereGeometry args={[0.07, 12, 8]} /><meshStandardMaterial color={crisp} roughness={0.65} /></mesh>
           </group>
         ))}
-        {/* neck end */}
-        <mesh position={[-0.22, 0.14, 0]} scale={[0.5, 1, 1]}><sphereGeometry args={[0.07, 12, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
+        {/* trussed drumsticks: meaty thigh, tapering shank, bone with foil cap */}
+        {[-1, 1].map((s) => (
+          <group key={s} position={[0.17, 0.1, s * 0.115]} rotation={[0, s * -0.3, 0.38]}>
+            <mesh position={[0.05, 0, 0]} scale={[1.45, 0.95, 0.95]}><sphereGeometry args={[0.062, 16, 12]} /><meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.4 * b + 0.2} /></mesh>
+            <mesh position={[0.16, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.016, 0.034, 0.15, 12]} /><meshStandardMaterial color={skin} roughness={0.55} /></mesh>
+            <mesh position={[0.235, 0, 0]} scale={[1, 0.9, 0.9]}><sphereGeometry args={[0.021, 10, 8]} /><meshStandardMaterial color="#f1e6cf" roughness={0.5} /></mesh>
+            <mesh position={[0.255, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.02, 0.016, 0.03, 10]} /><meshStandardMaterial color="#d7dade" roughness={0.25} metalness={0.8} /></mesh>
+          </group>
+        ))}
+        {/* butcher's twine over the legs */}
+        <mesh material={twine} position={[0.2, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.1, 0.004, 6, 24, Math.PI]} /></mesh>
+        {/* neck end / cavity */}
+        <mesh position={[-0.235, 0.12, 0]} scale={[0.55, 0.9, 1]}><sphereGeometry args={[0.075, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
+        {/* herb sprigs and butter melting on top */}
+        {herbs.map(([x, z, r], i) => (
+          <mesh key={i} material={herbMat} position={[x, 0.268 - Math.abs(z) * 0.1, z]} rotation={[0.3, r, 0.2]} scale={[1, 0.18, 0.45]}><sphereGeometry args={[0.014, 8, 6]} /></mesh>
+        ))}
+        {/* pan juices pooling around the bird */}
+        <mesh material={juice} position={[0, 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.3, 28]} /></mesh>
       </Part>
       <Part id="meat-thermometer">
         <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.0, 0.3, 0.0]} rotation={[0, 0, 0.3]}><cylinderGeometry args={[0.004, 0.004, 0.12, 6]} /></mesh>
