@@ -14,6 +14,14 @@
           "trimStart": 0,
           "duration": 223,
           "volume": 1
+        },
+        {
+          "id": "clip-mwd92hrn0hoy",
+          "src": "audio/mixkit-big-crowd-laughing-460.wav",
+          "from": 2184,
+          "trimStart": 0,
+          "duration": 223,
+          "volume": 1
         }
       ]
     }
