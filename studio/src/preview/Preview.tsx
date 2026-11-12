@@ -96,6 +96,7 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
           title="Preview"
           src={src}
           sandbox="allow-scripts"
+          allow="autoplay" // play arrives via postMessage (no user gesture in the frame); without this, audio is blocked and the Player pauses
           referrerPolicy="no-referrer"
         />
         <StillOverlay />
