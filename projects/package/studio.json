@@ -3,17 +3,25 @@
   "title": "package",
   "compositionId": "Package",
   "fps": 30,
-  "width": 1920,
-  "height": 1080,
+  "width": 1080,
+  "height": 1920,
   "durationInFrames": 300,
-  "captions": { "languages": [], "burnIn": false },
+  "captions": {
+    "languages": [],
+    "burnIn": false
+  },
   "scripts": {
     "render": "render",
     "still": "still",
     "typecheck": "typecheck"
   },
   "scenes": [
-    { "id": "scene-1", "label": "Scene 1", "start": 0, "end": 10 }
+    {
+      "id": "scene-1",
+      "label": "Scene 1",
+      "start": 0,
+      "end": 10
+    }
   ],
   "parts": []
 }
