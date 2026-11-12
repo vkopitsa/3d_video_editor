@@ -12,29 +12,132 @@ const lidMat = mat("#a8adb2", 0.35, 0.7);
 const cranberry = mat("#a0142b", 0.35);
 
 
-/** Deterministic lumpy sphere: vertex noise comes from a hash of the position, never Math.random. */
-const lumpy = (r: number, amp: number, seed: number) => {
-  const g = new THREE.SphereGeometry(r, 40, 28);
+
+/* ---------- realistic turkey geometry (all deterministic, built once at module level) ---------- */
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const noise3 = (x: number, y: number, z: number, seed: number) =>
+  Math.sin(x * 7.3 + seed) * Math.sin(y * 6.1 + seed * 1.7) * Math.sin(z * 5.7 + seed * 2.3) * 0.55 +
+  Math.sin((x + z) * 13.1 + y * 9.7 + seed * 0.7) * 0.3 + Math.sin(x * 23.0 - z * 19.0 + y * 17.0 + seed) * 0.15;
+
+/** Write per-vertex shade (caramelisation / ambient occlusion) as warm-tinted vertex colours. */
+const setShade = (g: THREE.BufferGeometry, shade: (i: number) => number) => {
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const s = Math.min(1, Math.max(0.3, shade(i)));
+    col[i * 3] = s; col[i * 3 + 1] = Math.pow(s, 1.18); col[i * 3 + 2] = Math.pow(s, 1.45);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+};
+
+/** Body: broad breast dome, flat underside, tapering neck end (-x) and cavity end (+x). */
+const bodyGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 72, 52);
+  const p = g.attributes.position;
+  const dirs: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    dirs.push(x, y, z);
+    const lump = 1 + noise3(x, y, z, 3) * 0.018;
+    let yy = y > 0 ? y * 0.15 * (1 + 0.14 * (1 - x * x)) : y * 0.15 * 0.55;
+    yy *= 1 - 0.035 * Math.exp(-(z * 6) * (z * 6)) * Math.max(0, y); // faint breastbone crease
+    const zz = z * 0.165 * (1 - 0.2 * smooth(0.35, 1, -x) - 0.08 * smooth(0.5, 1, x)) * (1 + 0.06 * Math.max(0, y));
+    const xx = x * 0.24 + Math.max(0, y) * 0.015;
+    p.setXYZ(i, xx * lump, yy * lump, zz * lump);
+  }
+  g.computeVertexNormals();
+  setShade(g, (i) => {
+    const x = dirs[i * 3], y = dirs[i * 3 + 1], z = dirs[i * 3 + 2];
+    const top = smooth(-0.55, 0.75, y);
+    const edge = smooth(0.55, 1, Math.abs(z)) * 0.18 + smooth(0.6, 1, Math.abs(x)) * 0.15;
+    return 0.5 + 0.5 * top - edge + noise3(x * 2.3, y * 2.3, z * 2.3, 11) * 0.06;
+  });
+  return g;
+})();
+
+/** Ellipsoid with lumpy surface and flattened underside, shaded darker below. */
+const organic = (rx: number, ry: number, rz: number, seed: number, flatten = 0.75) => {
+  const g = new THREE.SphereGeometry(1, 36, 26);
+  const p = g.attributes.position;
+  const ys: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    ys.push(y);
+    const k = 1 + noise3(x, y, z, seed) * 0.03;
+    p.setXYZ(i, x * rx * k, (y < 0 ? y * flatten : y) * ry * k, z * rz * k);
+  }
+  g.computeVertexNormals();
+  setShade(g, (i) => 0.55 + 0.45 * smooth(-0.8, 0.6, ys[i]));
+  return g;
+};
+const thighGeo = organic(0.125, 0.085, 0.085, 5);
+const wingGeo = organic(0.095, 0.045, 0.036, 8);
+const wingTipGeo = organic(0.05, 0.03, 0.03, 9);
+const neckGeo = organic(0.05, 0.06, 0.08, 12);
+const tailGeo = organic(0.035, 0.03, 0.04, 14);
+
+/** Drumstick: teardrop lathe along +y (length 0.25), darker crisp knuckle at the tip. */
+const DRUM_LEN = 0.25;
+const drumGeo = (() => {
+  const prof: [number, number][] = [[0, 0], [0.04, 0.004], [0.056, 0.03], [0.06, 0.065], [0.055, 0.105], [0.04, 0.15], [0.024, 0.19], [0.018, 0.212], [0.02, 0.225], [0.027, 0.236], [0.02, 0.247], [0, 0.25]];
+  const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = Math.sin(x * 61 + seed) * Math.sin(y * 53 + seed * 2) * Math.sin(z * 47 + seed * 3) * 0.6 + Math.sin((x + z) * 29 + y * 17 + seed) * 0.4;
-    const k = 1 + n * amp;
-    p.setXYZ(i, x * k, y * k - (y < 0 ? 0 : 0), z * k);
+    const k = 1 + noise3(x * 20, y * 20, z * 20, 4) * 0.035;
+    p.setXYZ(i, x * k, y, z * k);
   }
   g.computeVertexNormals();
+  setShade(g, (i) => { const t = p.getY(i) / DRUM_LEN; return 1 - 0.5 * smooth(0.72, 0.95, t) - 0.2 * smooth(0.6, -0.6, p.getX(i) / 0.06); });
   return g;
+})();
+
+/** Drumstick placement: from the thigh joint to the crossed, tied tips at the cavity end. */
+const drumPose = (s: number) => {
+  const from = new THREE.Vector3(0.08, 0.115, s * 0.115);
+  const to = new THREE.Vector3(0.315, 0.165, -s * 0.012);
+  const dir = to.clone().sub(from).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const scale = to.distanceTo(from) / DRUM_LEN * 1.06;
+  return { pos: from.toArray() as [number, number, number], quat: q, scale };
 };
-const torsoGeo = lumpy(0.15, 0.05, 1);
-const breastGeo = lumpy(0.1, 0.045, 7);
+const drumPoses = [drumPose(-1), drumPose(1)];
+
+/** Tileable skin micro-texture (pores, wrinkles, caramelised spots): hash noise, no Math.random. */
+const skinTex = (() => {
+  const N = 256;
+  const bump = new Uint8Array(N * N * 4);
+  const tint = new Uint8Array(N * N * 4);
+  const TAU = Math.PI * 2;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i / N) * TAU, v = (j / N) * TAU;
+    const wrinkle = Math.sin(u * 6 + Math.sin(v * 3) * 2) * Math.sin(v * 9 + Math.sin(u * 4) * 1.5) * 0.6 + Math.sin(u * 17 + v * 5) * Math.sin(v * 15 - u * 3) * 0.4;
+    const pores = hash(i * 7.13 + j * 131.7) > 0.975 ? -1 : 0;
+    const mottle = Math.sin(u * 5 + v * 3) * Math.sin(v * 7 - u * 2) * 0.6 + Math.sin(u * 13 + v * 11) * 0.4;
+    const b = 0.5 + wrinkle * 0.15 + pores * 0.12 + mottle * 0.12;
+    const k = (j * N + i) * 4;
+    bump[k] = bump[k + 1] = bump[k + 2] = Math.round(Math.min(1, Math.max(0, b)) * 255); bump[k + 3] = 255;
+    const d = Math.max(0, mottle) * 0.22 + (pores ? 0.03 : 0);
+    tint[k] = Math.round((1 - d * 0.8) * 255); tint[k + 1] = Math.round((1 - d * 1.05) * 255); tint[k + 2] = Math.round((1 - d * 1.35) * 255); tint[k + 3] = 255;
+  }
+  const mk = (data: Uint8Array, srgb: boolean) => {
+    const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 2);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  return { bump: mk(bump, false), tint: mk(tint, true) };
+})();
+
 const appleMat = mat("#8fb83a", 0.35);
 const leafMat = new THREE.MeshStandardMaterial({ color: "#3f6b2a", roughness: 0.6, side: THREE.DoubleSide });
 const apples: [number, number, number][] = [[-0.3, 0.12, 0.04], [-0.22, 0.2, 0.038], [-0.05, 0.22, 0.04], [0.12, 0.21, 0.038], [0.28, 0.14, 0.04], [0.3, -0.12, 0.038], [0.12, -0.21, 0.04], [-0.08, -0.22, 0.038], [-0.25, -0.18, 0.04], [-0.32, -0.02, 0.036]];
 const leaves: [number, number, number][] = [[-0.27, 0.2, 0.5], [0.0, 0.17, 2.2], [0.2, 0.19, 1.0], [0.26, -0.2, 2.9], [-0.15, -0.2, 1.7], [-0.3, -0.12, 0.2]];
 const twine = mat("#d9c9a0", 0.9);
-const herbMat = mat("#4f7a32", 0.8);
 const juice = new THREE.MeshStandardMaterial({ color: "#7a4a1a", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
-const herbs: [number, number, number][] = [[-0.12, 0.03, 0.4], [-0.02, -0.04, 1.9], [0.07, 0.05, 1.1], [0.12, -0.03, 2.6], [-0.2, -0.02, 0.2], [0.0, 0.09, 0.9]];
 
 /** Rising steam puffs; every puff is a function of the frame (looping, fixed hash offsets). */
 export const Steam: React.FC<{ frame: number; amount: number; n?: number; radius?: number; height?: number; seed?: number }> = ({ frame, amount, n = 8, radius = 0.06, height = 0.35, seed = 0 }) => {
@@ -81,10 +184,17 @@ export const piePos = (frame: number, k: number) => {
 /** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
 export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
   const b = browning(frame);
-  const skin = lerpColor("#e8c3a0", "#c9741f", b);
-  const dark = lerpColor("#dcae88", "#a9501a", b);
-  const crisp = lerpColor("#d09a72", "#6e2d0c", b);
-  const rough = 0.62 - 0.32 * b;
+  // raw pink-cream skin -> deep golden mahogany (vertex shading darkens edges and underside)
+  const skin = lerpColor(lerpColor("#efd2bd", "#d99a5e", Math.min(1, b * 1.8)), "#a85a22", Math.max(0, b * 1.8 - 0.8));
+  const knuckle = lerpColor("#e6c2a6", "#5e260b", b);
+  const skinMat = React.useMemo(() => new THREE.MeshPhysicalMaterial({ vertexColors: true, map: skinTex.tint, bumpMap: skinTex.bump, sheen: 0.4, sheenRoughness: 0.5, clearcoatRoughness: 0.22 }), []);
+  React.useEffect(() => () => skinMat.dispose(), [skinMat]);
+  // pure function of the frame: every property is set from `b` on every render
+  skinMat.color.set(skin);
+  skinMat.roughness = 0.58 - 0.3 * b;
+  skinMat.clearcoat = 0.15 + 0.85 * b;
+  skinMat.bumpScale = 0.35 + 1.1 * b;
+  skinMat.sheenColor.set(lerpColor("#ffe7d6", "#ffb060", b));
   const pos = turkeyPos(frame);
   const onTable = frame > 7650;
   return (
@@ -101,40 +211,37 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
         ))}
       </Part>
       <Part id="turkey">
-        {/* torso: lumpy, slightly sagging body */}
-        <mesh geometry={torsoGeo} position={[0, 0.125, 0]} scale={[1.5, 0.92, 1.05]}><meshPhysicalMaterial color={skin} roughness={rough} clearcoat={0.3 + 0.65 * b} clearcoatRoughness={0.45} /></mesh>
-        {/* breast lobes either side of the keel */}
+        {/* body: one broad breast dome with a flat underside */}
+        <mesh geometry={bodyGeo} material={skinMat} position={[0, 0.125, 0]} />
+        {/* neck skin flap and the tail ("parson's nose") */}
+        <mesh geometry={neckGeo} material={skinMat} position={[-0.215, 0.105, 0]} rotation={[0, 0, 0.35]} />
+        <mesh geometry={tailGeo} material={skinMat} position={[0.235, 0.1, 0]} rotation={[0, 0, -0.3]} />
+        {/* wings tucked along the front sides, tips folded under */}
         {[-1, 1].map((s) => (
-          <mesh key={s} geometry={breastGeo} position={[-0.04, 0.21, s * 0.07]} scale={[1.35, 0.8, 0.85]} rotation={[s * 0.12, 0, -0.1]}>
-            <meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.3 + 0.65 * b} clearcoatRoughness={0.5} />
-          </mesh>
-        ))}
-        {/* crisp, darker ridge along the keel */}
-        <mesh position={[-0.04, 0.262, 0]} scale={[1.9, 0.18, 0.28]}><sphereGeometry args={[0.1, 16, 10]} /><meshStandardMaterial color={crisp} roughness={0.7} /></mesh>
-        {/* wings tucked against the sides, with folded tips */}
-        {[-1, 1].map((s) => (
-          <group key={s} position={[-0.03, 0.17, s * 0.165]} rotation={[s * 0.25, s * 0.15, -0.1]}>
-            <mesh geometry={breastGeo} scale={[0.85, 0.36, 0.34]}><meshStandardMaterial color={crisp} roughness={0.6} /></mesh>
-            <mesh position={[0.1, -0.015, s * 0.02]} scale={[0.6, 0.28, 0.3]} rotation={[0, s * 0.4, 0.2]}><sphereGeometry args={[0.07, 12, 8]} /><meshStandardMaterial color={crisp} roughness={0.65} /></mesh>
+          <group key={s} position={[-0.09, 0.115, s * 0.152]} rotation={[s * -0.35, s * 0.12, -0.12]}>
+            <mesh geometry={wingGeo} material={skinMat} />
+            <mesh geometry={wingTipGeo} material={skinMat} position={[-0.085, -0.02, s * -0.012]} rotation={[0, s * 0.5, 0.25]} />
           </group>
         ))}
-        {/* trussed drumsticks: meaty thigh, tapering shank, bone with foil cap */}
+        {/* plump thighs merging into the body */}
         {[-1, 1].map((s) => (
-          <group key={s} position={[0.15, 0.1, s * 0.12]} rotation={[0, s * -0.55, 0.3]} scale={1.15}>
-            <mesh position={[0.05, 0, 0]} scale={[1.45, 0.95, 0.95]}><sphereGeometry args={[0.062, 16, 12]} /><meshPhysicalMaterial color={dark} roughness={rough} clearcoat={0.7 * b + 0.2} /></mesh>
-            <mesh position={[0.16, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.016, 0.034, 0.15, 12]} /><meshStandardMaterial color={skin} roughness={0.55} /></mesh>
-            <mesh position={[0.235, 0, 0]} scale={[1, 0.9, 0.9]}><sphereGeometry args={[0.021, 10, 8]} /><meshStandardMaterial color="#f1e6cf" roughness={0.5} /></mesh>
-            <mesh position={[0.255, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><cylinderGeometry args={[0.02, 0.016, 0.03, 10]} /><meshStandardMaterial color="#d7dade" roughness={0.25} metalness={0.8} /></mesh>
+          <mesh key={s} geometry={thighGeo} material={skinMat} position={[0.075, 0.115, s * 0.118]} rotation={[s * -0.25, s * 0.35, -0.12]} />
+        ))}
+        {/* drumsticks crossed over the cavity, crisp knuckles tied with twine */}
+        {drumPoses.map(({ pos: p, quat, scale }, k) => (
+          <group key={k} position={p} quaternion={quat} scale={scale}>
+            <mesh geometry={drumGeo} material={skinMat} />
+            <mesh position={[0, DRUM_LEN * 0.94, 0]} scale={[1, 0.8, 1]}><sphereGeometry args={[0.024, 14, 10]} /><meshPhysicalMaterial color={knuckle} roughness={0.45} clearcoat={0.6 * b} /></mesh>
           </group>
         ))}
-        {/* butcher's twine over the legs */}
-        <mesh material={twine} position={[0.2, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.1, 0.004, 6, 24, Math.PI]} /></mesh>
-        {/* neck end / cavity */}
-        <mesh position={[-0.235, 0.12, 0]} scale={[0.55, 0.9, 1]}><sphereGeometry args={[0.075, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
-        {/* herb sprigs and butter melting on top */}
-        {herbs.map(([x, z, r], i) => (
-          <mesh key={i} material={herbMat} position={[x, 0.268 - Math.abs(z) * 0.1, z]} rotation={[0.3, r, 0.2]} scale={[1, 0.18, 0.45]}><sphereGeometry args={[0.014, 8, 6]} /></mesh>
-        ))}
+        <group position={[0.305, 0.163, 0]} rotation={[0, 0, 0.2]}>
+          {[-0.008, 0.006].map((x) => (
+            <mesh key={x} material={twine} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1, 0.75, 1]}><torusGeometry args={[0.03, 0.0035, 6, 28]} /></mesh>
+          ))}
+          {[-1, 1].map((s) => (
+            <mesh key={s} material={twine} position={[0.03, 0.02, s * 0.012]} rotation={[s * 0.4, 0, -0.9]}><cylinderGeometry args={[0.0028, 0.0028, 0.05, 5]} /></mesh>
+          ))}
+        </group>
         {/* pan juices pooling around the bird */}
         <mesh material={juice} position={[0, 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.3, 28]} /></mesh>
       </Part>
