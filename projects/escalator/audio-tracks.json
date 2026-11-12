@@ -1,12 +1,4 @@
 {
   "version": 1,
-  "tracks": [
-    {
-      "id": "track-mwd83ykm0e9n",
-      "name": "Audio 1",
-      "muted": false,
-      "volume": 1,
-      "clips": []
-    }
-  ]
+  "tracks": []
 }
