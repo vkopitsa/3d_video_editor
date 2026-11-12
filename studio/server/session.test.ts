@@ -109,7 +109,8 @@ describe('Session', () => {
     const agent: RunAgent = () => new Promise((r) => { release = () => r({ ok: true }); });
     const { s, out } = setup(agent);
     const first = s.handle({ type: 'ask', text: 'one', tags: [] });
-    await new Promise((r) => setTimeout(r, 50));
+    // Wait until the agent has actually started (the turn first does async setup, e.g. MCP token lookup).
+    for (let i = 0; i < 200 && !release; i++) await new Promise((r) => setTimeout(r, 10));
     await s.handle({ type: 'ask', text: 'two', tags: [] });
     expect(out.filter((m) => m.type === 'busy')).toHaveLength(1);
     release();

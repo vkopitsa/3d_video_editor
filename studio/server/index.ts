@@ -21,7 +21,9 @@ import { ProjectHost, type ProjectContext } from './projectHost';
 import { MAX_ASSET_BYTES, tooLargeMessage, addAsset, deleteAsset, listAssets, renameAsset, resolveAsset } from './assets';
 import { readAudioTracks, saveAudioTracks, AUDIO_TRACKS_FILE } from './audioTracks';
 import { listSkills, readSkill, addSkill, deleteSkill, setEnabled, skillPaths } from './skills';
-import { addServer, deleteServer, listMasked, setServerFlags, updateServer } from './mcp';
+import { addServer, deleteServer, listMasked, loadServers, setServerFlags, updateServer } from './mcp';
+import { randomBytes } from 'node:crypto';
+import { authStatus, handleCallback, signOut, startAuth } from './mcpOAuth';
 import { lfsReady } from './lfs';
 import { getSettings, getSettingsView, listLocalVoices, previewVoice, updateSettings } from './tts';
 import { generateVoice, importVoice } from './voice';
@@ -297,13 +299,22 @@ async function main() {
   app.get('/api/mcp', async (_req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
-    try { res.json({ servers: await listMasked(ctx.dir) }); } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
+    try { res.json({ servers: await listWithAuth(ctx.dir) }); } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
+  /** Masked servers; http/sse ones carry their OAuth sign-in status (never the tokens). */
+  const listWithAuth = async (dir: string) => {
+    const masked = await listMasked(dir);
+    const real = await loadServers(dir);
+    return Promise.all(masked.map(async (s) => {
+      const r = real.find((x) => x.name === s.name);
+      return r && r.type !== 'stdio' ? { ...s, auth: await authStatus(dir, r) } : s;
+    }));
+  };
   const mcpChange = async (res: express.Response, ctx: ProjectContext, fn: () => Promise<{ ok: true; value: unknown } | { ok: false; error: string }>) => {
     await assetChange(res, ctx, async () => {
       const r = await fn();
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
-      res.json({ ok: true, server: r.value, servers: await listMasked(ctx.dir) });
+      res.json({ ok: true, server: r.value, servers: await listWithAuth(ctx.dir) });
     });
   };
   app.post('/api/mcp', express.json(), async (req, res) => {
@@ -321,10 +332,43 @@ async function main() {
     if (!ctx) return;
     await mcpChange(res, ctx, () => setServerFlags(ctx.dir, req.params.name, { enabled: req.body?.enabled, trusted: req.body?.trusted }));
   });
+  // OAuth sign-in for http/sse servers. Tokens stay on the server (mcpOAuth.ts).
+  const remoteServer = async (dir: string, name: string) => {
+    const s = (await loadServers(dir)).find((x) => x.name === name);
+    return s && s.type !== 'stdio' ? s : null;
+  };
+  app.post('/api/mcp/:name/auth', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try {
+      const s = await remoteServer(ctx.dir, req.params.name);
+      if (!s) { res.status(400).json({ error: 'Sign-in only applies to http and sse servers.' }); return; }
+      // checkApi already limited Host to localhost/127.0.0.1 on our port, so the callback returns to the same origin.
+      res.json(await startAuth(ctx.dir, s, `http://${req.headers.host}/mcp/oauth/callback`));
+    } catch (e) { res.status(502).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  app.delete('/api/mcp/:name/auth', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    try {
+      await signOut(ctx.dir, req.params.name);
+      res.json({ ok: true, servers: await listWithAuth(ctx.dir) });
+    } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
   app.delete('/api/mcp/:name', async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
     await mcpChange(res, ctx, () => deleteServer(ctx.dir, req.params.name));
+  });
+  // OAuth redirect target: a top-level navigation from the provider, so it carries no Studio token/origin and is
+  // deliberately outside /api. It is authenticated solely by the single-use, unguessable, expiring `state`.
+  app.get('/mcp/oauth/callback', async (req, res) => {
+    const nonce = randomBytes(16).toString('base64');
+    const r = await handleCallback(req.query, nonce);
+    res.status(r.status)
+      .set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'` })
+      .type('html').send(r.html);
   });
   app.post('/api/assets/delete', express.json(), async (req, res) => {
     const ctx = needProject(res);

@@ -236,6 +236,12 @@ describe('decideTool: MCP config lives outside the project', () => {
     expect(decideTool('Bash', { command: `cat ${cfg}` }, proj)).not.toBe('allow');
     expect(decideTool('Bash', { command: 'grep -r x ~/.config/studio' }, proj)).not.toBe('allow');
   });
+  it('does not auto-allow the OAuth credential store', () => {
+    const oauth = path.join(tmpdir(), 'home', '.config', 'studio', 'mcp-oauth', '0123456789abcdef.json');
+    expect(decideTool('Read', { file_path: oauth }, proj)).not.toBe('allow');
+    expect(decideTool('Bash', { command: `cat ${oauth}` }, proj)).not.toBe('allow');
+    expect(decideTool('Bash', { command: 'cat ~/.config/studio/mcp-oauth/*.json' }, proj)).not.toBe('allow');
+  });
 });
 
 describe('agent instruction files and approve modes', () => {

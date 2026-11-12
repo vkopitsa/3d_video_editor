@@ -16,6 +16,7 @@ import { toContentBlocks, type AttachmentStore } from './attachments';
 import { isModelId } from '../shared/models';
 import { enabledSkillsText } from './skills';
 import { loadServers, toSdkConfig, trustedNames } from './mcp';
+import { bearerTokens } from './mcpOAuth';
 import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
@@ -241,7 +242,7 @@ export class Session {
     try {
       const runOnce = async (resume?: string) => {
         let produced = false;
-        const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, mcpServers: toSdkConfig(servers), signal: abort.signal, systemAppend, ...(resume ? { resume } : {}), ...(model ? { model } : {}) }, (e) => { produced = true; this.emit(e); });
+        const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, mcpServers: toSdkConfig(servers, await bearerTokens(this.o.projectDir, servers)), signal: abort.signal, systemAppend, ...(resume ? { resume } : {}), ...(model ? { model } : {}) }, (e) => { produced = true; this.emit(e); });
         return { r, produced };
       };
       let { r, produced } = await runOnce(chat.sdkSessionId);

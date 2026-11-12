@@ -6,6 +6,7 @@ type Kv = { key: string; value: string };
 type Server = {
   name: string; type: 'stdio' | 'http' | 'sse'; enabled: boolean; trusted: boolean;
   command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>;
+  auth?: 'signed_in' | 'signed_out' | 'expired';
 };
 type Form = { editing: boolean; name: string; type: Server['type']; command: string; args: string; url: string; kv: Kv[]; enabled: boolean; trusted: boolean };
 
@@ -48,6 +49,23 @@ export const McpDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
 
   useEffect(() => { void call('/api/mcp').then((b) => b && setServers(b.servers)); }, [call]);
 
+  // After the sign-in popup finishes (it posts a message) or the user comes back to this window, refresh the status.
+  useEffect(() => {
+    const refetch = () => { void api('/api/mcp').then((r) => r.json()).then((b) => b?.servers && setServers(b.servers)).catch(() => {}); };
+    const onMsg = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'studio-mcp-auth') refetch(); };
+    window.addEventListener('message', onMsg);
+    window.addEventListener('focus', refetch);
+    return () => { window.removeEventListener('message', onMsg); window.removeEventListener('focus', refetch); };
+  }, []);
+
+  const signIn = async (s: Server) => {
+    const b = await call(`/api/mcp/${encodeURIComponent(s.name)}/auth`, { method: 'POST' });
+    if (!b) return;
+    if (b.authorizeUrl) window.open(b.authorizeUrl, 'studio-mcp-auth', 'width=520,height=720');
+    else void call('/api/mcp').then((l) => l && setServers(l.servers));
+  };
+  const signOut = (s: Server) => mutate(`/api/mcp/${encodeURIComponent(s.name)}/auth`, { method: 'DELETE' });
+
   const mutate = async (path: string, init: RequestInit) => {
     const b = await call(path, init);
     if (b) setServers(b.servers);
@@ -77,7 +95,7 @@ export const McpDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
         <div className="dialog-hint">
           A stdio server runs a local command with your user's privileges. Tool calls from a server ask for your approval,
           unless you mark it <strong>trusted</strong>, which skips approvals for all of its tools. Values of environment variables
-          and headers are stored in <code>.studio/mcp.json</code> (not committed, not readable by Claude) and are shown masked.
+          and headers are stored in your per-user Studio config folder (outside the project, not committed, not readable by Claude) and are shown masked.
         </div>
         {!form && (
           <>
@@ -88,6 +106,15 @@ export const McpDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
                 <span className="muted">{s.type === 'stdio' ? `${s.command} ${(s.args ?? []).join(' ')}` : s.url}</span>
                 <label className="cap-check"><span><input type="checkbox" checked={s.enabled} disabled={busy} onChange={(e) => void flag(s, { enabled: e.target.checked })} /> Enabled</span></label>
                 <label className="cap-check"><span><input type="checkbox" checked={s.trusted} disabled={busy} onChange={(e) => void flag(s, { trusted: e.target.checked })} /> Trusted</span></label>
+                {s.type !== 'stdio' && (
+                  <>
+                    <span className="muted">{s.auth === 'signed_in' ? 'Signed in' : s.auth === 'expired' ? 'Sign-in expired' : 'Signed out'}</span>
+                    {s.auth === 'signed_in' || s.auth === 'expired'
+                      ? <button disabled={busy} onClick={() => void signOut(s)}>Sign out</button>
+                      : null}
+                    {s.auth !== 'signed_in' && <button disabled={busy} onClick={() => void signIn(s)}>Sign in</button>}
+                  </>
+                )}
                 <button disabled={busy} onClick={() => { setError(null); setConfirmDel(null); setForm(toForm(s)); }}>Edit</button>
                 {confirmDel === s.name ? (
                   <>

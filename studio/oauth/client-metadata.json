@@ -1,0 +1,11 @@
+{
+  "client_id": "REPLACE_WITH_THIS_FILE'S_PUBLIC_HTTPS_URL",
+  "client_name": "Studio",
+  "redirect_uris": [
+    "http://localhost:5279/mcp/oauth/callback",
+    "http://127.0.0.1:5279/mcp/oauth/callback"
+  ],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}

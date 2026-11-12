@@ -192,14 +192,22 @@ export type SdkMcpConfig =
   | { type: 'stdio'; command: string; args: string[]; env: Record<string, string> }
   | { type: 'http' | 'sse'; url: string; headers: Record<string, string> };
 
-/** Enabled servers in the Agent SDK `mcpServers` shape. */
-export function toSdkConfig(servers: McpServer[]): Record<string, SdkMcpConfig> {
+function withBearer(headers: Record<string, string>, token?: string): Record<string, string> {
+  if (!token || Object.keys(headers).some((k) => k.toLowerCase() === 'authorization')) return headers;
+  return { ...headers, Authorization: `Bearer ${token}` };
+}
+
+/**
+ * Enabled servers in the Agent SDK `mcpServers` shape. `tokens` (name -> OAuth access token) adds a Bearer
+ * Authorization header to http/sse servers, unless the user set an Authorization header themselves.
+ */
+export function toSdkConfig(servers: McpServer[], tokens: Record<string, string> = {}): Record<string, SdkMcpConfig> {
   const out: Record<string, SdkMcpConfig> = {};
   for (const s of servers) {
     if (!s.enabled) continue;
     out[s.name] = s.type === 'stdio'
       ? { type: 'stdio', command: s.command, args: s.args, env: s.env }
-      : { type: s.type, url: s.url, headers: s.headers };
+      : { type: s.type, url: s.url, headers: withBearer(s.headers, tokens[s.name]) };
   }
   return out;
 }
