@@ -471,11 +471,27 @@
       },
       {
         "frame": 7240,
-        "distance": 0.5
+        "distance": 0.8
       },
       {
-        "frame": 7717,
-        "distance": 1.437
+        "frame": 7600,
+        "distance": 0.9
+      },
+      {
+        "frame": 7680,
+        "distance": 1.2
+      },
+      {
+        "frame": 7860,
+        "distance": 1.4
+      },
+      {
+        "frame": 8040,
+        "distance": 1.4
+      },
+      {
+        "frame": 8250,
+        "distance": 1.8
       },
       {
         "frame": 8508,
