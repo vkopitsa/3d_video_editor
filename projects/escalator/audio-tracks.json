@@ -1,1 +1,12 @@
-{ "version": 1, "tracks": [] }
+{
+  "version": 1,
+  "tracks": [
+    {
+      "id": "track-mwd6qga7080v",
+      "name": "Audio 1",
+      "muted": false,
+      "volume": 1,
+      "clips": []
+    }
+  ]
+}
