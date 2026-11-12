@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AudioClip, AudioTrack, AudioTracksData } from '@studio/contract';
-import { ASSET_DRAG_TYPE } from '../assets/assetsApi';
+import { endAssetDrag, isAssetDrag, readAssetDrag } from '../assets/assetsApi';
 import { AutomationLane } from './AutomationLane';
 import { addClip, makeClip, moveClip, patchClip, trimLeft, trimRight, updateTrack } from './audioModel';
 import { drawPeaks, knownDuration, loadPeaks } from './waveform';
@@ -75,9 +75,10 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
   };
 
   const onDrop = async (e: React.DragEvent, t: AudioTrack) => {
-    const src = e.dataTransfer.getData(ASSET_DRAG_TYPE);
+    const src = readAssetDrag(e.dataTransfer);
     if (!src) return;
     e.preventDefault();
+    endAssetDrag();
     const at = frameAt(e.clientX);
     try {
       const { duration } = await loadPeaks(src);
@@ -91,7 +92,8 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
     <>
       {data.tracks.map((t) => (
         <div key={t.id} className={`tl-row audio${t.muted ? ' muted' : ''}`} data-track-id={t.id}
-          onDragOver={(e) => { if (e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+          onDragEnter={(e) => { if (isAssetDrag(e.dataTransfer)) e.preventDefault(); }}
+          onDragOver={(e) => { if (isAssetDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
           onDrop={(e) => void onDrop(e, t)}
           onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
           {t.clips.map((c) => (

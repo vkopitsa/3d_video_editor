@@ -28,3 +28,14 @@ export const renameAsset = (path: string, newName: string) => json('/api/assets/
 export const deleteAsset = (path: string) => json('/api/assets/delete', { path });
 export const assetUrl = (path: string) => `/api/assets/file?path=${encodeURIComponent(path)}`;
 export const ASSET_DRAG_TYPE = 'application/x-studio-asset';
+
+// Some browsers (WebKit) hide custom drag types until drop, so the dragged path is also kept here.
+let dragging: string | null = null;
+export function startAssetDrag(dt: DataTransfer, path: string) {
+  dragging = path;
+  dt.setData(ASSET_DRAG_TYPE, path);
+  dt.effectAllowed = 'copy';
+}
+export const endAssetDrag = () => { dragging = null; };
+export const isAssetDrag = (dt: DataTransfer) => dragging !== null || dt.types.includes(ASSET_DRAG_TYPE);
+export const readAssetDrag = (dt: DataTransfer) => dt.getData(ASSET_DRAG_TYPE) || dragging || '';

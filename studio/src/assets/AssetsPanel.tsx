@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ASSET_DRAG_TYPE, assetUrl, deleteAsset, listAssets, renameAsset, uploadAsset } from './assetsApi';
+import { assetUrl, endAssetDrag, startAssetDrag, deleteAsset, listAssets, renameAsset, uploadAsset } from './assetsApi';
 import { groupAssets, type AssetInfo } from './group';
 import { ADD_ASSET } from '../menu/menuModel';
 import { AlertDialog, Dialog } from '../menu/dialogs';
@@ -37,7 +37,8 @@ const Row: React.FC<{
     : a.kind === 'image' ? [meta.w ? `${meta.w}×${meta.h}` : null, fmtSize(a.size)] : [fmtSize(a.size)];
   return (
     <li className="asset-row" draggable={a.kind === 'audio'}
-      onDragStart={a.kind === 'audio' ? (e) => { e.dataTransfer.setData(ASSET_DRAG_TYPE, a.path); e.dataTransfer.effectAllowed = 'copy'; } : undefined}>
+      onDragStart={a.kind === 'audio' ? (e) => startAssetDrag(e.dataTransfer, a.path) : undefined}
+      onDragEnd={a.kind === 'audio' ? endAssetDrag : undefined}>
       {a.kind === 'image'
         ? <img className="asset-thumb" src={assetUrl(a.path)} alt="" onLoad={(e) => setMeta({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         : <span className="asset-icon" aria-hidden>{a.kind === 'audio' ? '♪' : '▤'}</span>}
