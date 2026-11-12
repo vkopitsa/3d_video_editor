@@ -438,9 +438,5 @@
       "label": "Ceiling lights",
       "group": "Station"
     }
-  ],
-  "camera": {
-    "distance": 2.9,
-    "heightOffset": 0
-  }
+  ]
 }
