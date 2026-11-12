@@ -1,0 +1,19 @@
+{
+  "id": "gas-oven",
+  "title": "A gas oven is a kitchen appliance used for baking, roasting, and broiling food. It uses natural gas or propane as a fuel source to generate heat through a burner located at the bottom of the oven cavity. Gas ovens heat up quickly and maintain a slightly humid environment, which helps keep meats and baked goods moist.",
+  "compositionId": "GasOven",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "durationInFrames": 300,
+  "captions": { "languages": [], "burnIn": false },
+  "scripts": {
+    "render": "render",
+    "still": "still",
+    "typecheck": "typecheck"
+  },
+  "scenes": [
+    { "id": "scene-1", "label": "Scene 1", "start": 0, "end": 10 }
+  ],
+  "parts": []
+}
