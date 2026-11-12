@@ -1,0 +1,62 @@
+import React from "react";
+import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
+import { focusState } from "./focus";
+
+const GHOST = 0.07; // opacity of parts that are not being explained
+
+type Ghosted = THREE.Material & { userData: { ghostOf?: THREE.Material } };
+const clones = new WeakMap<THREE.Material, Ghosted>();
+
+const ghostFor = (orig: THREE.Material): Ghosted => {
+  let g = clones.get(orig);
+  if (!g) {
+    g = orig.clone() as Ghosted;
+    g.transparent = true;
+    g.depthWrite = false;
+    g.userData = { ghostOf: orig };
+    clones.set(orig, g);
+  }
+  return g;
+};
+
+const partOf = (o: THREE.Object3D): string | undefined => {
+  for (let n: THREE.Object3D | null = o; n; n = n.parent) if (typeof n.userData?.part === "string") return n.userData.part;
+  return undefined;
+};
+
+/**
+ * Makes every part except the one being explained transparent, as a pure function of the frame:
+ * each pass sets every mesh from scratch (original material when fully in focus, a ghost clone otherwise).
+ * Also turns on shadows for all meshes.
+ */
+export const Ghost: React.FC<{ frame: number }> = ({ frame }) => {
+  const { scene, invalidate } = useThree();
+  React.useLayoutEffect(() => {
+    const { k, w } = focusState(frame);
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const cur = m.material as THREE.Material;
+      if (!cur || Array.isArray(cur)) return;
+      const orig = (cur as Ghosted).userData?.ghostOf ?? cur;
+      const part = partOf(m);
+      const level = part === undefined ? 1 : 1 - k * (1 - GHOST) * (1 - Math.min(1, w[part] ?? 0));
+      m.castShadow = level > 0.9;
+      m.receiveShadow = true;
+      if (level >= 0.999) {
+        if (m.material !== orig) m.material = orig;
+        return;
+      }
+      const g = ghostFor(orig);
+      const src = orig as THREE.MeshStandardMaterial;
+      const dst = g as THREE.MeshStandardMaterial;
+      if (src.color && dst.color) dst.color.copy(src.color);
+      if (src.emissive && dst.emissive) { dst.emissive.copy(src.emissive); dst.emissiveIntensity = src.emissiveIntensity; }
+      g.opacity = (orig.transparent ? orig.opacity : 1) * level;
+      if (m.material !== g) m.material = g;
+    });
+    invalidate();
+  });
+  return null;
+};

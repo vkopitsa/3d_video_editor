@@ -349,83 +349,528 @@
     "keys": [
       {
         "frame": 0,
-        "distance": 1.7
+        "distance": 1.9,
+        "fov": 38
       },
       {
         "frame": 450,
-        "distance": 1.3
+        "distance": 1.5,
+        "fov": 38
       },
       {
-        "frame": 900,
-        "distance": 1.2
+        "frame": 918,
+        "distance": 1,
+        "fov": 38
       },
       {
-        "frame": 1200,
-        "distance": 0.9
+        "frame": 948,
+        "distance": 0.6,
+        "fov": 34
       },
       {
-        "frame": 1800,
-        "distance": 0.8
+        "frame": 1062,
+        "distance": 0.6,
+        "fov": 34
       },
       {
-        "frame": 2100,
-        "distance": 0.55
+        "frame": 1098,
+        "distance": 0.6,
+        "fov": 30
       },
       {
-        "frame": 2700,
-        "distance": 0.55
+        "frame": 1212,
+        "distance": 0.6,
+        "fov": 30
       },
       {
-        "frame": 3000,
-        "distance": 0.7
+        "frame": 1248,
+        "distance": 0.6,
+        "fov": 24
       },
       {
-        "frame": 3600,
-        "distance": 0.5
+        "frame": 1362,
+        "distance": 0.6,
+        "fov": 24
       },
       {
-        "frame": 4200,
-        "distance": 1.0
+        "frame": 1398,
+        "distance": 0.6,
+        "fov": 20
       },
       {
-        "frame": 4500,
-        "distance": 0.9
+        "frame": 1512,
+        "distance": 0.6,
+        "fov": 20
       },
       {
-        "frame": 4800,
-        "distance": 0.8
+        "frame": 1548,
+        "distance": 0.6,
+        "fov": 20
       },
       {
-        "frame": 5400,
-        "distance": 0.75
+        "frame": 1662,
+        "distance": 0.6,
+        "fov": 20
       },
       {
-        "frame": 5700,
-        "distance": 0.6
+        "frame": 1698,
+        "distance": 0.6,
+        "fov": 14
       },
       {
-        "frame": 6300,
-        "distance": 0.7
+        "frame": 1812,
+        "distance": 0.6,
+        "fov": 14
       },
       {
-        "frame": 6900,
-        "distance": 0.6
+        "frame": 1878,
+        "distance": 0.6,
+        "fov": 16
       },
       {
-        "frame": 7200,
-        "distance": 1.1
+        "frame": 1992,
+        "distance": 0.6,
+        "fov": 16
       },
       {
-        "frame": 7800,
-        "distance": 1.4
+        "frame": 2028,
+        "distance": 0.6,
+        "fov": 30
       },
       {
-        "frame": 8400,
-        "distance": 1.6
+        "frame": 2142,
+        "distance": 0.6,
+        "fov": 30
       },
       {
-        "frame": 9000,
-        "distance": 2.0
+        "frame": 2178,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 2292,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 2328,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 2442,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 2478,
+        "distance": 0.6,
+        "fov": 12
+      },
+      {
+        "frame": 2592,
+        "distance": 0.6,
+        "fov": 12
+      },
+      {
+        "frame": 2628,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 2742,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 2778,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 2892,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 2928,
+        "distance": 0.6,
+        "fov": 13
+      },
+      {
+        "frame": 3042,
+        "distance": 0.6,
+        "fov": 13
+      },
+      {
+        "frame": 3078,
+        "distance": 0.6,
+        "fov": 28
+      },
+      {
+        "frame": 3192,
+        "distance": 0.6,
+        "fov": 28
+      },
+      {
+        "frame": 3228,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 3342,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 3378,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 3492,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 3528,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 3642,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 3678,
+        "distance": 0.6,
+        "fov": 15
+      },
+      {
+        "frame": 3792,
+        "distance": 0.6,
+        "fov": 15
+      },
+      {
+        "frame": 3828,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 3942,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 3978,
+        "distance": 0.6,
+        "fov": 26
+      },
+      {
+        "frame": 4092,
+        "distance": 0.6,
+        "fov": 26
+      },
+      {
+        "frame": 4128,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 4242,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 4272,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 4398,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 4428,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 4542,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 4578,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 4692,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 4728,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 4842,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 4872,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 4938,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 4968,
+        "distance": 0.6,
+        "fov": 26
+      },
+      {
+        "frame": 5082,
+        "distance": 0.6,
+        "fov": 26
+      },
+      {
+        "frame": 5118,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 5232,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 5268,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 5382,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 5418,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 5532,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 5562,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 5778,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 5808,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 5922,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 5958,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 6072,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 6138,
+        "distance": 0.6,
+        "fov": 30
+      },
+      {
+        "frame": 6252,
+        "distance": 0.6,
+        "fov": 30
+      },
+      {
+        "frame": 6288,
+        "distance": 0.6,
+        "fov": 34
+      },
+      {
+        "frame": 6402,
+        "distance": 0.6,
+        "fov": 34
+      },
+      {
+        "frame": 6438,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 6552,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 6582,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 7398,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 7428,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 7542,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 7572,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 7728,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 7758,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 7842,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 7878,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 7962,
+        "distance": 0.6,
+        "fov": 14
+      },
+      {
+        "frame": 7998,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 8082,
+        "distance": 0.6,
+        "fov": 18
+      },
+      {
+        "frame": 8118,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 8202,
+        "distance": 0.6,
+        "fov": 24
+      },
+      {
+        "frame": 8238,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 8322,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 8352,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 8418,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 8448,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 8532,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 8568,
+        "distance": 0.6,
+        "fov": 34
+      },
+      {
+        "frame": 8652,
+        "distance": 0.6,
+        "fov": 34
+      },
+      {
+        "frame": 8688,
+        "distance": 0.6,
+        "fov": 36
+      },
+      {
+        "frame": 8772,
+        "distance": 0.6,
+        "fov": 36
+      },
+      {
+        "frame": 8808,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 8892,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 8928,
+        "distance": 0.6,
+        "fov": 44
+      },
+      {
+        "frame": 8982,
+        "distance": 0.6,
+        "fov": 44
       }
     ]
   }

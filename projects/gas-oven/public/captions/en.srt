@@ -1,107 +1,223 @@
 1
-00:00:00,000 --> 00:00:08,000
+00:00:00,050 --> 00:00:07,950
 It is Thanksgiving morning, and the whole meal depends on one machine: the gas oven.
 
 2
-00:00:08,000 --> 00:00:18,000
-A turkey, two pumpkin pies and a full kitchen are waiting. Let's see how the oven makes it happen.
+00:00:08,050 --> 00:00:17,950
+A turkey, two pumpkin pies and a full kitchen are waiting. Let's see how every part of the oven works.
 
 3
-00:00:18,000 --> 00:00:30,000
-Stay to the end: we cook the whole dinner, and find out why gas keeps the turkey so juicy.
+00:00:18,050 --> 00:00:29,950
+Stay to the end: we cook the whole dinner, and learn why gas keeps the turkey so juicy.
 
 4
-00:00:30,000 --> 00:00:42,000
-A gas oven is a steel box: insulated walls, an enamel cavity and a door that hinges at the bottom.
+00:00:31,050 --> 00:00:35,950
+Oven body. A double-wall steel shell with insulation packed around the cavity. Keeps the heat inside, saves gas and keeps the outside safe to touch.
 
 5
-00:00:42,000 --> 00:00:52,000
-Up front are the control knobs and the thermostat gauge that shows the oven temperature.
+00:00:36,050 --> 00:00:40,950
+Oven door. Hinges at the bottom and drops flat to form a shelf. Seals the cavity while baking and gives you a place to rest hot trays.
 
 6
-00:00:52,000 --> 00:01:00,000
-On top, the cooktop has four gas burners, each under a cast-iron grate.
+00:00:41,050 --> 00:00:45,950
+Door window. Double-pane tempered glass that can take the heat. Lets you check the food without opening the door and losing heat.
 
 7
-00:01:00,000 --> 00:01:12,000
-Gas arrives through a pipe from the wall. The red-handled valve is the shut-off.
+00:00:46,050 --> 00:00:50,950
+Door handle. A bar mounted away from the hot steel so it stays cool. Lets you open the door safely.
 
 8
-00:01:12,000 --> 00:01:24,000
-Turn the knob and gas flows to the burner tube at the bottom, while the igniter glows.
+00:00:51,050 --> 00:00:55,950
+Control knobs. Each knob turns a gas valve: a bigger turn lets more gas through and the flame grows. You choose the heat, and the same knob shuts the gas off.
 
 9
-00:01:24,000 --> 00:01:32,000
-Whoosh: the igniter lights the gas, and a row of blue flames spreads along the burner.
+00:00:56,050 --> 00:01:00,950
+Thermostat gauge. A sensor in the cavity moves the needle as the temperature rises. Shows when the oven is preheated and whether it holds the set heat.
 
 10
-00:01:32,000 --> 00:01:40,000
-Blue means clean, complete burning. The flame heats the baffle plate, and the plate spreads the heat.
+00:01:02,050 --> 00:01:06,950
+Gas shut-off valve. A quarter-turn lever: handle in line with the pipe means open. A manual shut-off for installation, service and emergencies.
 
 11
-00:01:40,000 --> 00:01:52,000
-Inside the cavity, hot air rises from the burner and circulates around the food.
+00:01:07,050 --> 00:01:11,950
+Gas supply pipe. A rigid pipe carries natural gas from the wall to the back of the oven. Gas is the only fuel and heat source: no gas, no baking.
 
 12
-00:01:52,000 --> 00:02:04,000
-Burning gas makes water vapor, so the air is slightly humid. That keeps meat and bread moist.
+00:01:12,050 --> 00:01:16,950
+Gas regulator. Reduces the line pressure to a low, steady level with a spring and diaphragm. A constant pressure gives a constant flame size, and too much pressure is dangerous.
 
 13
-00:02:04,000 --> 00:02:14,000
-Two wire racks hold the food. Lower for big roasts, upper for pies and browning.
+00:01:17,050 --> 00:01:21,950
+Oven burner tube. A hollow steel tube with rows of small ports. Gas mixes with air as it flows through. Spreads the fuel into many small flames for even heat from below.
 
 14
-00:02:14,000 --> 00:02:20,000
-The thermostat keeps cycling the flame to hold the set temperature, here about 190 degrees.
+00:01:22,050 --> 00:01:26,950
+Igniter. An electric element glows hot (or makes a spark) when the knob is turned. Lights the gas safely, so no pilot flame burns all day and wastes gas.
 
 15
-00:02:20,000 --> 00:02:32,000
-Now the star arrives: a raw turkey in its roasting pan, with vegetables underneath.
+00:01:27,050 --> 00:01:31,950
+Burner flame. Gas and air burn blue: methane plus oxygen gives heat, CO2 and water vapor. Blue means clean burning. The water vapor is why gas ovens stay slightly humid.
 
 16
-00:02:32,000 --> 00:02:44,000
-Lift it from the counter, past the open door, and slide it onto the lower rack.
+00:01:32,050 --> 00:01:36,950
+Baffle plate. A slotted steel plate above the burner. Hot air rises through the slots. Spreads the heat evenly and keeps drips off the flame.
 
 17
-00:02:44,000 --> 00:02:56,000
-Close the door. The gas flame cycles on and off while the oven stays steady.
+00:01:37,050 --> 00:01:41,950
+Thermocouple safety. A metal tip sits in the flame and makes a tiny voltage that holds the safety valve open. If the flame goes out the voltage drops, the valve closes and no raw gas leaks.
 
 18
-00:02:56,000 --> 00:03:10,000
-Through the window the glow tells you it is working. The skin slowly turns from pale to golden.
+00:01:42,050 --> 00:01:46,950
+Oven cavity. A box of enamel-coated steel with smooth walls that reflect the heat. Holds hot, moist air around the food and wipes clean easily.
 
 19
-00:03:10,000 --> 00:03:24,000
-Time for dessert. The door opens again and two pumpkin pies go onto the upper rack.
+00:01:47,050 --> 00:01:51,950
+Lower rack. A wire rack that slides on side rails. The low position suits big roasts like a turkey and browns the bottom.
 
 20
-00:03:24,000 --> 00:03:38,000
-Meanwhile, on the stovetop, the gravy pot simmers over its own small ring of flame.
+00:01:52,050 --> 00:01:56,950
+Upper rack. A second rack closer to the top, where the hot air collects. Pies and bread get gentle top browning here.
 
 21
-00:03:38,000 --> 00:03:52,000
-Everything bakes together: moist heat for the turkey, golden crust for the pies.
+00:01:57,050 --> 00:02:01,950
+Thermostat sensor. A sealed bulb of liquid expands with heat and pushes a diaphragm in the gas valve through a thin tube. It is the oven's brain: it throttles the gas to hold the set temperature, with no electronics.
 
 22
-00:03:52,000 --> 00:04:00,000
-The kitchen smells like autumn: cinnamon, sage and roasting meat.
+00:02:02,050 --> 00:02:06,950
+Oven lamp. A heat-proof bulb behind a glass cover, switched on when the door opens. You can see the food without opening the door.
 
 23
-00:04:00,000 --> 00:04:12,000
-Done. The turkey comes out, deep golden brown. The gas flame shuts off.
+00:02:07,050 --> 00:02:11,950
+Flue vent. Slots at the rear of the cooktop let the exhaust gases out. Burning gas makes CO2 and steam. The vent lets them out and lets fresh air in for the flame.
 
 24
-00:04:12,000 --> 00:04:24,000
-The pies follow, and the whole dinner moves to the table: plates, candles, cranberry sauce.
+00:02:12,050 --> 00:02:16,950
+Door gasket. A soft heat-proof seal around the opening that the door presses against. Stops hot air leaking, so the temperature stays steady and gas isn't wasted.
 
 25
-00:04:24,000 --> 00:04:40,000
-Pumpkins, corn, a cornucopia and falling leaves: Thanksgiving is ready to be served.
+00:02:17,050 --> 00:02:21,950
+Storage drawer. A pull-out drawer under the cavity. Stores pans and trays (some models use it as a warming drawer).
 
 26
-00:04:40,000 --> 00:04:50,000
-From a valve, a flame and a steel box to a table full of family.
+00:02:22,050 --> 00:02:26,950
+The oven is hot: about 190 degrees. Time to put the turkey in.
 
 27
-00:04:50,000 --> 00:05:00,000
-Happy Thanksgiving! Thank you for watching.
+00:02:27,050 --> 00:02:31,950
+Roasting pan. A heavy metal pan with low sides and a rack or vegetables under the bird. Catches the drippings for gravy and lets hot air reach the whole bird.
+
+28
+00:02:32,050 --> 00:02:36,950
+Turkey. Roasts at about 190 C (375 F) on the lower rack. Gas heat is moist, so the skin crisps while the meat stays juicy.
+
+29
+00:02:37,050 --> 00:02:41,950
+Meat thermometer. A probe in the thickest part reads the inside temperature. The turkey is safe at 74 C (165 F). It is the only reliable test for doneness.
+
+30
+00:02:42,050 --> 00:02:44,950
+Close the door, and let the gas do the work.
+
+31
+00:02:45,050 --> 00:02:49,950
+Cooktop. A sealed black surface on top of the oven that carries the burners and grates. Gives you a second heat source for pots while the oven roasts.
+
+32
+00:02:50,050 --> 00:02:54,950
+Stovetop burners. Each burner cap spreads gas through small ports into a ring of blue flames. Fast, visible heat that you can change instantly for boiling or simmering.
+
+33
+00:02:55,050 --> 00:02:59,950
+Stovetop grates. A cast-iron grid above each burner. Holds pots at the right height above the flame.
+
+34
+00:03:00,050 --> 00:03:04,950
+Gravy pot. A covered pot simmering on low flame. Gravy and sauces cook on the stovetop while the oven roasts.
+
+35
+00:03:05,050 --> 00:03:12,950
+The skin slowly turns from pale to golden. Time for the pies.
+
+36
+00:03:13,050 --> 00:03:17,950
+Pumpkin pie. Slides onto the upper rack, where the heat is gentler. Bakes the filling through and gives the crust a golden top.
+
+37
+00:03:18,050 --> 00:03:22,950
+Second pie. Both pies share the rack while the turkey keeps roasting below. One oven cooks the whole dinner at once.
+
+38
+00:03:24,050 --> 00:03:28,950
+Range hood. A fan and filter above the cooktop pull air up and out. Removes steam, grease and combustion gases from the kitchen.
+
+39
+00:03:29,050 --> 00:03:33,950
+Counter beside the oven. A heat-resistant worktop next to the cooktop. A landing space for hot trays and pots.
+
+40
+00:03:34,050 --> 00:03:38,950
+Control panel. A panel that holds the knobs and gauge, away from the heat of the cavity. Keeps the controls cool and in easy reach.
+
+41
+00:03:39,050 --> 00:03:51,950
+Everything bakes together: moist heat for the turkey, a golden crust for the pies.
+
+42
+00:03:52,050 --> 00:04:02,950
+The kitchen smells like autumn: cinnamon, sage and roasting meat.
+
+43
+00:04:03,050 --> 00:04:06,950
+Done! The turkey comes out, deep golden brown.
+
+44
+00:04:07,050 --> 00:04:11,950
+Turn it off. Turning the knob to OFF closes the valve, the gas stops and the flame dies. A gas oven cools quickly once the fuel is cut.
+
+45
+00:04:12,050 --> 00:04:17,950
+The pies follow, and the whole dinner moves to the table.
+
+46
+00:04:18,050 --> 00:04:21,950
+Dinner plates. Set for the whole family. Thanksgiving is about sharing the meal.
+
+47
+00:04:22,050 --> 00:04:25,950
+Cranberry sauce. Simmered on the stovetop, then chilled. The tart red side that goes with the turkey.
+
+48
+00:04:26,050 --> 00:04:29,950
+Cornucopia. The 'horn of plenty', overflowing with fruit. A harvest symbol of abundance.
+
+49
+00:04:30,050 --> 00:04:33,950
+Candles. A warm light for the table. Sets the mood for the evening feast.
+
+50
+00:04:34,050 --> 00:04:37,950
+Table pumpkin. A pumpkin used as decoration. The same fruit that goes into the pies.
+
+51
+00:04:38,050 --> 00:04:40,950
+Thanksgiving is ready to be served.
+
+52
+00:04:41,050 --> 00:04:44,950
+Autumn wreath. Dried leaves and berries on a ring. Welcomes guests to the harvest holiday.
+
+53
+00:04:45,050 --> 00:04:48,950
+Pennant garland. Felt pennants in autumn colors. Fills the wall with harvest colors.
+
+54
+00:04:49,050 --> 00:04:52,950
+Fairy lights. A string of small warm lights. Makes the kitchen glow in the evening.
+
+55
+00:04:53,050 --> 00:04:56,950
+Indian corn. Dried corn with multicolored kernels. A traditional symbol of the harvest.
+
+56
+00:04:57,050 --> 00:04:59,950
+Falling leaves. Leaves drift down in autumn colors. Happy Thanksgiving! The season that gives Thanksgiving its name and mood.

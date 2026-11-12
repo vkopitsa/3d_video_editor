@@ -98,3 +98,6 @@ export function mat(color: string, rough = 0.7, metal = 0, emissive?: string, em
   }
   return m;
 }
+
+/** Slow sway of the whole kitchen about the Y axis (radians). The camera focus is rotated by the same angle. */
+export const sway = (f: number) => Math.sin(f * 0.0042) * 0.3;

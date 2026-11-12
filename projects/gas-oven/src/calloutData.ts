@@ -7,12 +7,16 @@ export type Callout = {
   how: string;
   why: string;
   /** World position the arrow points at (stage coordinates), or a moving object to follow. */
+  /** Camera field of view for the close-up (smaller = closer). */
+  fov: number;
+  /** Parts shown at half strength for context while this one is explained. */
+  ctx: string[];
   at: [number, number, number] | { follow: "turkey" | "pie-a" | "pie-b"; off: [number, number, number] };
 };
 
-const c = (part: string, title: string, from: number, to: number, at: Callout["at"], how: string, why: string): Callout => ({ part, title, from, to, at, how, why });
+const c = (part: string, title: string, from: number, to: number, at: Callout["at"], how: string, why: string): Callout => ({ part, title, from, to, at, how, why, fov: 20, ctx: [] });
 
-export const callouts: Callout[] = [
+const raw: Callout[] = [
   // --- outside (door closed) ---
   c("oven-body", "Oven body", 31, 36, [0.4, -0.1, 0.38], "A double-wall steel shell with insulation packed around the cavity.", "Keeps the heat inside, saves gas and keeps the outside safe to touch."),
   c("oven-door", "Oven door", 36, 41, [0, -0.25, 0.38], "Hinges at the bottom and drops flat to form a shelf.", "Seals the cavity while baking and gives you a place to rest hot trays."),
@@ -66,5 +70,58 @@ export const callouts: Callout[] = [
   c("leaf-garland", "Pennant garland", 285, 289, [-1.0, 2.15, -0.56], "Felt pennants in autumn colors.", "Fills the wall with harvest colors."),
   c("fairy-lights", "Fairy lights", 289, 293, [-1.0, 2.7, -0.56], "A string of small warm lights.", "Makes the kitchen glow in the evening."),
   c("indian-corn", "Indian corn", 293, 297, [-0.75, 0.55, 0.22], "Dried corn with multicolored kernels.", "A traditional symbol of the harvest."),
-  c("falling-leaves", "Falling leaves", 297, 300, [1.0, 1.5, 1.2], "Leaves drift down in autumn colors.", "The season that gives Thanksgiving its name and mood."),
+  c("falling-leaves", "Falling leaves", 297, 300, [1.0, 1.5, 1.2], "Leaves drift down in autumn colors. Happy Thanksgiving!", "The season that gives Thanksgiving its name and mood."),
 ];
+
+/** Close-up framing per part: where the camera looks, how tight it is, and which parts stay visible for context. */
+const FRAME: Record<string, { at?: Callout["at"]; fov: number; ctx?: string[] }> = {
+  "oven-body": { at: [0, 0, 0.2], fov: 34 },
+  "oven-door": { at: [0, -0.03, 0.36], fov: 30 },
+  "door-glass": { at: [0, -0.05, 0.38], fov: 24 },
+  "door-handle": { at: [0, 0.2, 0.43], fov: 20 },
+  "control-knobs": { at: [0.2, 0.31, 0.4], fov: 20 },
+  "thermostat-gauge": { at: [0, 0.31, 0.38], fov: 14 },
+  "gas-valve": { at: [0.62, 0.02, -0.56], fov: 16, ctx: ["gas-pipe"] },
+  "gas-pipe": { at: [0.45, -0.2, -0.5], fov: 30, ctx: ["gas-valve", "gas-regulator"] },
+  "gas-regulator": { at: [0.5, -0.42, -0.5], fov: 14, ctx: ["gas-pipe"] },
+  "oven-burner": { at: [0, -0.29, 0.03], fov: 20, ctx: ["oven-cavity"] },
+  "igniter": { at: [-0.2, -0.27, 0.04], fov: 12, ctx: ["oven-burner"] },
+  "burner-flame": { at: [0, -0.25, 0.05], fov: 18, ctx: ["oven-burner"] },
+  "burner-baffle": { at: [0, -0.2, 0], fov: 20, ctx: ["oven-burner", "burner-flame"] },
+  "thermocouple": { at: [0.27, -0.26, 0.05], fov: 13, ctx: ["oven-burner", "burner-flame"] },
+  "oven-cavity": { at: [0, -0.09, 0.05], fov: 28 },
+  "oven-rack-lower": { at: [0, -0.1, 0.05], fov: 24, ctx: ["oven-cavity"] },
+  "oven-rack-upper": { at: [0, 0.07, 0.05], fov: 24, ctx: ["oven-cavity"] },
+  "thermostat-sensor": { at: [0.22, 0.12, -0.27], fov: 14, ctx: ["oven-cavity"] },
+  "oven-light": { at: [0, 0.12, -0.25], fov: 15, ctx: ["oven-cavity"] },
+  "flue-vent": { at: [0, 0.47, -0.3], fov: 14, ctx: ["cooktop"] },
+  "door-seal": { at: [0, -0.09, 0.34], fov: 26 },
+  "storage-drawer": { at: [0, -0.395, 0.38], fov: 22, ctx: ["oven-body"] },
+  "roasting-pan": { at: { follow: "turkey", off: [0, 0.05, 0] }, fov: 22, ctx: ["turkey"] },
+  "turkey": { at: { follow: "turkey", off: [0, 0.12, 0] }, fov: 20, ctx: ["roasting-pan"] },
+  "meat-thermometer": { at: { follow: "turkey", off: [0, 0.25, 0] }, fov: 14, ctx: ["turkey"] },
+  "cooktop": { at: [0, 0.47, 0.05], fov: 26 },
+  "stove-burners": { at: [0, 0.48, 0.05], fov: 22, ctx: ["cooktop"] },
+  "stove-grates": { at: [0, 0.52, 0.05], fov: 22, ctx: ["stove-burners", "cooktop"] },
+  "gravy-pot": { at: [0.19, 0.55, -0.15], fov: 18, ctx: ["stove-burners", "stove-grates"] },
+  "pie-a": { at: { follow: "pie-a", off: [0, 0.03, 0] }, fov: 16, ctx: ["oven-rack-upper"] },
+  "pie-b": { at: { follow: "pie-b", off: [0, 0.03, 0] }, fov: 16, ctx: ["pie-a", "oven-rack-upper"] },
+  "range-hood": { at: [0, 1.4, -0.4], fov: 30 },
+  "counter-left": { at: [-0.9, 0.4, 0.1], fov: 34 },
+  "control-panel": { at: [0, 0.31, 0.4], fov: 24 },
+  "dinner-plates": { at: [1.9, 0.36, 0.1], fov: 22 },
+  "cranberry-bowl": { at: [2.55, 0.35, 0.1], fov: 14 },
+  "cornucopia": { at: [2.2, 0.42, 0.35], fov: 18 },
+  "candles": { at: [2.15, 0.45, 0.8], fov: 24 },
+  "pumpkin-table": { at: [2.9, 0.42, 0.6], fov: 16 },
+  "autumn-wreath": { at: [0, 1.0, -0.58], fov: 20 },
+  "leaf-garland": { at: [-0.8, 2.0, -0.56], fov: 34 },
+  "fairy-lights": { at: [-0.4, 2.5, -0.56], fov: 36 },
+  "indian-corn": { at: [-0.75, 0.5, 0.22], fov: 16 },
+  "falling-leaves": { at: [0.5, 1.2, 1.0], fov: 44 },
+};
+
+export const callouts: Callout[] = raw.map((k) => {
+  const f = FRAME[k.part];
+  return f ? { ...k, at: f.at ?? k.at, fov: f.fov, ctx: f.ctx ?? [] } : k;
+});
