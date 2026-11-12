@@ -63,13 +63,14 @@ export const doorAmount = (f: number) =>
   ]);
 
 /** Oven temperature 0..1 (0 = cold, 1 = 190 C). */
+export const IGNITE = 2520; // 84 s: the knob is turned, the igniter glows, the burner lights
 export const temperature = (f: number) =>
-  keyed(f, [[0, 0], [2100, 0], [3000, 0.55], [4200, 1], [7500, 1], [9000, 0.25]]);
+  keyed(f, [[0, 0], [IGNITE, 0], [3300, 0.55], [4200, 1], [7500, 1], [9000, 0.25]]);
 
 /** Oven burner flame level 0..1: ignition whoosh, full while preheating, then the thermostat cycles it. */
 export function ovenFlame(f: number): number {
-  if (f < 2100 || f > 7560) return 0;
-  const ignite = keyed(f, [[2100, 0], [2112, 1.25], [2200, 1]]);
+  if (f < IGNITE || f > 7560) return 0;
+  const ignite = keyed(f, [[IGNITE, 0], [IGNITE + 12, 1.25], [IGNITE + 100, 1]]);
   const off = keyed(f, [[7500, 1], [7560, 0]]);
   const hold = keyed(f, [[4200, 0], [4300, 1]]);
   const cycle = 0.5 + 0.5 * Math.sin(f / 140);

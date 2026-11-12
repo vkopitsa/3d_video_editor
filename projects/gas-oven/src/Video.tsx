@@ -7,6 +7,7 @@ import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, 
 import { Oven } from "./Oven";
 import { Turkey, Pies, GravyPot, CranberryBowl } from "./Food";
 import { Room, Furniture, Window, Pumpkins, Corn, Cornucopia, Plates, Candles, Wreath, Garland, FairyLights, FallingLeaves } from "./Decor";
+import { CalloutMarker, CalloutCard } from "./Callouts";
 import { AudioTracks } from "./AudioTracks";
 import audioTracks from "../audio-tracks.json";
 import studio from "../studio.json";
@@ -65,9 +66,11 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
             <Garland frame={frame} />
             <FairyLights frame={frame} />
             <FallingLeaves frame={frame} />
+            <CalloutMarker frame={frame} />
           </group>
         </StudioProvider>
       </ThreeCanvas>
+      <CalloutCard frame={frame} />
       <AudioTracks data={audioTracks as AudioTracksData} />
       {(studio as { captions?: CaptionsConfig }).captions?.burnIn && <Captions lang={(studio as { captions?: CaptionsConfig }).captions?.active} />}
     </AbsoluteFill>

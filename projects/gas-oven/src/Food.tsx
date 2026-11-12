@@ -31,18 +31,34 @@ export const Steam: React.FC<{ frame: number; amount: number; n?: number; radius
   );
 };
 
-/** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
-export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
-  const b = browning(frame);
-  const skin = lerpColor("#e8c3a0", "#8a4a1e", b);
-  const dark = lerpColor("#d8a883", "#6d3410", b);
-  // Path: counter -> lifted -> in front of the oven -> onto the lower rack -> out -> onto the table.
-  const pos = keyed3(frame, [
+/** Turkey path: counter -> lifted -> in front of the oven -> onto the lower rack -> out -> onto the table. */
+export const turkeyPos = (frame: number) =>
+  keyed3(frame, [
     [0, [-1.45, COUNTER_Y, 0.2]], [4300, [-1.45, COUNTER_Y, 0.2]],
     [4390, [-1.45, 0.72, 0.35]], [4490, [-0.45, -0.05, 1.0]], [4570, [0, RACK_LOW_Y + 0.012, 0.9]], [4720, [0, RACK_LOW_Y + 0.012, 0.0]],
     [7300, [0, RACK_LOW_Y + 0.012, 0.0]], [7420, [0, RACK_LOW_Y + 0.012, 0.95]], [7520, [0.9, 0.05, 1.05]],
     [7620, [2.05, TABLE_Y + 0.1, 0.45]], [7680, [2.05, TABLE_Y + 0.012, 0.4]],
   ]);
+
+/** Pie path for slot k (0 or 1). */
+export const piePos = (frame: number, k: number) => {
+  const x = k === 0 ? -0.14 : 0.14;
+  const start: [number, number, number] = [-0.9 - k * 0.3, COUNTER_Y + 0.03, 0.15];
+  const rack: [number, number, number] = [x, RACK_HIGH_Y + 0.03, 0.0];
+  const tbl: [number, number, number] = [1.45 + k * 0.5, TABLE_Y + 0.03, 0.75 - k * 0.1];
+  return keyed3(frame, [
+    [0, start], [5790, start],
+    [5840, [start[0], 0.7, 0.4]], [5900, [x, 0.1, 0.9]], [5960, [x, RACK_HIGH_Y + 0.03, 0.8]], [6030, rack],
+    [7300, rack], [7400, [x, RACK_HIGH_Y + 0.03, 0.95]], [7500, [0.7, 0.2, 1.1]], [7620, [tbl[0], tbl[1] + 0.12, tbl[2]]], [7690, tbl],
+  ]);
+};
+
+/** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
+export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
+  const b = browning(frame);
+  const skin = lerpColor("#e8c3a0", "#8a4a1e", b);
+  const dark = lerpColor("#d8a883", "#6d3410", b);
+  const pos = turkeyPos(frame);
   const onTable = frame > 7650;
   return (
     <group position={pos} scale={0.65}>
@@ -90,14 +106,7 @@ export const Pies: React.FC<{ frame: number }> = ({ frame }) => {
   return (
     <>
       {slots.map(({ x, id }, k) => {
-        const start: [number, number, number] = [-0.9 - k * 0.3, COUNTER_Y + 0.03, 0.15];
-        const rack: [number, number, number] = [x, RACK_HIGH_Y + 0.03, 0.0];
-        const tbl: [number, number, number] = [1.45 + k * 0.5, TABLE_Y + 0.03, 0.75 - k * 0.1];
-        const pos = keyed3(frame, [
-          [0, start], [5790, start],
-          [5840, [start[0], 0.7, 0.4]], [5900, [x, 0.1, 0.9]], [5960, [x, RACK_HIGH_Y + 0.03, 0.8]], [6030, rack],
-          [7300, rack], [7400, [x, RACK_HIGH_Y + 0.03, 0.95]], [7500, [0.7, 0.2, 1.1]], [7620, [tbl[0], tbl[1] + 0.12, tbl[2]]], [7690, tbl],
-        ]);
+        const pos = piePos(frame, k);
         return (
           <Part key={id} id={id}>
             <group position={pos}>

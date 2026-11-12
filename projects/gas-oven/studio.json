@@ -318,6 +318,31 @@
       "id": "falling-leaves",
       "label": "Falling leaves",
       "group": "Thanksgiving"
+    },
+    {
+      "id": "gas-regulator",
+      "label": "Gas regulator",
+      "group": "Gas system"
+    },
+    {
+      "id": "thermocouple",
+      "label": "Thermocouple safety",
+      "group": "Gas system"
+    },
+    {
+      "id": "thermostat-sensor",
+      "label": "Thermostat sensor",
+      "group": "Controls"
+    },
+    {
+      "id": "flue-vent",
+      "label": "Flue vent",
+      "group": "Oven"
+    },
+    {
+      "id": "door-seal",
+      "label": "Door gasket",
+      "group": "Oven"
     }
   ],
   "camera": {

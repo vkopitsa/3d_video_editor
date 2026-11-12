@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { Part } from "@studio/contract";
-import { COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
+import { IGNITE, COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
 
 const steel = mat("#b9bdc2", 0.35, 0.55);
 const darkSteel = mat("#4a4d52", 0.45, 0.5);
@@ -46,7 +46,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const flame = ovenFlame(frame);
   const temp = temperature(frame);
   const stove = stoveFlame(frame);
-  const knobTurn = keyed(frame, [[0, 0], [2080, 0], [2110, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]);
+  const knobTurn = keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]);
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
   const needle = -2.3 + temp * 2.5;
   const lampOn = door > 0.05;
@@ -74,7 +74,9 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
 
       {/* ---- bottom burner ---- */}
       <Part id="burner-baffle">
-        <mesh material={darkSteel} position={[0, -0.265, 0.0]}><boxGeometry args={[0.58, 0.008, 0.58]} /></mesh>
+        {Array.from({ length: 10 }, (_, k) => (
+          <mesh key={k} material={darkSteel} position={[-0.27 + k * 0.06, -0.2, 0.0]}><boxGeometry args={[0.035, 0.006, 0.56]} /></mesh>
+        ))}
       </Part>
       <Part id="oven-burner">
         <mesh material={darkSteel} position={[0, -0.29, -0.05]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.5, 12]} /></mesh>
@@ -91,7 +93,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
       </Part>
       <Part id="igniter">
         <mesh material={brass} position={[-0.2, -0.282, 0.04]}><cylinderGeometry args={[0.006, 0.006, 0.05, 8]} /></mesh>
-        <mesh material={flame > 0.05 && frame < 2130 ? flameTip : brass} position={[-0.2, -0.255, 0.04]}><sphereGeometry args={[0.01, 8, 8]} /></mesh>
+        <mesh material={frame > IGNITE - 80 && frame < IGNITE + 40 ? mat("#ff7a1f", 0.4, 0, "#ff5a00", 3) : brass} position={[-0.2, -0.255, 0.04]}><sphereGeometry args={[0.01, 8, 8]} /></mesh>
       </Part>
 
       {/* ---- gas supply: pipe from the back wall, valve, thermostat line ---- */}
@@ -104,6 +106,30 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
       <Part id="gas-valve">
         <mesh material={brass} position={[0.62, 0.0, -0.56]}><boxGeometry args={[0.07, 0.06, 0.07]} /></mesh>
         <mesh material={mat("#cc2b1d", 0.5)} position={[0.62, 0.05, -0.56]}><boxGeometry args={[0.12, 0.014, 0.02]} /></mesh>
+      </Part>
+
+      <Part id="gas-regulator">
+        <mesh material={mat("#2f6f9f", 0.4, 0.5)} position={[0.5, -0.42, -0.5]}><cylinderGeometry args={[0.04, 0.04, 0.07, 16]} /></mesh>
+        <mesh material={brass} position={[0.5, -0.375, -0.5]}><cylinderGeometry args={[0.012, 0.012, 0.03, 8]} /></mesh>
+      </Part>
+      <Part id="thermocouple">
+        <mesh material={brass} position={[0.27, -0.25, 0.1]}><cylinderGeometry args={[0.005, 0.005, 0.07, 8]} /></mesh>
+        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.27, -0.296, 0.0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.003, 0.003, 0.4, 6]} /></mesh>
+      </Part>
+      <Part id="thermostat-sensor">
+        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.2, 0.1, -0.27]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.007, 0.007, 0.12, 8]} /></mesh>
+        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.26, 0.125, -0.28]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.002, 0.002, 0.1, 6]} /></mesh>
+      </Part>
+      <Part id="flue-vent">
+        {[-0.07, 0, 0.07].map((x) => (
+          <mesh key={x} material={mat("#050505", 0.8)} position={[x, COUNTER_Y + 0.011, -0.3]}><boxGeometry args={[0.05, 0.004, 0.012]} /></mesh>
+        ))}
+      </Part>
+      <Part id="door-seal">
+        <mesh material={mat("#101010", 0.9)} position={[0, 0.14, 0.338]}><boxGeometry args={[0.64, 0.016, 0.016]} /></mesh>
+        <mesh material={mat("#101010", 0.9)} position={[0, -0.315, 0.338]}><boxGeometry args={[0.64, 0.016, 0.016]} /></mesh>
+        <mesh material={mat("#101010", 0.9)} position={[-0.31, -0.09, 0.338]}><boxGeometry args={[0.016, 0.47, 0.016]} /></mesh>
+        <mesh material={mat("#101010", 0.9)} position={[0.31, -0.09, 0.338]}><boxGeometry args={[0.016, 0.47, 0.016]} /></mesh>
       </Part>
 
       {/* ---- racks ---- */}
