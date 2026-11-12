@@ -77,4 +77,6 @@ Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
 ## Applying this in this repo
 - Respect the project rules in CLAUDE.md: timing, camera keys and captions of an existing video are fixed. Propose changes as notes or for a new video/cut, unless the user explicitly unlocks timing.
 - In 3D/Remotion terms: the "first shot" is the opening camera key and composition; "B-roll/cuts" are camera keys and highlight windows; "music/SFX" go through audio tracks (see the `add-sfx` skill).
+- **Zoom/distance goes in the Studio timeline (`studio.json` `camera.keys`), not in code.** Map the plan onto it: tight 0.5-0.9 (detail, slow push, snap-in), normal 1-1.5 (explaining a mechanism), wide 1.8-3 (scale, reveals, ending). Follow the camera distance rules in CLAUDE.md.
+- Narration lives in `public/captions/<lang>.srt`. The user records the voice; never generate voice unless asked.
 - Output for a plan: topic + value prop, 3 title options, thumbnail concept, hook script (≤30 s, with the muted-visual plan), plot + purpose promises, story cycles (outer + inner, each setup/tension/payoff), final payoff plan, end/next-video hook.

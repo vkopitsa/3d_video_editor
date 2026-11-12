@@ -53,6 +53,17 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
 - **Timing is fixed at 5:00 / 9000 frames / 30 fps.** Do not move camera keys, highlight windows or scene
   boundaries in `timeline.ts`. That would desync `public/captions/uk.srt`. Scene labels in `studio.json` are
   boundaries only.
+- **Camera distance (zoom) lives in the Studio timeline:** `studio.json` `camera.keys`, `{ "frame": N, "distance": D }`.
+  - `distance` multiplies the camera's offset from its look-at target (1 = as keyed, <1 closer, >1 further). Range
+    0.5 to 3, linear between keys, held after the last key. `heightOffset` and `fov` key the same way.
+  - Shot composition (position, look-at, `ARC` dolly offsets) stays in `src/timeline.ts`. Don't edit it just to zoom.
+  - The user edits this track by hand: change only the requested range, keep formatting, never move their key frames.
+  - Key frame = `round(seconds * 30)`, on scene boundaries and cue starts. Hold the value inside a shot (add hold keys
+    at scene boundaries, or every scene between two distant keys slowly zooms). Keep adjacent changes moderate; big
+    jumps only on purpose (payoff).
+  - Large values can push the camera through geometry: render a draft still per new key and mid-span, check for
+    clipping, delete the stills. Keys must stay sorted and unique. Say you did not watch the motion and ask the user
+    to scrub the timeline.
 - **Parts:** wrap every pickable mesh in `<Part id="...">` and list it in `studio.json`. Instanced parts carry
   an `instanceLabel`. `validateManifest` and `studio.test.ts` enforce that the ids match.
 - **Look:**
