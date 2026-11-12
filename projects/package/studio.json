@@ -10,7 +10,7 @@
     "languages": [
       "uk"
     ],
-    "burnIn": false,
+    "burnIn": true,
     "active": "uk"
   },
   "scripts": {
