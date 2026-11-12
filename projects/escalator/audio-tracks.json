@@ -6,16 +6,7 @@
       "name": "Audio 2",
       "muted": false,
       "volume": 1,
-      "clips": [
-        {
-          "id": "clip-mwd9a5nu0h4h",
-          "src": "audio/mixkit-big-crowd-laughing-460.wav",
-          "from": 1714,
-          "trimStart": 0,
-          "duration": 223,
-          "volume": 1
-        }
-      ],
+      "clips": [],
       "volumeKeys": [
         {
           "frame": 1980,
@@ -36,6 +27,446 @@
         {
           "frame": 3266,
           "volume": 0.864
+        }
+      ]
+    },
+    {
+      "id": "voice-en",
+      "name": "Voice (en)",
+      "muted": false,
+      "volume": 1,
+      "clips": [
+        {
+          "id": "voice-en-0",
+          "src": "audio/voice-en-0.mp3",
+          "from": 0,
+          "trimStart": 0,
+          "duration": 76,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-1",
+          "src": "audio/voice-en-1.mp3",
+          "from": 156,
+          "trimStart": 0,
+          "duration": 93,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-2",
+          "src": "audio/voice-en-2.mp3",
+          "from": 306,
+          "trimStart": 0,
+          "duration": 100,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-3",
+          "src": "audio/voice-en-3.mp3",
+          "from": 540,
+          "trimStart": 0,
+          "duration": 74,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-4",
+          "src": "audio/voice-en-4.mp3",
+          "from": 696,
+          "trimStart": 0,
+          "duration": 127,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-5",
+          "src": "audio/voice-en-5.mp3",
+          "from": 876,
+          "trimStart": 0,
+          "duration": 132,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-6",
+          "src": "audio/voice-en-6.mp3",
+          "from": 1056,
+          "trimStart": 0,
+          "duration": 89,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-7",
+          "src": "audio/voice-en-7.mp3",
+          "from": 1200,
+          "trimStart": 0,
+          "duration": 81,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-8",
+          "src": "audio/voice-en-8.mp3",
+          "from": 1350,
+          "trimStart": 0,
+          "duration": 146,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-9",
+          "src": "audio/voice-en-9.mp3",
+          "from": 1506,
+          "trimStart": 0,
+          "duration": 89,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-10",
+          "src": "audio/voice-en-10.mp3",
+          "from": 1626,
+          "trimStart": 0,
+          "duration": 100,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-11",
+          "src": "audio/voice-en-11.mp3",
+          "from": 1731,
+          "trimStart": 0,
+          "duration": 155,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-12",
+          "src": "audio/voice-en-12.mp3",
+          "from": 1806,
+          "trimStart": 0,
+          "duration": 139,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-13",
+          "src": "audio/voice-en-13.mp3",
+          "from": 1956,
+          "trimStart": 0,
+          "duration": 71,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-14",
+          "src": "audio/voice-en-14.mp3",
+          "from": 2055,
+          "trimStart": 0,
+          "duration": 105,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-15",
+          "src": "audio/voice-en-15.mp3",
+          "from": 2226,
+          "trimStart": 0,
+          "duration": 100,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-16",
+          "src": "audio/voice-en-16.mp3",
+          "from": 2406,
+          "trimStart": 0,
+          "duration": 158,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-17",
+          "src": "audio/voice-en-17.mp3",
+          "from": 2586,
+          "trimStart": 0,
+          "duration": 127,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-18",
+          "src": "audio/voice-en-18.mp3",
+          "from": 2775,
+          "trimStart": 0,
+          "duration": 136,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-19",
+          "src": "audio/voice-en-19.mp3",
+          "from": 2916,
+          "trimStart": 0,
+          "duration": 125,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-20",
+          "src": "audio/voice-en-20.mp3",
+          "from": 3096,
+          "trimStart": 0,
+          "duration": 122,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-21",
+          "src": "audio/voice-en-21.mp3",
+          "from": 3276,
+          "trimStart": 0,
+          "duration": 107,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-22",
+          "src": "audio/voice-en-22.mp3",
+          "from": 3486,
+          "trimStart": 0,
+          "duration": 182,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-23",
+          "src": "audio/voice-en-23.mp3",
+          "from": 3750,
+          "trimStart": 0,
+          "duration": 107,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-24",
+          "src": "audio/voice-en-24.mp3",
+          "from": 3906,
+          "trimStart": 0,
+          "duration": 112,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-25",
+          "src": "audio/voice-en-25.mp3",
+          "from": 4026,
+          "trimStart": 0,
+          "duration": 150,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-26",
+          "src": "audio/voice-en-26.mp3",
+          "from": 4176,
+          "trimStart": 0,
+          "duration": 134,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-27",
+          "src": "audio/voice-en-27.mp3",
+          "from": 4356,
+          "trimStart": 0,
+          "duration": 105,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-28",
+          "src": "audio/voice-en-28.mp3",
+          "from": 4536,
+          "trimStart": 0,
+          "duration": 182,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-29",
+          "src": "audio/voice-en-29.mp3",
+          "from": 4800,
+          "trimStart": 0,
+          "duration": 114,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-30",
+          "src": "audio/voice-en-30.mp3",
+          "from": 4956,
+          "trimStart": 0,
+          "duration": 105,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-31",
+          "src": "audio/voice-en-31.mp3",
+          "from": 5136,
+          "trimStart": 0,
+          "duration": 139,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-32",
+          "src": "audio/voice-en-32.mp3",
+          "from": 5340,
+          "trimStart": 0,
+          "duration": 107,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-33",
+          "src": "audio/voice-en-33.mp3",
+          "from": 5496,
+          "trimStart": 0,
+          "duration": 91,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-34",
+          "src": "audio/voice-en-34.mp3",
+          "from": 5646,
+          "trimStart": 0,
+          "duration": 112,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-35",
+          "src": "audio/voice-en-35.mp3",
+          "from": 5796,
+          "trimStart": 0,
+          "duration": 129,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-36",
+          "src": "audio/voice-en-36.mp3",
+          "from": 6000,
+          "trimStart": 0,
+          "duration": 89,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-37",
+          "src": "audio/voice-en-37.mp3",
+          "from": 6156,
+          "trimStart": 0,
+          "duration": 93,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-38",
+          "src": "audio/voice-en-38.mp3",
+          "from": 6306,
+          "trimStart": 0,
+          "duration": 161,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-39",
+          "src": "audio/voice-en-39.mp3",
+          "from": 6480,
+          "trimStart": 0,
+          "duration": 122,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-40",
+          "src": "audio/voice-en-40.mp3",
+          "from": 6666,
+          "trimStart": 0,
+          "duration": 67,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-41",
+          "src": "audio/voice-en-41.mp3",
+          "from": 6816,
+          "trimStart": 0,
+          "duration": 120,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-42",
+          "src": "audio/voice-en-42.mp3",
+          "from": 6960,
+          "trimStart": 0,
+          "duration": 105,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-43",
+          "src": "audio/voice-en-43.mp3",
+          "from": 7116,
+          "trimStart": 0,
+          "duration": 105,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-44",
+          "src": "audio/voice-en-44.mp3",
+          "from": 7296,
+          "trimStart": 0,
+          "duration": 103,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-45",
+          "src": "audio/voice-en-45.mp3",
+          "from": 7476,
+          "trimStart": 0,
+          "duration": 107,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-46",
+          "src": "audio/voice-en-46.mp3",
+          "from": 7680,
+          "trimStart": 0,
+          "duration": 69,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-47",
+          "src": "audio/voice-en-47.mp3",
+          "from": 7836,
+          "trimStart": 0,
+          "duration": 175,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-48",
+          "src": "audio/voice-en-48.mp3",
+          "from": 8040,
+          "trimStart": 0,
+          "duration": 136,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-49",
+          "src": "audio/voice-en-49.mp3",
+          "from": 8226,
+          "trimStart": 0,
+          "duration": 139,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-50",
+          "src": "audio/voice-en-50.mp3",
+          "from": 8400,
+          "trimStart": 0,
+          "duration": 146,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-51",
+          "src": "audio/voice-en-51.mp3",
+          "from": 8586,
+          "trimStart": 0,
+          "duration": 122,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-52",
+          "src": "audio/voice-en-52.mp3",
+          "from": 8760,
+          "trimStart": 0,
+          "duration": 158,
+          "volume": 1
+        },
+        {
+          "id": "voice-en-53",
+          "src": "audio/voice-en-53.mp3",
+          "from": 8886,
+          "trimStart": 0,
+          "duration": 38,
+          "volume": 1
         }
       ]
     }
