@@ -18,10 +18,10 @@ const HIDDEN_KEY = 'studio:timeline-hidden-rows';
 
 /** Editor-only row visibility, kept in localStorage (which may be unavailable). */
 function useHiddenRows() {
-  const [hidden, setHidden] = useState<{ scenes?: boolean; subs?: boolean }>(() => {
+  const [hidden, setHidden] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}') ?? {}; } catch { return {}; }
   });
-  const toggle = (row: 'scenes' | 'subs') => setHidden((h) => {
+  const toggle = (row: string) => setHidden((h) => {
     const next = { ...h, [row]: !h[row] };
     try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(next)); } catch { /* not persisted */ }
     return next;
@@ -29,24 +29,33 @@ function useHiddenRows() {
   return { hidden, toggle };
 }
 
-/** Cues of the active caption language (refetched whenever the manifest reloads, e.g. after a chat turn). */
-function useSubtitles(): Cue[] {
+type CueTrack = { key: string; label: string; cues: Cue[] };
+
+/** Cues of every caption language, active first (refetched whenever the manifest reloads, e.g. after a chat turn). */
+function useSubtitles(): CueTrack[] {
   const m = useManifest();
-  const [cues, setCues] = useState<Cue[]>([]);
+  const [tracks, setTracks] = useState<CueTrack[]>([]);
   useEffect(() => {
-    if (!m.subtitles && !m.captions?.languages.length) { setCues([]); return; }
+    const langs = m.captions?.languages ?? [];
+    if (!m.subtitles && !langs.length) { setTracks([]); return; }
     let live = true;
-    api('/api/subtitles').then((r) => (r.ok ? r.text() : '')).then((t) => live && setCues(parseSrt(t))).catch(() => {});
+    const text = (url: string) => api(url).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+    const active = m.captions?.active;
+    const ordered = active && langs.includes(active) ? [active, ...langs.filter((l) => l !== active)] : langs;
+    const jobs = ordered.length
+      ? ordered.map((l) => text(`/api/captions/${encodeURIComponent(l)}`).then((t) => ({ key: l === ordered[0] ? 'subs' : `subs:${l}`, label: `Captions (${l})`, cues: parseSrt(t) })))
+      : [text('/api/subtitles').then((t) => ({ key: 'subs', label: 'Subtitles', cues: parseSrt(t) }))];
+    Promise.all(jobs).then((t) => live && setTracks(t));
     return () => { live = false; };
   }, [m]);
-  return cues;
+  return tracks;
 }
 
 export const Timeline: React.FC = () => {
   const m = useManifest();
   const p = usePlayer();
   const { tags } = useTags();
-  const cues = useSubtitles();
+  const subTracks = useSubtitles();
   const total = m.durationInFrames / m.fps;
   const scroller = useRef<HTMLDivElement>(null);
   const [pps, setPps] = useState(8);
@@ -190,7 +199,9 @@ export const Timeline: React.FC = () => {
       <div className="tl-heads">
         <div className="tl-head-ruler" />
         <EyeHead label="Scenes" className="scenes" hidden={!!hidden.scenes} onToggle={() => toggle('scenes')} />
-        <EyeHead label={m.captions?.active ? `Captions (${m.captions.active})` : "Subtitles"} className="subs" hidden={!!hidden.subs} onToggle={() => toggle('subs')} />
+        {subTracks.map((t) => (
+          <EyeHead key={t.key} label={t.label} className="subs" hidden={!!hidden[t.key]} onToggle={() => toggle(t.key)} />
+        ))}
         {audio.data.tracks.map((t) => (
           <AudioHead key={t.id} track={t}
             onChange={(patch) => audio.set(updateTrack(audio.latest.current, t.id, patch))}
@@ -226,13 +237,15 @@ export const Timeline: React.FC = () => {
               </button>
             ))}
           </div>
-          <div className="tl-row subs">
-            {!hidden.subs && cues.map((c) => (
-              <div key={c.start} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
-                {c.text}
-              </div>
-            ))}
-          </div>
+          {subTracks.map((t) => (
+            <div key={t.key} className="tl-row subs">
+              {!hidden[t.key] && t.cues.map((c) => (
+                <div key={c.start} className="tl-cue" style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={c.text}>
+                  {c.text}
+                </div>
+              ))}
+            </div>
+          ))}
           <AudioRows data={audio.data} set={audio.set} latest={audio.latest} fps={m.fps} totalFrames={m.durationInFrames} pps={pps}
             timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError} />
           <div className="tl-playhead" style={{ left: x(p.time) }}>
