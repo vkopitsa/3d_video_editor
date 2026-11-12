@@ -7,11 +7,8 @@
   "height": 1080,
   "durationInFrames": 300,
   "captions": {
-    "languages": [
-      "uk"
-    ],
-    "burnIn": true,
-    "active": "uk"
+    "languages": [],
+    "burnIn": false
   },
   "scripts": {
     "render": "render",
