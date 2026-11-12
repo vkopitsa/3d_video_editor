@@ -10,7 +10,17 @@ const pulse = (t: number, a: number, b: number, e = 0.8) => Math.min(ramp(t, a, 
 
 // ---------- main escalator chain speed (units / s) ----------
 const BASE = 0.55;
-export const speedAt = (t: number) => BASE + (1.15 - BASE) * pulse(t, 232, 256, 1.5);
+// emergency stop demo: button pressed at 218.0 s, escalator decelerates, rests, restarts at 221.0 s
+export const STOP_PRESS = 218;
+export const STOP_RESTART = 221;
+const smooth = (x: number) => x * x * (3 - 2 * x);
+// 1 = running, 0 = stopped
+export const runFactor = (t: number) =>
+  1 - smooth(ramp(t, STOP_PRESS, STOP_PRESS + 1.4)) + smooth(ramp(t, STOP_RESTART, STOP_RESTART + 1.6));
+// 0..1 button depression (stop press, then restart press)
+export const stopPress = (t: number) =>
+  Math.max(pulse(t, STOP_PRESS, STOP_PRESS + 0.5, 0.2), pulse(t, STOP_RESTART, STOP_RESTART + 0.5, 0.2));
+export const speedAt = (t: number) => (BASE + (1.15 - BASE) * pulse(t, 232, 256, 1.5)) * runFactor(t);
 const DIST: number[] = [];
 {
   let d = 0;

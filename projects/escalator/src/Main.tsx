@@ -7,7 +7,7 @@ import {
 } from "./geometry";
 import { Part, useStudio, makePickHandler } from "@studio/contract";
 import { Inst, xf, xfIn } from "./Inst";
-import { distAt, hl, followIndexAt, FPS } from "./timeline";
+import { distAt, hl, stopPress, followIndexAt, FPS } from "./timeline";
 import { M } from "./look/materials";
 import {
   treadGeometry, riserGeometry, yellowGeometry, stepBodyGeometry, tyreGeometry, hubGeometry, gearGeometry,
@@ -713,6 +713,7 @@ const LANDINGS: Landing[] = [
 const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
   const hComb = hl("comb", t);
   const hStop = hl("stop", t);
+  const press = stopPress(t);
   const hBr = hl("brushes", t);
   const brushes: { x: number; y: number; ang: number; sd: number }[] = [];
   for (let x = 0.3; x < XE - 0.3; x += 0.25) {
@@ -743,7 +744,7 @@ const Landings: React.FC<{ t: number; plate: number }> = ({ t, plate }) => {
         <boxGeometry args={[0.16, 0.16, 0.05]} />
         <M k="yellowEdge" h={hStop} />
       </mesh>
-      <mesh position={[0, 0, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0, 0.04 - 0.025 * press]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.05, 0.05, 0.04, 20]} />
         <M k="plasticRed" h={hStop} glow="#ff6a5a" />
       </mesh>
