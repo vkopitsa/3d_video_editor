@@ -1,0 +1,144 @@
+import React from "react";
+import * as THREE from "three";
+import { Part } from "@studio/contract";
+import { COUNTER_Y, RACK_HIGH_Y, RACK_LOW_Y, TABLE_Y, browning, hash, keyed3, mat, pieBaking, stoveFlame } from "./anim";
+
+const lerpColor = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+
+const panMat = mat("#8d9298", 0.35, 0.7);
+const steamMat = new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.22, roughness: 1, depthWrite: false });
+const potMat = mat("#7a1f1f", 0.4, 0.4);
+const lidMat = mat("#a8adb2", 0.35, 0.7);
+const cranberry = mat("#a0142b", 0.35);
+
+/** Rising steam puffs; every puff is a function of the frame (looping, fixed hash offsets). */
+export const Steam: React.FC<{ frame: number; amount: number; n?: number; radius?: number; height?: number; seed?: number }> = ({ frame, amount, n = 8, radius = 0.06, height = 0.35, seed = 0 }) => {
+  if (amount <= 0.02) return null;
+  return (
+    <group>
+      {Array.from({ length: n }, (_, i) => {
+        const life = (frame * 0.006 + hash(i + seed * 13)) % 1;
+        const s = (0.02 + life * 0.05) * amount;
+        const sway = Math.sin(frame * 0.03 + i * 2.1) * 0.02 * life;
+        return (
+          <mesh key={i} material={steamMat} scale={[s / 0.02, s / 0.02, s / 0.02]}
+            position={[(hash(i + 3 + seed) - 0.5) * radius * 2 + sway, life * height, (hash(i + 7 + seed) - 0.5) * radius * 2]}>
+            <sphereGeometry args={[0.02, 8, 8]} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+};
+
+/** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
+export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
+  const b = browning(frame);
+  const skin = lerpColor("#e8c3a0", "#8a4a1e", b);
+  const dark = lerpColor("#d8a883", "#6d3410", b);
+  // Path: counter -> lifted -> in front of the oven -> onto the lower rack -> out -> onto the table.
+  const pos = keyed3(frame, [
+    [0, [-1.45, COUNTER_Y, 0.2]], [4300, [-1.45, COUNTER_Y, 0.2]],
+    [4390, [-1.45, 0.72, 0.35]], [4490, [-0.45, -0.05, 1.0]], [4570, [0, RACK_LOW_Y + 0.012, 0.9]], [4720, [0, RACK_LOW_Y + 0.012, 0.0]],
+    [7300, [0, RACK_LOW_Y + 0.012, 0.0]], [7420, [0, RACK_LOW_Y + 0.012, 0.95]], [7520, [0.9, 0.05, 1.05]],
+    [7620, [2.05, TABLE_Y + 0.1, 0.45]], [7680, [2.05, TABLE_Y + 0.012, 0.4]],
+  ]);
+  const onTable = frame > 7650;
+  return (
+    <group position={pos} scale={0.65}>
+      <Part id="roasting-pan">
+        <mesh material={panMat} position={[0, 0.02, 0]}><boxGeometry args={[0.7, 0.04, 0.5]} /></mesh>
+        {[[0, 0.25], [0, -0.25]].map(([x, z], k) => <mesh key={k} material={panMat} position={[x, 0.045, z]}><boxGeometry args={[0.72, 0.03, 0.02]} /></mesh>)}
+        {[-0.35, 0.35].map((x) => <mesh key={x} material={panMat} position={[x, 0.045, 0]}><boxGeometry args={[0.02, 0.03, 0.5]} /></mesh>)}
+        <mesh material={mat("#4c7a3a", 0.8)} position={[-0.2, 0.05, 0.1]}><sphereGeometry args={[0.04, 8, 8]} /></mesh>
+        <mesh material={mat("#d98a1f", 0.8)} position={[0.22, 0.05, -0.12]}><sphereGeometry args={[0.04, 8, 8]} /></mesh>
+        <mesh material={mat("#5b8a3a", 0.8)} position={[0.26, 0.05, 0.14]}><sphereGeometry args={[0.035, 8, 8]} /></mesh>
+      </Part>
+      <Part id="turkey">
+        <mesh position={[0, 0.14, 0]} scale={[1.5, 1, 1.05]}><sphereGeometry args={[0.15, 24, 18]} /><meshStandardMaterial color={skin} roughness={0.55} /></mesh>
+        <mesh position={[-0.02, 0.2, 0]} scale={[1.2, 0.7, 1.0]}><sphereGeometry args={[0.13, 20, 14]} /><meshStandardMaterial color={dark} roughness={0.5} /></mesh>
+        {/* wings */}
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[0.0, 0.15, s * 0.17]} scale={[1.1, 0.5, 0.45]} rotation={[0, 0, 0.2]}><sphereGeometry args={[0.1, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
+        ))}
+        {/* drumsticks */}
+        {[-1, 1].map((s) => (
+          <group key={s} position={[0.2, 0.1, s * 0.1]} rotation={[0, s * -0.35, 0.5]}>
+            <mesh position={[0.08, 0, 0]} scale={[1.5, 0.9, 0.9]}><sphereGeometry args={[0.06, 14, 10]} /><meshStandardMaterial color={dark} roughness={0.5} /></mesh>
+            <mesh position={[0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.02, 0.14, 8]} /><meshStandardMaterial color={skin} roughness={0.6} /></mesh>
+            <mesh position={[0.26, 0, 0]}><sphereGeometry args={[0.02, 8, 8]} /><meshStandardMaterial color="#f4ead8" roughness={0.6} /></mesh>
+          </group>
+        ))}
+        {/* neck end */}
+        <mesh position={[-0.22, 0.14, 0]} scale={[0.5, 1, 1]}><sphereGeometry args={[0.07, 12, 10]} /><meshStandardMaterial color={dark} roughness={0.6} /></mesh>
+      </Part>
+      <Part id="meat-thermometer">
+        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.0, 0.3, 0.0]} rotation={[0, 0, 0.3]}><cylinderGeometry args={[0.004, 0.004, 0.12, 6]} /></mesh>
+        <mesh material={mat("#f3efe4", 0.4)} position={[-0.03, 0.365, 0]} rotation={[Math.PI / 2, 0, 0.3]}><cylinderGeometry args={[0.025, 0.025, 0.01, 16]} /></mesh>
+      </Part>
+      {onTable && <group position={[0, 0.2, 0]}><Steam frame={frame} amount={0.9} n={7} radius={0.12} height={0.35} seed={2} /></group>}
+    </group>
+  );
+};
+
+/** Two pumpkin pies: on the counter, baking on the upper rack, then on the table. */
+export const Pies: React.FC<{ frame: number }> = ({ frame }) => {
+  const bake = pieBaking(frame);
+  const crust = lerpColor("#e3b877", "#a9672a", bake);
+  const filling = lerpColor("#d9822b", "#b5601d", bake);
+  const slots: { x: number; id: string }[] = [{ x: -0.14, id: "pie-a" }, { x: 0.14, id: "pie-b" }];
+  return (
+    <>
+      {slots.map(({ x, id }, k) => {
+        const start: [number, number, number] = [-0.9 - k * 0.3, COUNTER_Y + 0.03, 0.15];
+        const rack: [number, number, number] = [x, RACK_HIGH_Y + 0.03, 0.0];
+        const tbl: [number, number, number] = [1.45 + k * 0.5, TABLE_Y + 0.03, 0.75 - k * 0.1];
+        const pos = keyed3(frame, [
+          [0, start], [5790, start],
+          [5840, [start[0], 0.7, 0.4]], [5900, [x, 0.1, 0.9]], [5960, [x, RACK_HIGH_Y + 0.03, 0.8]], [6030, rack],
+          [7300, rack], [7400, [x, RACK_HIGH_Y + 0.03, 0.95]], [7500, [0.7, 0.2, 1.1]], [7620, [tbl[0], tbl[1] + 0.12, tbl[2]]], [7690, tbl],
+        ]);
+        return (
+          <Part key={id} id={id}>
+            <group position={pos}>
+              <mesh material={mat("#c9ccd0", 0.35, 0.7)} position={[0, -0.005, 0]}><cylinderGeometry args={[0.1, 0.085, 0.02, 24]} /></mesh>
+              <mesh position={[0, 0.015, 0]}><cylinderGeometry args={[0.1, 0.085, 0.03, 24]} /><meshStandardMaterial color={crust} roughness={0.7} /></mesh>
+              <mesh position={[0, 0.032, 0]}><cylinderGeometry args={[0.083, 0.083, 0.006, 24]} /><meshStandardMaterial color={filling} roughness={0.5} /></mesh>
+              <mesh material={mat("#fff5e0", 0.7)} position={[0, 0.045, 0]}><sphereGeometry args={[0.02, 10, 8]} /></mesh>
+              {frame > 7690 && <Steam frame={frame} amount={0.5} n={4} radius={0.05} height={0.2} seed={5 + k} />}
+            </group>
+          </Part>
+        );
+      })}
+    </>
+  );
+};
+
+/** Cranberry sauce / gravy pot simmering on the back-right burner. */
+export const GravyPot: React.FC<{ frame: number }> = ({ frame }) => {
+  const heat = stoveFlame(frame);
+  const lidLift = heat > 0.1 ? Math.sin(frame * 0.4) * 0.002 * heat : 0;
+  return (
+    <Part id="gravy-pot">
+      <group position={[0.19, COUNTER_Y + 0.085, -0.15]}>
+        <mesh material={potMat} position={[0, 0.05, 0]}><cylinderGeometry args={[0.085, 0.08, 0.1, 24]} /></mesh>
+        <mesh material={lidMat} position={[0, 0.105 + lidLift, 0]}><cylinderGeometry args={[0.088, 0.088, 0.008, 24]} /></mesh>
+        <mesh material={black2} position={[0, 0.118 + lidLift, 0]}><sphereGeometry args={[0.012, 8, 8]} /></mesh>
+        <mesh material={black2} position={[-0.115, 0.07, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.008, 0.008, 0.06, 8]} /></mesh>
+        <mesh material={black2} position={[0.115, 0.07, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.008, 0.008, 0.06, 8]} /></mesh>
+        <group position={[0, 0.11, 0]}><Steam frame={frame} amount={heat} n={6} radius={0.04} height={0.3} seed={9} /></group>
+      </group>
+    </Part>
+  );
+};
+const black2 = mat("#1e1e1f", 0.5);
+
+/** Bowl of cranberry sauce for the table. */
+export const CranberryBowl: React.FC = () => (
+  <Part id="cranberry-bowl">
+    <group position={[2.55, TABLE_Y + 0.045, 0.1]}>
+      <mesh material={mat("#f1eadb", 0.4)} position={[0, 0, 0]}><cylinderGeometry args={[0.1, 0.06, 0.07, 20]} /></mesh>
+      <mesh material={cranberry} position={[0, 0.036, 0]}><cylinderGeometry args={[0.09, 0.09, 0.006, 20]} /></mesh>
+    </group>
+  </Part>
+);

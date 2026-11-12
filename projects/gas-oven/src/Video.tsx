@@ -4,6 +4,9 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, type CaptionsConfig, applyCamera, cameraAt, type CameraSettings } from "@studio/contract";
+import { Oven } from "./Oven";
+import { Turkey, Pies, GravyPot, CranberryBowl } from "./Food";
+import { Room, Furniture, Window, Pumpkins, Corn, Cornucopia, Plates, Candles, Wreath, Garland, FairyLights, FallingLeaves } from "./Decor";
 import { AudioTracks } from "./AudioTracks";
 import audioTracks from "../audio-tracks.json";
 import studio from "../studio.json";
@@ -30,7 +33,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
   const cs = cameraAt(settings, frame);
   const cam = { fov: cs?.fov, p: applyCamera([0, 1.6, 6], [0, 0, 0], cs).p };
   return (
-    <AbsoluteFill style={{ background: "#0e0f11" }}>
+    <AbsoluteFill style={{ background: "#2a1a10" }}>
       <ThreeCanvas width={width} height={height} camera={{ fov: cam.fov ?? 38, near: 0.05, far: 200, position: cam.p }}
         frameloop="demand" // Player: render only when the frame changes (the renderer forces "never")
         onCreated={({ camera }) => { camera.lookAt(0, 0, 0); }}
@@ -38,9 +41,31 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
         {/* The provider lives inside the canvas: React context does not cross the R3F reconciler boundary. */}
         <StudioProvider value={{ editor, quality, onPick, onHover, frame }}>
           <CameraRig frame={frame} />
-          <color attach="background" args={["#0e0f11"]} />
-          <ambientLight intensity={0.4} />
-          <directionalLight position={[4, 6, 5]} intensity={2} />
+          <color attach="background" args={["#2a1a10"]} />
+          <ambientLight intensity={0.7} />
+          <hemisphereLight args={["#ffe9c9", "#5a3a22", 0.9]} />
+          <directionalLight position={[4, 6, 5]} intensity={1.8} color="#fff0d8" />
+          <directionalLight position={[-5, 3, 4]} intensity={0.6} color="#ffc890" />
+          {/* Slow, deterministic sway of the whole kitchen so the fixed camera sees it from changing angles. */}
+          <group rotation={[0, Math.sin(frame * 0.0042) * 0.32, 0]}>
+            <Room />
+            <Furniture />
+            <Window frame={frame} />
+            <Oven frame={frame} />
+            <GravyPot frame={frame} />
+            <Turkey frame={frame} />
+            <Pies frame={frame} />
+            <CranberryBowl />
+            <Pumpkins />
+            <Corn />
+            <Cornucopia />
+            <Plates />
+            <Candles frame={frame} />
+            <Wreath />
+            <Garland frame={frame} />
+            <FairyLights frame={frame} />
+            <FallingLeaves frame={frame} />
+          </group>
         </StudioProvider>
       </ThreeCanvas>
       <AudioTracks data={audioTracks as AudioTracksData} />
