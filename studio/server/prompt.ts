@@ -8,7 +8,7 @@ function mmss(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const RULES = [
+export const RULES = [
   'Keep frames deterministic: every frame must be a pure function of the frame number (no Date.now, no Math.random, no physics stepping).',
   "Do not move scene timings, camera keys or highlight windows unless the request asks for it.",
   'Keep part ids stable: never rename or remove a part id unless the request asks for it.',
@@ -42,6 +42,11 @@ export function buildPrompt(
   });
   const parts = [text, ''];
   if (lines.length) parts.push('Context:', ...lines, '');
-  parts.push('Rules:', ...RULES.map((r) => `- ${r}`));
-  return parts.join('\n');
+  return parts.join('\n').trimEnd();
+}
+
+/** Static guidance appended to the system prompt (once per session, not repeated in every user prompt). */
+export function buildSystemAppend(skills: string, instructions: string): string {
+  const parts = ['Rules:', ...RULES.map((r) => `- ${r}`)].join('\n');
+  return [parts, skills, instructions && `# Project instructions (CLAUDE.md)\n${instructions}`].filter(Boolean).join('\n\n');
 }

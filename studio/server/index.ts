@@ -478,6 +478,7 @@ async function main() {
   wss.on('connection', (ws) => {
     const ctx = host.current();
     ws.send(JSON.stringify({ type: 'hello' }));
+    for (const m of ctx?.session.hello() ?? []) ws.send(JSON.stringify(m)); // history before state: state re-adds pending approvals
     ws.send(JSON.stringify(ctx?.session.state() ?? { type: 'state', working: false, pendingApprovals: [] }));
     ws.send(JSON.stringify(ctx?.render.state() ?? { type: 'render-state', running: null, done: 0, total: 0 }));
     ws.on('message', (raw) => {

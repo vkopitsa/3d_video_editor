@@ -137,6 +137,7 @@ export class ProjectHost {
         return { ok: false, error: `Could not open "${name}": ${e instanceof Error ? e.message : e}` };
       }
       this.d.broadcast({ type: 'project-changed', name });
+      for (const m of this.ctx.session.hello?.() ?? []) this.d.broadcast(m);
       return { ok: true };
     }, inHold);
   }

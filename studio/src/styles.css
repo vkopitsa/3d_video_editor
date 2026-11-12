@@ -221,3 +221,6 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .tl-row.cam { background: rgba(255,255,255,.03); }
 .tl-head select { font-size: 11px; max-width: 92px; }
 .tl-icon[aria-pressed="true"].range { opacity: 1; background: var(--accent); }
+.chat-head { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.chat-head select { flex: 1; min-width: 0; }
+.chat-input select.warn { border-color: #e0a030; color: #ffd34d; }

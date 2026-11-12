@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, symlinkSync, realpathSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { decideTool } from './permissions';
+import { autoApproves, decideTool, toApproveMode } from './permissions';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'perm-')));
 const proj = path.join(root, 'projects', 'p');
@@ -235,5 +235,26 @@ describe('decideTool: MCP config lives outside the project', () => {
     expect(decideTool('Read', { file_path: cfg }, proj)).not.toBe('allow');
     expect(decideTool('Bash', { command: `cat ${cfg}` }, proj)).not.toBe('allow');
     expect(decideTool('Bash', { command: 'grep -r x ~/.config/studio' }, proj)).not.toBe('allow');
+  });
+});
+
+describe('agent instruction files and approve modes', () => {
+  it('edits to CLAUDE.md / AGENTS.md at the project root ask; reads stay allowed', () => {
+    for (const f of ['CLAUDE.md', 'AGENTS.md']) {
+      expect(decideTool('Edit', { file_path: f }, proj)).toBe('ask');
+      expect(decideTool('Write', { file_path: path.join(proj, f) }, proj)).toBe('ask');
+      expect(decideTool('Read', { file_path: f }, proj)).toBe('allow');
+    }
+  });
+  it('autoApproves: ask never, edits only for edit tools, auto for all; unknown modes become ask', () => {
+    expect(autoApproves('ask', 'Edit')).toBe(false);
+    expect(autoApproves('edits', 'Edit')).toBe(true);
+    expect(autoApproves('edits', 'Write')).toBe(true);
+    expect(autoApproves('edits', 'Bash')).toBe(false);
+    expect(autoApproves('edits', 'mcp__x__y')).toBe(false);
+    expect(autoApproves('auto', 'Bash')).toBe(true);
+    expect(toApproveMode('auto')).toBe('auto');
+    expect(toApproveMode('yolo')).toBe('ask');
+    expect(toApproveMode(undefined)).toBe('ask');
   });
 });

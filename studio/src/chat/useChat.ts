@@ -6,9 +6,10 @@ import { downscaleImage, type Pending } from './attachments';
 import { PROJECT_CHANGED } from '../manifest';
 
 export type SentAttachment = { name: string; kind: string; previewUrl?: string };
+export type ChatInfo = { id: string; title: string; updatedAt: number };
 
 export type ChatItem =
-  | { kind: 'user'; text: string; tags: Tag[]; attachments?: SentAttachment[]; local?: number }
+  | { kind: 'user'; text: string; tags: Tag[]; attachments?: SentAttachment[] }
   | { kind: 'assistant'; text: string }
   | { kind: 'tool'; name: string; summary: string }
   | { kind: 'approval'; id: string; tool: string; summary: string; detail?: ApprovalDetail; answer?: boolean }
@@ -22,9 +23,37 @@ export function tagLabel(t: Tag): string {
   return `${t.start.toFixed(1)}s–${t.end.toFixed(1)}s`;
 }
 
-const revokeAll = (items: ChatItem[]) => {
-  for (const it of items) if (it.kind === 'user') for (const a of it.attachments ?? []) if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
-};
+/** Pure: folds one server message into the chat items (live messages and replayed history alike). */
+export function applyEvent(cur: ChatItem[], m: any): ChatItem[] {
+  switch (m.type) {
+    case 'user': return [...cur, { kind: 'user', text: m.text, tags: m.tags ?? [], ...(m.attachments?.length ? { attachments: m.attachments } : {}) }];
+    case 'state': {
+      const have = new Set(cur.filter((i) => i.kind === 'approval').map((i) => (i as { id: string }).id));
+      const add = (m.pendingApprovals as { id: string; tool: string; summary: string; detail?: ApprovalDetail }[])
+        .filter((a) => !have.has(a.id)).map((a) => ({ kind: 'approval' as const, ...a }));
+      return add.length ? [...cur, ...add] : cur;
+    }
+    case 'resolved': return cur.map((it) => (it.kind === 'approval' && it.id === m.id && it.answer === undefined ? { ...it, answer: m.allow } : it));
+    case 'text': {
+      const last = cur[cur.length - 1];
+      if (last?.kind === 'assistant') return [...cur.slice(0, -1), { ...last, text: last.text + m.text }];
+      return [...cur, { kind: 'assistant', text: m.text }];
+    }
+    case 'tool': return [...cur, { kind: 'tool', name: m.name, summary: m.summary }];
+    case 'approval': return cur.some((it) => it.kind === 'approval' && it.id === m.id) ? cur : [...cur, { kind: 'approval', id: m.id, tool: m.tool, summary: m.summary, detail: m.detail }];
+    case 'done': return [...cur, { kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }];
+    case 'error': case 'busy': return [...cur, { kind: 'info', text: m.message, error: true }];
+    case 'notice':
+      if (m.reverted) {
+        // The undone turn and every later turn were reverted.
+        const at = cur.findIndex((it) => it.kind === 'done' && it.commit === m.undone);
+        return [...cur.map((it, i) => (at >= 0 && i >= at && it.kind === 'done' ? { ...it, undone: true } : it)), { kind: 'info' as const, text: m.message }];
+      }
+      return [...cur, { kind: 'info', text: m.message }];
+    case 'history': return (m.events as unknown[]).reduce<ChatItem[]>((acc, e) => applyEvent(acc, e), []);
+    default: return cur;
+  }
+}
 
 async function upload(p: Pending): Promise<string> {
   const body = p.kind === 'image' ? await downscaleImage(p.blob) : p.blob;
@@ -37,20 +66,16 @@ async function upload(p: Pending): Promise<string> {
 
 export function useChat() {
   const [items, setItems] = useState<ChatItem[]>([]);
+  const [chats, setChats] = useState<ChatInfo[]>([]);
+  const [currentChat, setCurrentChat] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(false);
   const [authFailed, setAuthFailed] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
-  const optimistic = useRef<number | null>(null); // local id of the ask bubble awaiting acceptance
-  const nextLocal = useRef(1);
-  const itemsRef = useRef<ChatItem[]>([]);
-  itemsRef.current = items;
-  useEffect(() => () => revokeAll(itemsRef.current), []);
 
   useEffect(() => {
     let closed = false;
     let timer: ReturnType<typeof setTimeout>;
-    const push = (it: ChatItem) => setItems((cur) => [...cur, it]);
     const connect = () => {
       const ws = new WebSocket(`ws://${location.host}/ws?token=${encodeURIComponent(studioToken())}`);
       wsRef.current = ws;
@@ -64,50 +89,16 @@ export function useChat() {
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         switch (m.type) {
-          case 'state':
-            setBusy(!!m.working);
-            setItems((cur) => {
-              const have = new Set(cur.filter((i) => i.kind === 'approval').map((i) => (i as { id: string }).id));
-              const add = (m.pendingApprovals as { id: string; tool: string; summary: string; detail?: ApprovalDetail }[])
-                .filter((a) => !have.has(a.id)).map((a) => ({ kind: 'approval' as const, ...a }));
-              return add.length ? [...cur, ...add] : cur;
-            });
-            break;
-          case 'resolved':
-            setItems((cur) => cur.map((it) => (it.kind === 'approval' && it.id === m.id && it.answer === undefined ? { ...it, answer: m.allow } : it)));
-            break;
-          case 'text':
-            setItems((cur) => {
-              const last = cur[cur.length - 1];
-              if (last?.kind === 'assistant') return [...cur.slice(0, -1), { ...last, text: last.text + m.text }];
-              return [...cur, { kind: 'assistant', text: m.text }];
-            });
-            break;
-          case 'tool': push({ kind: 'tool', name: m.name, summary: m.summary }); break;
-          // The conversation belonged to the previous project.
-          case 'project-changed': optimistic.current = null; revokeAll(itemsRef.current); setItems([]); setBusy(false); break;
-          case 'approval': optimistic.current = null; push({ kind: 'approval', id: m.id, tool: m.tool, summary: m.summary, detail: m.detail }); break;
-          case 'done': optimistic.current = null; setBusy(false); window.dispatchEvent(new Event(PROJECT_CHANGED)); push({ kind: 'done', commit: m.commit, ok: m.ok, seconds: m.seconds, files: m.files }); break;
-          case 'error': push({ kind: 'info', text: m.message, error: true }); setBusy(false); break;
-          case 'notice':
-            if (m.reverted) {
-              setBusy(false);
-              window.dispatchEvent(new Event(PROJECT_CHANGED));
-              // The undone turn and every later turn were reverted.
-              setItems((cur) => {
-                const at = cur.findIndex((it) => it.kind === 'done' && it.commit === m.undone);
-                return [...cur.map((it, i) => (at >= 0 && i >= at && it.kind === 'done' ? { ...it, undone: true } : it)), { kind: 'info' as const, text: m.message }];
-              });
-            } else push({ kind: 'info', text: m.message });
-            break;
-          case 'busy': {
-            const local = optimistic.current;
-            optimistic.current = null;
-            setBusy(!!m.working);
-            setItems((cur) => [...cur.filter((it) => !(it.kind === 'user' && local !== null && it.local === local)), { kind: 'info', text: m.message, error: true }]);
-            break;
-          }
+          case 'state': setBusy(!!m.working); break;
+          case 'chats': setChats(m.chats); setCurrentChat(m.current); return;
+          // The server sends the new chat's history after the project changed.
+          case 'project-changed': setItems([]); setBusy(false); return;
+          case 'done': setBusy(false); window.dispatchEvent(new Event(PROJECT_CHANGED)); break;
+          case 'error': setBusy(false); break;
+          case 'busy': setBusy(!!m.working); break;
+          case 'notice': if (m.reverted) { setBusy(false); window.dispatchEvent(new Event(PROJECT_CHANGED)); } break;
         }
+        setItems((cur) => applyEvent(cur, m));
       };
     };
     connect();
@@ -123,7 +114,7 @@ export function useChat() {
   };
 
   /** Resolves true when the message was handed to the socket; false leaves the draft for the caller to keep. */
-  const ask = useCallback(async (text: string, tags: Tag[], attachments: Pending[] = [], model = ''): Promise<boolean> => {
+  const ask = useCallback(async (text: string, tags: Tag[], attachments: Pending[] = [], model = '', approveMode = 'ask'): Promise<boolean> => {
     const info = (t: string) => setItems((cur) => [...cur, { kind: 'info', text: t, error: true }]);
     setBusy(true);
     let ids: string[] = [];
@@ -136,13 +127,10 @@ export function useChat() {
         return false;
       }
     }
-    const local = nextLocal.current++;
-    optimistic.current = local;
-    const sent = attachments.map((a) => ({ name: a.name, kind: a.kind, previewUrl: a.previewUrl }));
-    setItems((cur) => [...cur, { kind: 'user', text, tags, ...(sent.length ? { attachments: sent } : {}), local }]);
-    if (!send({ type: 'ask', text, tags, ...(model ? { model } : {}), ...(ids.length ? { attachments: ids } : {}) })) {
+    // The user bubble arrives as the server's broadcast `user` event.
+    if (!send({ type: 'ask', text, tags, approveMode, ...(model ? { model } : {}), ...(ids.length ? { attachments: ids } : {}) })) {
       setBusy(false);
-      setItems((cur) => [...cur.filter((it) => !(it.kind === 'user' && it.local === local)), { kind: 'info', text: 'Not connected to Studio, so your message was not sent.', error: true }]);
+      info('Not connected to Studio, so your message was not sent.');
       return false;
     }
     return true;
@@ -158,6 +146,9 @@ export function useChat() {
   }, []);
   const cancel = useCallback(() => { send({ type: 'cancel' }); }, []);
   const undo = useCallback((commit: string) => { setBusy(true); send({ type: 'undo', commit }); }, []);
+  const newChat = useCallback(() => { send({ type: 'new-chat' }); }, []);
+  const openChat = useCallback((id: string) => { send({ type: 'open-chat', id }); }, []);
+  const deleteChat = useCallback((id: string) => { send({ type: 'delete-chat', id }); }, []);
 
-  return { items, busy, connected, authFailed, ask, approve, undo, cancel };
+  return { items, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat };
 }

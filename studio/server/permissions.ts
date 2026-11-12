@@ -41,11 +41,20 @@ function insideRel(projectDir: string, p: string): string | null {
   return abs.slice(root.length).replace(/^[\\/]+/, '').split(path.sep).join('/');
 }
 
-/** Files whose edits need the user's approval: render script / package manifests. */
+/** Files whose edits need the user's approval: render script / package manifests / agent instructions. */
 function isProtected(rel: string): boolean {
   const base = rel.split('/').pop()!;
   return rel.startsWith('scripts/') || base === 'package.json' || base === 'package-lock.json'
-    || base === '.gitmodules' || base === '.gitattributes';
+    || base === '.gitmodules' || base === '.gitattributes' || rel === 'CLAUDE.md' || rel === 'AGENTS.md';
+}
+
+/** Approve modes of the chat: `edits` auto-approves file-edit tools, `auto` everything (never a `deny` decision). */
+export type ApproveMode = 'ask' | 'edits' | 'auto';
+export const APPROVE_MODES: readonly ApproveMode[] = ['ask', 'edits', 'auto'];
+export const toApproveMode = (v: unknown): ApproveMode => (APPROVE_MODES as readonly unknown[]).includes(v) ? v as ApproveMode : 'ask';
+/** Whether an 'ask' decision for `tool` is approved without prompting in `mode`. */
+export function autoApproves(mode: ApproveMode, tool: string): boolean {
+  return mode === 'auto' || (mode === 'edits' && EDIT_TOOLS.has(tool));
 }
 
 /** A `.git` path segment (case-insensitive): a repo's config / hooks must never be writable by the agent. */

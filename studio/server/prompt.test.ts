@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StudioManifest } from '@studio/contract';
-import { buildPrompt } from './prompt';
+import { buildPrompt, buildSystemAppend } from './prompt';
 
 const manifest = {
   scenes: [{ id: 'drive', label: 'Drive', start: 125, end: 152 }], parts: [],
@@ -21,9 +21,14 @@ describe('buildPrompt', () => {
     expect(out).toContain('Context:');
     expect(out).toContain('- Part "Left sprocket" (sprocket-left), instance 12, at 02:33 (frame 4590), scene drive 125–152s, source src/Main.tsx:412');
     expect(out).toContain('- Time range 10–20s');
-    const rules = out.slice(out.indexOf('Rules:'));
-    for (const w of ['deterministic', 'scene timings', 'part ids stable', 'inside the project', 'public/captions/<lang>.srt']) expect(rules).toContain(w);
-    expect(out.trimEnd().endsWith('Edit only inside the project folder.')).toBe(true);
+    expect(out).not.toContain('Rules:');
+  });
+  it('puts rules, skills and project instructions in the system append', () => {
+    const out = buildSystemAppend('Skills (follow when relevant):\n\nS', 'be nice');
+    for (const w of ['Rules:', 'deterministic', 'scene timings', 'part ids stable', 'inside the project', 'public/captions/<lang>.srt']) expect(out).toContain(w);
+    expect(out).toContain('Skills (follow when relevant):');
+    expect(out.endsWith('# Project instructions (CLAUDE.md)\nbe nice')).toBe(true);
+    expect(buildSystemAppend('', '')).not.toContain('Project instructions');
   });
   it('handles missing source and instance', () => {
     const out = buildPrompt('x', [{ kind: 'part', partId: 'a', label: 'A', frame: 30, time: 1, sceneId: 'nope' }], manifest, { a: null });

@@ -49,14 +49,18 @@ describe('Session', () => {
     expect(model).toBe('claude-opus-5-5');
   });
 
-  it('adds enabled skills (without frontmatter) to the prompt, not disabled ones', async () => {
+  it('adds enabled skills (without frontmatter) and CLAUDE.md to the system append, not disabled ones', async () => {
     const { addSkill, setEnabled } = await import('./skills');
     await addSkill(proj, 'on', '---\nname: on\n---\nUSE-ME');
     await addSkill(proj, 'off', 'HIDE-ME');
     await setEnabled(proj, 'off', false);
+    writeFileSync(path.join(proj, 'CLAUDE.md'), 'PROJECT-RULE');
     let prompt = '';
-    const { s } = setup(async (o) => { prompt = o.prompt as string; return { ok: true }; });
+    let user = '';
+    const { s } = setup(async (o) => { prompt = o.systemAppend ?? ''; user = o.prompt as string; return { ok: true }; });
     await s.handle({ type: 'ask', text: 'x', tags: [] });
+    expect(user).toBe('x');
+    expect(prompt).toContain('PROJECT-RULE');
     expect(prompt).toContain('Skills (follow when relevant):');
     expect(prompt).toContain('### on\nUSE-ME');
     expect(prompt).not.toContain('name: on');
@@ -272,5 +276,112 @@ describe('Session', () => {
     await s.handle({ type: 'bogus' } as never);
     await s.handle({ type: 'undo', commit: '--help' });
     expect(out).toEqual([{ type: 'error', message: 'Invalid commit id.' }]);
+  });
+
+  describe('approve modes', () => {
+    const verdicts = async (mode: 'ask' | 'edits' | 'auto' | undefined, calls: [string, Record<string, unknown>][]) => {
+      const got: boolean[] = [];
+      const agent: RunAgent = async ({ canUseTool }) => {
+        for (const [t, i] of calls) got.push((await canUseTool(t, i)).allow);
+        return { ok: true };
+      };
+      const { s, out } = setup(agent);
+      const turn = s.handle({ type: 'ask', text: 'go', tags: [], ...(mode ? { approveMode: mode } : {}) });
+      await until(() => out.some((m) => m.type === 'approval') || out.some((m) => m.type === 'done'));
+      for (const a of out.filter((m) => m.type === 'approval') as Extract<ServerMsg, { type: 'approval' }>[]) await s.handle({ type: 'approve', id: a.id, allow: false });
+      await turn;
+      return { got, out };
+    };
+    const pkg: [string, Record<string, unknown>] = ['Edit', { file_path: 'package.json', old_string: 'a', new_string: 'b' }];
+    const bash: [string, Record<string, unknown>] = ['Bash', { command: 'npm install x' }];
+
+    it('ask (default and unknown values) prompts for everything', async () => {
+      for (const m of [undefined, 'yolo' as 'ask']) {
+        const { got, out } = await verdicts(m, [pkg]);
+        expect(got).toEqual([false]);
+        expect(out.some((x) => x.type === 'approval')).toBe(true);
+      }
+    });
+    it('edits auto-approves file edits only, and says so in the chat', async () => {
+      const { got, out } = await verdicts('edits', [pkg, bash]);
+      expect(got).toEqual([true, false]);
+      expect(out.filter((m) => m.type === 'approval')).toHaveLength(1);
+      expect(out).toContainEqual({ type: 'tool', name: 'Edit', summary: 'auto-approved: package.json' });
+    });
+    it('auto approves every ask, but deny decisions stay denied', async () => {
+      const { got, out } = await verdicts('auto', [pkg, bash, ['Edit', { file_path: '.git/config' }], ['Write', { file_path: '/etc/x' }], ['Read', { file_path: '.studio/mcp.json' }]]);
+      expect(got).toEqual([true, true, false, false, false]);
+      expect(out.some((m) => m.type === 'approval')).toBe(false);
+    });
+  });
+
+  describe('chats', () => {
+    it('records a user event (broadcast) and the turn, and replays it as history', async () => {
+      const { s, out } = setup(async (_o, on) => { on({ type: 'text', text: 'he' }); on({ type: 'text', text: 'llo' }); return { ok: true }; });
+      await s.handle({ type: 'ask', text: 'hi', tags: [] });
+      expect(out.find((m) => m.type === 'user')).toMatchObject({ text: 'hi' });
+      const [chats, hist] = s.hello() as [Extract<ServerMsg, { type: 'chats' }>, Extract<ServerMsg, { type: 'history' }>];
+      expect(chats.chats).toMatchObject([{ title: 'hi' }]);
+      expect(hist.chatId).toBe(chats.current);
+      expect(hist.events.map((e) => e.type)).toEqual(['user', 'text', 'done']);
+      expect(hist.events[1].text).toBe('hello');
+    });
+    it('keeps the SDK session per chat, resumes it, and starts fresh in a new chat', async () => {
+      const resumes: (string | undefined)[] = [];
+      const { s, out } = setup(async (o) => { resumes.push(o.resume); return { ok: true, sessionId: 'sdk-1' }; });
+      await s.handle({ type: 'ask', text: 'one', tags: [] });
+      await s.handle({ type: 'ask', text: 'two', tags: [] });
+      await s.handle({ type: 'new-chat' });
+      await s.handle({ type: 'ask', text: 'three', tags: [] });
+      expect(resumes).toEqual([undefined, 'sdk-1', undefined]);
+      const chats = s.hello()[0] as Extract<ServerMsg, { type: 'chats' }>;
+      expect(chats.chats.map((c) => c.title)).toEqual(['three', 'one']);
+    });
+    it('retries once without resume when a resumed run fails before any output', async () => {
+      let n = 0;
+      const resumes: (string | undefined)[] = [];
+      const { s, out } = setup(async (o) => {
+        resumes.push(o.resume);
+        if (n++ === 0) return { ok: true, sessionId: 'old' };
+        if (o.resume === 'old') return { ok: false, error: 'no such session' };
+        return { ok: true, sessionId: 'new' };
+      });
+      await s.handle({ type: 'ask', text: 'one', tags: [] });
+      await s.handle({ type: 'ask', text: 'two', tags: [] });
+      expect(resumes).toEqual([undefined, 'old', undefined]);
+      expect(out.some((m) => m.type === 'error')).toBe(false);
+      await s.handle({ type: 'ask', text: 'three', tags: [] });
+      expect(resumes.at(-1)).toBe('new');
+    });
+    it('opens, switches and deletes chats; refuses while working', async () => {
+      let release!: () => void;
+      let first = true;
+      const { s, out } = setup(() => first ? Promise.resolve({ ok: true }) : new Promise((r) => { release = () => r({ ok: true }); }));
+      await s.handle({ type: 'ask', text: 'one', tags: [] });
+      const a = (s.hello()[0] as Extract<ServerMsg, { type: 'chats' }>).current!;
+      await s.handle({ type: 'new-chat' });
+      const b = (out.filter((m) => m.type === 'chats').at(-1) as Extract<ServerMsg, { type: 'chats' }>).current!;
+      expect(b).not.toBe(a);
+      expect((out.at(-1) as Extract<ServerMsg, { type: 'history' }>).events).toEqual([]);
+      await s.handle({ type: 'open-chat', id: a });
+      expect((out.at(-1) as Extract<ServerMsg, { type: 'history' }>).events.map((e) => e.type)).toEqual(['user', 'done']);
+      first = false;
+      const turn = s.handle({ type: 'ask', text: 'two', tags: [] });
+      await until(() => release !== undefined);
+      const replies: ServerMsg[] = [];
+      await s.handle({ type: 'delete-chat', id: a }, (m) => replies.push(m));
+      await s.handle({ type: 'new-chat' }, (m) => replies.push(m));
+      expect(replies.map((m) => m.type)).toEqual(['busy', 'busy']);
+      release();
+      await turn;
+      await s.handle({ type: 'delete-chat', id: a });
+      expect((out.filter((m) => m.type === 'chats').at(-1) as Extract<ServerMsg, { type: 'chats' }>).chats.map((c) => c.id)).toEqual([b]);
+    });
+    it('never commits chat files', async () => {
+      const { s } = setup(async ({ cwd }) => { writeFileSync(path.join(cwd, 'src/x.ts'), 'v2\n'); return { ok: true }; });
+      await s.handle({ type: 'ask', text: 'one', tags: [] });
+      expect(git('ls-files', '--', '.studio')).toBe('');
+      expect(git('status', '--porcelain')).toBe('');
+    });
   });
 });

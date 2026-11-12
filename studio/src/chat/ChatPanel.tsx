@@ -74,10 +74,22 @@ const loadModel = (): string => {
   try { const v = localStorage.getItem(MODEL_KEY) ?? ''; return MODELS.some((m) => m.id === v) ? v : ''; } catch { return ''; }
 };
 
+const APPROVE_KEY = 'studio.approveMode';
+const APPROVE_MODES = [
+  { id: 'ask', label: 'Ask every time' },
+  { id: 'edits', label: 'Auto-approve edits' },
+  { id: 'auto', label: 'Auto-approve all' },
+];
+const loadApprove = (): string => {
+  try { const v = localStorage.getItem(APPROVE_KEY) ?? ''; return APPROVE_MODES.some((m) => m.id === v) ? v : 'ask'; } catch { return 'ask'; }
+};
+
 export const ChatPanel: React.FC = () => {
   const [model, setModel] = useState(loadModel);
   const pickModel = (v: string) => { setModel(v); try { localStorage.setItem(MODEL_KEY, v); } catch { /* ignore */ } };
-  const { items, busy, connected, authFailed, ask, approve, undo, cancel } = useChat();
+  const [approveMode, setApproveMode] = useState(loadApprove);
+  const pickApprove = (v: string) => { setApproveMode(v); try { localStorage.setItem(APPROVE_KEY, v); } catch { /* storage unavailable */ } };
+  const { items, busy, connected, authFailed, chats, currentChat, ask, approve, undo, cancel, newChat, openChat, deleteChat } = useChat();
   const { tags, removeTag, clearTags } = useTags();
   const [text, setText] = useState('');
   useEffect(() => { // e.g. the Captions dialog's "Ask chat": fill the input, never send
@@ -120,10 +132,11 @@ export const ChatPanel: React.FC = () => {
   const submit = async () => {
     const t = text.trim();
     if (!t || busy || !connected) return;
-    if (await ask(t, tags, pending, model)) {
+    if (await ask(t, tags, pending, model, approveMode)) {
       setText('');
       clearTags();
-      setPending([]); // previews now belong to the sent bubble
+      for (const p of pending) if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+      setPending([]);
       setProblems([]);
     }
   };
@@ -135,6 +148,14 @@ export const ChatPanel: React.FC = () => {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); addFiles([...e.dataTransfer.files]); }}
     >
+      <div className="chat-head row">
+        <select aria-label="Chat" title="Chat history" value={currentChat ?? ''} disabled={busy || chats.length === 0} onChange={(e) => openChat(e.target.value)}>
+          {chats.length === 0 && <option value="">New chat</option>}
+          {chats.map((c) => <option key={c.id} value={c.id}>{c.title || 'New chat'}</option>)}
+        </select>
+        <button disabled={busy || !connected} title="Start a new chat" onClick={newChat}>+ New</button>
+        <button disabled={busy || !currentChat} title="Delete this chat" aria-label="Delete chat" onClick={() => { if (currentChat && confirm('Delete this chat?')) deleteChat(currentChat); }}>🗑</button>
+      </div>
       <div className="chat-list">
         {authFailed && <div className="msg info error" role="alert">{AUTH_MESSAGE}</div>}
         {items.length === 0 && <p className="muted">Click parts in the preview to tag them, then describe the change.</p>}
@@ -167,6 +188,9 @@ export const ChatPanel: React.FC = () => {
           <button disabled={!connected} title="Attach images, PDFs or text files" onClick={() => fileRef.current?.click()}>📎 Attach</button>
           <select aria-label="Model" title="Model for the next request" value={model} disabled={busy} onChange={(e) => pickModel(e.target.value)}>
             {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+          <select aria-label="Approvals" className={approveMode === 'auto' ? 'warn' : undefined} title="Which agent actions run without asking you" value={approveMode} onChange={(e) => pickApprove(e.target.value)}>
+            {APPROVE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
           <button className="on" disabled={busy || !connected || !text.trim()} onClick={submit}>{busy ? 'Working…' : 'Send'}</button>
         </div>

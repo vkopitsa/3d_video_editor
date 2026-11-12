@@ -19,9 +19,13 @@ export type RunAgentOptions = {
   model?: string;
   /** Enabled MCP servers (Agent SDK `mcpServers` shape); permissions still go through `decide` / `canUseTool`. */
   mcpServers?: Record<string, SdkMcpConfig>;
+  /** Appended to the Claude Code system prompt (rules, skills, project CLAUDE.md). */
+  systemAppend?: string;
+  /** SDK session id of an earlier turn of this chat: continues that conversation. */
+  resume?: string;
 };
 
-export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void) => Promise<{ ok: boolean; error?: string }>;
+export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void) => Promise<{ ok: boolean; error?: string; sessionId?: string }>;
 
 function summarize(input: Record<string, unknown>): string {
   const v = input.file_path ?? input.path ?? input.command ?? input.pattern ?? '';
@@ -33,7 +37,7 @@ async function* singleMessage(content: ContentBlock[]): AsyncGenerator<SDKUserMe
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
-export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model, mcpServers }, onEvent) => {
+export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model, mcpServers, systemAppend, resume }, onEvent) => {
   const abortController = new AbortController();
   if (signal?.aborted) abortController.abort();
   signal?.addEventListener('abort', () => abortController.abort(), { once: true });
@@ -55,6 +59,7 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
   };
   let ok = false; // true only once a successful result arrives
   let error: string | undefined;
+  let sessionId: string | undefined;
   try {
     const q = query({
       prompt: typeof prompt === 'string' ? prompt : singleMessage(prompt),
@@ -65,12 +70,15 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
         settingSources: [], // decideTool is the only permission authority
         hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
         ...(mcpServers && Object.keys(mcpServers).length ? { mcpServers } : {}),
+        ...(systemAppend ? { systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, append: systemAppend } } : {}),
+        ...(resume ? { resume } : {}),
         includePartialMessages: true,
         abortController,
         ...((model || process.env.STUDIO_MODEL) ? { model: model || process.env.STUDIO_MODEL } : {}),
       },
     });
     for await (const m of q as AsyncIterable<SDKMessage>) {
+      if ('session_id' in m && typeof m.session_id === 'string' && m.session_id) sessionId = m.session_id;
       if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const ev = m.event as { type: string; delta?: { type: string; text?: string } };
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) {
@@ -91,5 +99,5 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
     error = e instanceof Error ? e.message : String(e);
   }
   if (!ok && !error) error = abortController.signal.aborted ? 'Cancelled.' : 'The agent stopped without a result.';
-  return { ok, error };
+  return { ok, error, sessionId };
 };
