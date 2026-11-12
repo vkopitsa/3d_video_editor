@@ -1,4 +1,4 @@
-// Single-frame renderer on the NVIDIA GPU.
+// Single-frame renderer on the GPU (NVIDIA on Linux, Apple GPU on macOS).
 // Usage: npm run still -- --frame=N [--quality=final|draft] --out=path.png [--gl=vulkan]
 // Prints `DONE <path>` on success, or `FAILED <reason>` (exit 1).
 import { bundle } from "@remotion/bundler";
@@ -6,7 +6,7 @@ import { renderStill, selectComposition } from "@remotion/renderer";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHROME, DEFAULT_GL, checkTools, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
+import { CHROME, DEFAULT_GL, checkTools, isGpuHardware, probeGl } from "./gpu-check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = Object.fromEntries(
@@ -25,7 +25,7 @@ try {
   const toolErr = checkTools({ needFfmpeg: false });
   if (toolErr) fail(toolErr);
   const info = await probeGl(gl);
-  if (!info.webgl || !isNvidiaHardware(info)) fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
+  if (!info.webgl || !isGpuHardware(info)) fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
 
   mkdirSync(dirname(out), { recursive: true });
   const bundleDir = resolve(root, "renders/.bundle-still");

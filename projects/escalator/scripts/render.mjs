@@ -1,4 +1,5 @@
-// GPU render pipeline: Remotion (WebGL on the NVIDIA GPU) -> JPEG sequence -> ffmpeg h264_nvenc.
+// GPU render pipeline: Remotion (WebGL on the GPU) -> JPEG sequence -> ffmpeg hardware H.264
+// (Linux: NVIDIA + h264_nvenc; macOS Apple Silicon: ANGLE/Metal + h264_videotoolbox).
 // Usage: npm run render -- [--frames=a-b] [--quality=final|draft] [--out=renders/x.mp4] [--chunks=N]
 //                          [--parallel=P] [--concurrency=T] [--gl=vulkan]
 // Output protocol on stdout: `PROGRESS <done>/<total>` lines, then `DONE <path>` or `FAILED <reason>` (exit 1).
@@ -12,19 +13,20 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, statSync, readFileS
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { acquireLock, bundleDirFor, lockPathFor, releaseLock, workDirFor } from "./render-lib.mjs";
-import { CHROME, DEFAULT_GL, FFMPEG, checkTools, isNvidiaHardware, probeGl } from "./gpu-check.mjs";
+import { CHROME, DEFAULT_GL, ENCODER, FFMPEG, IS_MAC, checkTools, isGpuHardware, probeGl } from "./gpu-check.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSITION = "Escalator";
 
 // Tuned on RTX 3060 12 GB / 8 CPU threads (see task-E2-report.md).
 const QUALITY = {
-  final: { jpegQuality: 97, nvencPreset: "p7", cq: 19 },
-  draft: { jpegQuality: 80, nvencPreset: "p4", cq: 26 },
+  final: { jpegQuality: 97, nvencPreset: "p7", cq: 19, vtQ: 80 },
+  draft: { jpegQuality: 80, nvencPreset: "p4", cq: 26, vtQ: 60 },
 };
 const DEFAULT_CHUNKS = 24;
-const DEFAULT_PARALLEL = 4; // chunks rendered at once (one Chrome each)
-const DEFAULT_CONCURRENCY = 2; // tabs per Chrome
+// Apple Silicon has one shared GPU: fewer Chromes, more tabs each.
+const DEFAULT_PARALLEL = IS_MAC ? 2 : 4; // chunks rendered at once (one Chrome each)
+const DEFAULT_CONCURRENCY = IS_MAC ? 3 : 2; // tabs per Chrome
 
 const args = Object.fromEntries(
   process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const i = a.indexOf("="); return i < 0 ? [a.slice(2), "true"] : [a.slice(2, i), a.slice(i + 1)]; }),
@@ -80,7 +82,7 @@ async function main() {
   if (toolErr) return fail(toolErr);
 
   const info = await probeGl(gl).catch((e) => ({ webgl: false, renderer: String(e?.message ?? e), vendor: "" }));
-  if (!info.webgl || !isNvidiaHardware(info)) return fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
+  if (!info.webgl || !isGpuHardware(info)) return fail(`GPU unavailable for --gl=${gl}: renderer="${info.renderer}"`);
   note(`GPU: ${info.renderer}`);
 
   note("Bundling...");
@@ -202,7 +204,9 @@ function encode({ work, from, total, fps, q, tmp }) {
     "-framerate", String(fps), "-start_number", String(from), "-i", resolve(work, "f%05d.jpeg"),
     "-frames:v", String(total),
     "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p",
-    "-c:v", "h264_nvenc", "-preset", q.nvencPreset, "-rc", "vbr", "-cq", String(q.cq), "-b:v", "0",
+    ...(ENCODER === "h264_videotoolbox"
+      ? ["-c:v", ENCODER, "-q:v", String(q.vtQ), "-allow_sw", "0", "-profile:v", "high"]
+      : ["-c:v", ENCODER, "-preset", q.nvencPreset, "-rc", "vbr", "-cq", String(q.cq), "-b:v", "0"]),
     "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
     "-movflags", "+faststart", "-f", "mp4", tmp,
   ], { stdio: ["ignore", "ignore", "pipe"] });

@@ -1,4 +1,5 @@
-// Exit 0 only if Chrome in the chosen --gl mode exposes a hardware NVIDIA WebGL renderer.
+// Exit 0 only if Chrome in the chosen --gl mode exposes a hardware GPU WebGL renderer
+// (NVIDIA on Linux, Apple GPU via ANGLE/Metal on macOS).
 // Usage: node scripts/gpu-check.mjs [--gl=vulkan]
 import { openBrowser } from "@remotion/renderer";
 import { spawnSync } from "node:child_process";
@@ -7,17 +8,21 @@ import { pathToFileURL } from "node:url";
 
 // Verified on this machine (RTX 3060): vulkan -> NVIDIA hardware. angle-egl also reports NVIDIA
 // but lost objects in an earlier task, so vulkan is the default.
-export const DEFAULT_GL = "vulkan";
-export const CHROME = process.env.CHROME ?? process.env.CHROME_BIN ?? "/usr/bin/google-chrome";
+// macOS (Apple Silicon): ANGLE on Metal, VideoToolbox encoder.
+export const IS_MAC = process.platform === "darwin";
+export const DEFAULT_GL = IS_MAC ? "angle" : "vulkan";
+export const CHROME = process.env.CHROME ?? process.env.CHROME_BIN ??
+  (IS_MAC ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "/usr/bin/google-chrome");
+export const ENCODER = IS_MAC ? "h264_videotoolbox" : "h264_nvenc";
 export const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 
-// Returns an error string if Chrome or an NVENC-capable ffmpeg is missing, else null.
+// Returns an error string if Chrome or an ffmpeg with the hardware encoder is missing, else null.
 export function checkTools({ needFfmpeg = true } = {}) {
   if (!existsSync(CHROME)) return `Chrome not found at ${CHROME} (set CHROME=/path/to/chrome)`;
   if (!needFfmpeg) return null;
   const r = spawnSync(FFMPEG, ["-hide_banner", "-encoders"], { encoding: "utf8" });
   if (r.error || r.status !== 0) return `ffmpeg not runnable: ${FFMPEG} (set FFMPEG=/path/to/ffmpeg)`;
-  if (!/h264_nvenc/.test(r.stdout)) return `ffmpeg (${FFMPEG}) has no h264_nvenc encoder`;
+  if (!r.stdout.includes(ENCODER)) return `ffmpeg (${FFMPEG}) has no ${ENCODER} encoder`;
   return null;
 }
 
@@ -47,9 +52,9 @@ export async function probeGl(gl) {
   }
 }
 
-export function isNvidiaHardware({ renderer, vendor }) {
+export function isGpuHardware({ renderer, vendor }, mac = IS_MAC) {
   const s = `${vendor} ${renderer}`;
-  return /nvidia/i.test(s) && !/swiftshader|llvmpipe|software|subzero/i.test(s);
+  return (mac ? /apple/i : /nvidia/i).test(s) && !/swiftshader|llvmpipe|software|subzero/i.test(s);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -58,9 +63,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (toolErr) { console.log(`FAILED ${toolErr}`); process.exit(1); }
   try {
     const info = await probeGl(gl);
-    const ok = info.webgl && isNvidiaHardware(info);
+    const ok = info.webgl && isGpuHardware(info);
     console.log(`gl=${gl} vendor="${info.vendor}" renderer="${info.renderer}"`);
-    console.log(ok ? "NVIDIA Hardware accelerated: OK" : "FAILED: not a hardware NVIDIA renderer");
+    console.log(ok ? "GPU hardware accelerated: OK" : `FAILED: not a hardware ${IS_MAC ? "Apple" : "NVIDIA"} renderer`);
     process.exit(ok ? 0 : 1);
   } catch (e) {
     console.log(`FAILED: ${e?.message ?? e}`);
