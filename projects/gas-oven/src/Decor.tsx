@@ -101,6 +101,9 @@ export const Pumpkins: React.FC = () => (
   </>
 );
 
+const tableGlass = new THREE.MeshStandardMaterial({ color: "#e8f4ff", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+const tableWater = new THREE.MeshStandardMaterial({ color: "#bfe3f7", roughness: 0.05, transparent: true, opacity: 0.4, depthWrite: false });
+
 export const Corn: React.FC = () => (
   <Part id="indian-corn">
     {[0, 1, 2].map((i) => (
@@ -112,24 +115,90 @@ export const Corn: React.FC = () => (
   </Part>
 );
 
+/** Wicker horn of plenty: a tapering woven tube curling up at the tip, spilling fruit, grapes, a mini pumpkin, corn and leaves. */
+const HORN: { p: [number, number]; r: number }[] = Array.from({ length: 13 }, (_, i) => {
+  const t = i / 12;
+  return { p: [0.26 - 0.5 * t, 0.075 + 0.04 * t + 0.2 * t * t * t] as [number, number], r: 0.125 * (1 - t) + 0.014 };
+});
+const wickerA = new THREE.MeshStandardMaterial({ color: "#b98a4b", roughness: 0.95, side: THREE.DoubleSide });
+const wickerB = new THREE.MeshStandardMaterial({ color: "#8f6532", roughness: 0.95, side: THREE.DoubleSide });
+const GRAPES: [number, number, number][] = Array.from({ length: 11 }, (_, i) => [0.3 + (i % 4) * 0.026 - (i > 6 ? 0.013 : 0), 0.02 + Math.floor(i / 4) * -0.004 + (i % 3) * 0.004, 0.02 + (i % 3) * 0.024 + Math.floor(i / 4) * 0.02]);
+
 export const Cornucopia: React.FC = () => (
   <Part id="cornucopia">
-    <group position={[2.2, TABLE_Y + 0.07, 0.35]} rotation={[0, -0.3, 0]}>
-      <mesh material={mat("#b88a4a", 0.9)} rotation={[0, 0, Math.PI / 2 + 0.2]} position={[0.1, 0.02, 0]}><coneGeometry args={[0.13, 0.5, 14, 1, true]} /></mesh>
-      <mesh material={mat("#b88a4a", 0.9)} position={[-0.17, 0.12, 0]} rotation={[0, 0, -0.2]}><torusGeometry args={[0.08, 0.025, 8, 14]} /></mesh>
-      {[["#c0392b", 0.1, 0.07], ["#f1c40f", 0.13, 0.1], ["#e67e22", 0.18, 0.04], ["#7d3c98", 0.22, 0.12], ["#6c9a2e", 0.28, 0.06]].map(([c, x, y], i) => (
-        <mesh key={i} material={mat(c as string, 0.5)} position={[(x as number) + 0.1, y as number, (i - 2) * 0.03]}><sphereGeometry args={[0.045, 12, 10]} /></mesh>
+    <group position={[2.32, TABLE_Y + 0.012, 0.45]} rotation={[0, -0.6, 0]} scale={0.85}>
+      <group position={[0, 0.0, 0]}>
+        {HORN.slice(0, -1).map((h, i) => {
+          const n = HORN[i + 1];
+          const dx = n.p[0] - h.p[0], dy = n.p[1] - h.p[1], L = Math.hypot(dx, dy);
+          const ang = Math.atan2(-dx, dy);
+          return (
+            <group key={i}>
+              <mesh material={i % 2 ? wickerA : wickerB} position={[(h.p[0] + n.p[0]) / 2, (h.p[1] + n.p[1]) / 2, 0]} rotation={[0, 0, ang]}>
+                <cylinderGeometry args={[n.r, h.r, L, 20, 1, true]} />
+              </mesh>
+              {/* woven band at each joint */}
+              <group position={[h.p[0], h.p[1], 0]} rotation={[0, 0, ang]}>
+                <mesh material={i % 2 ? wickerB : wickerA} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[h.r, 0.006, 6, 20]} /></mesh>
+              </group>
+            </group>
+          );
+        })}
+        {/* rim of the mouth */}
+        <group position={[HORN[0].p[0], HORN[0].p[1], 0]} rotation={[0, 0, Math.atan2(-(HORN[1].p[0] - HORN[0].p[0]), HORN[1].p[1] - HORN[0].p[1])]}>
+          <mesh material={wickerA} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.125, 0.011, 8, 24]} /></mesh>
+        </group>
+        {/* dark inside, so the horn reads as hollow */}
+        <mesh material={mat("#3a2810", 1)} position={[0.22, 0.078, 0]} rotation={[0, Math.PI / 2, 0]}><circleGeometry args={[0.11, 20]} /></mesh>
+      </group>
+      {/* harvest spilling out of the mouth */}
+      <mesh material={mat("#c0392b", 0.35, 0.05)} position={[0.25, 0.1, 0.05]}><sphereGeometry args={[0.05, 16, 12]} /></mesh>
+      <mesh material={mat("#d63d2e", 0.35, 0.05)} position={[0.33, 0.045, -0.07]}><sphereGeometry args={[0.045, 16, 12]} /></mesh>
+      <mesh material={mat("#e58a1f", 0.55)} position={[0.3, 0.115, -0.04]}><sphereGeometry args={[0.044, 16, 12]} /></mesh>
+      <mesh material={mat("#c8d24a", 0.45)} position={[0.4, 0.04, 0.05]} scale={[1, 1.25, 1]}><sphereGeometry args={[0.035, 14, 12]} /></mesh>
+      <mesh material={mat("#c8d24a", 0.45)} position={[0.4, 0.075, 0.05]}><sphereGeometry args={[0.022, 12, 10]} /></mesh>
+      <mesh material={mat("#d9631a", 0.6)} position={[0.22, 0.06, -0.09]} scale={[1, 0.8, 1]}><sphereGeometry args={[0.04, 14, 10]} /></mesh>
+      <mesh material={mat("#6c9a2e", 0.6)} position={[0.22, 0.095, -0.09]}><cylinderGeometry args={[0.005, 0.007, 0.018, 6]} /></mesh>
+      {/* grape cluster */}
+      {GRAPES.map(([x, y, z], i) => (
+        <mesh key={i} material={mat("#5a2a7a", 0.3, 0.05)} position={[x + 0.12, y + 0.02, z]}><sphereGeometry args={[0.013, 10, 8]} /></mesh>
+      ))}
+      {/* corn cob and autumn leaves */}
+      <mesh material={mat("#e1b030", 0.5)} position={[0.45, 0.018, -0.02]} rotation={[0, 0.5, Math.PI / 2]}><cylinderGeometry args={[0.018, 0.016, 0.12, 10]} /></mesh>
+      {[["#b5471d", 0.5, 0.012, 0.1, 0.4], ["#d9a21b", 0.52, 0.008, -0.12, -0.5], ["#8c3b17", 0.36, 0.01, 0.13, 1.1]].map(([c, x, y, z, a], i) => (
+        <mesh key={i} material={mat(c as string, 0.8)} position={[x as number, y as number, z as number]} rotation={[-Math.PI / 2, 0, a as number]} scale={[1.6, 1, 1]}><circleGeometry args={[0.03, 6]} /></mesh>
       ))}
     </group>
   </Part>
 );
 
+/** A full place setting: gold charger, plate with a rim and a well, folded napkin, fork, knife, spoon and a glass. */
 export const Plates: React.FC = () => (
   <Part id="dinner-plates">
     {[0, 1, 2, 3].map((i) => (
-      <group key={i} position={[1.4 + i * 0.5, TABLE_Y + 0.016, 0.1 + (i % 2) * 0.05]}>
-        <mesh material={mat("#f4efe6", 0.3)}><cylinderGeometry args={[0.11, 0.09, 0.015, 24]} /></mesh>
-        <mesh material={mat("#c8a050", 0.4, 0.7)} position={[0.15, 0, 0.0]}><boxGeometry args={[0.01, 0.006, 0.12]} /></mesh>
+      <group key={i} position={[1.4 + i * 0.5, TABLE_Y + 0.013, 0.1 + (i % 2) * 0.05]}>
+        {/* charger plate + dinner plate (rim ring and darker well) */}
+        <mesh material={mat("#c8a050", 0.3, 0.7)} position={[0, 0.002, 0]}><cylinderGeometry args={[0.135, 0.125, 0.006, 32]} /></mesh>
+        <mesh material={mat("#f6f2ea", 0.2)} position={[0, 0.01, 0]}><cylinderGeometry args={[0.11, 0.085, 0.012, 32]} /></mesh>
+        <mesh material={mat("#fbf8f1", 0.15)} position={[0, 0.0165, 0]}><cylinderGeometry args={[0.072, 0.072, 0.002, 32]} /></mesh>
+        <mesh material={mat("#c8a050", 0.35, 0.7)} position={[0, 0.0175, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.1, 0.0016, 6, 40]} /></mesh>
+        {/* napkin folded in a rectangle under the fork, with a ribbon band */}
+        <mesh material={mat(["#b5471d", "#6c7a3a", "#b5471d", "#6c7a3a"][i], 0.9)} position={[-0.2, 0.004, 0.0]} rotation={[0, 0.06, 0]}><boxGeometry args={[0.075, 0.006, 0.15]} /></mesh>
+        <mesh material={mat("#e8d9b0", 0.8)} position={[-0.2, 0.0085, 0.0]} rotation={[0, 0.06, 0]}><boxGeometry args={[0.077, 0.002, 0.016]} /></mesh>
+        {/* fork on the napkin: handle plus four tines */}
+        <group position={[-0.2, 0.0105, 0]}>
+          <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[0, 0, 0.015]}><boxGeometry args={[0.008, 0.002, 0.1]} /></mesh>
+          {[-0.009, -0.003, 0.003, 0.009].map((x) => <mesh key={x} material={mat("#cfd3d8", 0.25, 0.9)} position={[x, 0, -0.05]}><boxGeometry args={[0.0018, 0.002, 0.03]} /></mesh>)}
+        </group>
+        {/* knife (blade towards the plate) and spoon on the right */}
+        <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[0.17, 0.0065, 0.01]}><boxGeometry args={[0.009, 0.002, 0.16]} /></mesh>
+        <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[0.195, 0.0065, 0.01]}><boxGeometry args={[0.007, 0.002, 0.11]} /></mesh>
+        <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[0.195, 0.0065, -0.075]} scale={[1, 0.3, 1.4]}><sphereGeometry args={[0.014, 12, 8]} /></mesh>
+        {/* water glass: thin transparent tumbler with a little water */}
+        <group position={[0.1, 0.0, -0.19]}>
+          <mesh material={tableGlass} position={[0, 0.045, 0]}><cylinderGeometry args={[0.032, 0.026, 0.09, 20, 1, true]} /></mesh>
+          <mesh material={tableWater} position={[0, 0.026, 0]}><cylinderGeometry args={[0.029, 0.026, 0.05, 20]} /></mesh>
+        </group>
       </group>
     ))}
   </Part>

@@ -499,12 +499,31 @@ export const GravyPot: React.FC<{ frame: number }> = ({ frame }) => {
 };
 const black2 = mat("#1e1e1f", 0.5);
 
-/** Bowl of cranberry sauce for the table. */
+/** Cranberry sauce for the table: a ceramic bowl on a saucer, glossy berries heaped in a dome, a serving spoon and an orange-peel garnish. */
+const BERRIES: [number, number, number, number][] = Array.from({ length: 46 }, (_, i) => {
+  const a = hash(i + 3) * Math.PI * 2, rr = Math.sqrt(hash(i + 40)) * 0.078;
+  return [Math.cos(a) * rr, 0.03 + 0.032 * (1 - (rr / 0.078) ** 2) + hash(i + 80) * 0.006, Math.sin(a) * rr, 0.012 + hash(i + 120) * 0.004];
+});
+const berryMat = mat("#a3122b", 0.22, 0.05);
+const berryDark = mat("#7a0c1f", 0.3, 0.05);
 export const CranberryBowl: React.FC = () => (
   <Part id="cranberry-bowl">
-    <group position={[2.55, TABLE_Y + 0.045, 0.1]}>
-      <mesh material={mat("#f1eadb", 0.4)} position={[0, 0, 0]}><cylinderGeometry args={[0.1, 0.06, 0.07, 20]} /></mesh>
-      <mesh material={cranberry} position={[0, 0.036, 0]}><cylinderGeometry args={[0.09, 0.09, 0.006, 20]} /></mesh>
+    <group position={[2.55, TABLE_Y + 0.012, 0.1]}>
+      <mesh material={mat("#f6f2ea", 0.25)} position={[0, 0.004, 0]}><cylinderGeometry args={[0.15, 0.13, 0.008, 28]} /></mesh>
+      <mesh material={mat("#f1eadb", 0.3)} position={[0, 0.045, 0]}><cylinderGeometry args={[0.1, 0.055, 0.07, 28, 1, true]} /></mesh>
+      <mesh material={mat("#f1eadb", 0.3)} position={[0, 0.01, 0]}><cylinderGeometry args={[0.055, 0.055, 0.006, 24]} /></mesh>
+      <mesh material={mat("#f6f2ea", 0.25)} position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.1, 0.004, 8, 32]} /></mesh>
+      <mesh material={berryDark} position={[0, 0.05, 0]}><cylinderGeometry args={[0.085, 0.07, 0.02, 24]} /></mesh>
+      {BERRIES.map(([x, y, z, r], i) => (
+        <mesh key={i} material={i % 5 === 0 ? berryDark : berryMat} position={[x, y + 0.045, z]}><sphereGeometry args={[r, 10, 8]} /></mesh>
+      ))}
+      {/* orange-peel curl garnish */}
+      <mesh material={mat("#e58a1f", 0.5)} position={[0.02, 0.1, -0.01]} rotation={[Math.PI / 2, 0.3, 0.4]}><torusGeometry args={[0.012, 0.0025, 6, 12, Math.PI * 1.5]} /></mesh>
+      {/* serving spoon resting on the rim */}
+      <group position={[0.02, 0.09, 0.0]} rotation={[0, 0.5, -0.45]}>
+        <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[0.09, 0, 0]}><boxGeometry args={[0.2, 0.004, 0.008]} /></mesh>
+        <mesh material={mat("#cfd3d8", 0.25, 0.9)} position={[-0.02, 0, 0]} scale={[1.3, 0.35, 1]}><sphereGeometry args={[0.02, 12, 8]} /></mesh>
+      </group>
     </group>
   </Part>
 );
