@@ -219,60 +219,97 @@ export const Candles: React.FC<{ frame: number }> = ({ frame }) => (
   </Part>
 );
 
-const wrMoss = mat("#5f6b2a", 0.95);
-const wrPetal = [mat("#e0651a", 0.75), mat("#d9541a", 0.75), mat("#ee7d26", 0.75)];
-const wrOlive = mat("#8a8a3a", 0.8);
-const wrCone = [mat("#6b4a30", 0.9), mat("#58391f", 0.9)];
-const wrBerry = mat("#d4301f", 0.35);
-const wrBlue = mat("#1c2438", 0.35);
-const wrStraw = mat("#f3ead2", 0.9);
-const wrPink = mat("#9a3f6a", 0.8);
-const wrPetalGeo = new THREE.SphereGeometry(0.05, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
-const wrConeGeo = new THREE.ConeGeometry(0.03, 0.075, 8);
+const wrMoss = mat("#56622a", 0.95);
+const wrPetal = [mat("#e4661a", 0.7), mat("#d4541a", 0.7), mat("#f07f2a", 0.7)].map((m) => { m.side = THREE.DoubleSide; return m; });
+const wrOlive = mat("#8c8c3e", 0.8);
+const wrOliveLeaf = mat("#7d8038", 0.8);
+wrOliveLeaf.side = THREE.DoubleSide;
+const wrCone = [mat("#6e4a30", 0.9), mat("#573a22", 0.9)];
+const wrBerry = mat("#d4301f", 0.3);
+const wrBlue = mat("#1c2438", 0.3);
+const wrStraw = mat("#f6eed8", 0.9);
+const wrPink = mat("#a24570", 0.75);
+const wrStem = mat("#4b3a22", 0.9);
+const wrPetalGeo = new THREE.SphereGeometry(0.05, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+const wrConeGeo = new THREE.IcosahedronGeometry(0.05, 1);
 
-/** Autumn wreath: moss ring, curled orange petals, pine cones, small pumpkins, berries, straw flowers. */
+/** Autumn wreath (like the reference photo): dense ring with an open centre of moss, curled orange
+ *  petals, olive leaves, pine cones, four small pumpkins, straw flowers and berries. */
 export const Wreath: React.FC = () => {
-  const R = 0.22;
-  const at = (a: number, r: number, z: number): [number, number, number] => [Math.cos(a) * r, Math.sin(a) * r, z];
+  const RC = 0.19; // ring centre radius
+  const HW = 0.1; // ring half width
+  const deg = (d: number) => (d * Math.PI) / 180;
+  // position on the ring: angle, radial offset (-1..1), returns x,y,z with a rounded cross-section
+  const pos = (a: number, o: number, lift = 0): [number, number, number] => {
+    const r = RC + o * HW;
+    return [Math.cos(a) * r, Math.sin(a) * r, Math.sqrt(Math.max(0, 1 - o * o)) * 0.06 + lift];
+  };
+  const special: { a: number; kind: "pink" | "olive" | "straw" | "cone"; o: number }[] = [
+    { a: deg(85), kind: "pink", o: 0.1 }, { a: deg(-12), kind: "olive", o: 0.05 },
+    { a: deg(-95), kind: "pink", o: 0.0 }, { a: deg(172), kind: "olive", o: 0.1 },
+    { a: deg(62), kind: "straw", o: 0.2 }, { a: deg(-28), kind: "straw", o: -0.5 },
+    { a: deg(-135), kind: "straw", o: -0.3 }, { a: deg(150), kind: "straw", o: 0.45 }, { a: deg(205), kind: "straw", o: -0.2 },
+    { a: deg(120), kind: "cone", o: 0.0 }, { a: deg(40), kind: "cone", o: 0.2 }, { a: deg(190), kind: "cone", o: -0.1 },
+    { a: deg(228), kind: "cone", o: 0.3 }, { a: deg(-55), kind: "cone", o: -0.1 }, { a: deg(8), kind: "cone", o: 0.5 },
+    { a: deg(-80), kind: "cone", o: -0.45 }, { a: deg(100), kind: "cone", o: -0.6 },
+  ];
   return (
     <Part id="autumn-wreath">
-      <group position={[0.0, 1.0, -0.58]}>
-        <mesh material={wrMoss}><torusGeometry args={[R, 0.05, 8, 36]} /></mesh>
+      {/* wall piece beside the range hood so the hood does not hide it */}
+      <group position={[0.78, 1.0, -0.56]} scale={1.0}>
+        <mesh material={wrMoss}><torusGeometry args={[RC, HW * 0.8, 10, 40]} /></mesh>
+        {/* hanging string */}
+        <mesh material={wrStem} position={[0, RC + HW + 0.04, 0.02]}><cylinderGeometry args={[0.003, 0.003, 0.08, 4]} /></mesh>
         {/* olive curled leaves */}
-        {Array.from({ length: 14 }, (_, i) => {
-          const a = (i / 14) * Math.PI * 2 + 0.2;
-          return <mesh key={`o${i}`} geometry={wrPetalGeo} material={wrOlive} position={at(a, R + (hash(i + 5) - 0.5) * 0.06, 0.045)}
-            rotation={[1.2 + hash(i) * 0.5, hash(i + 9) * 3, a]} scale={0.7} />;
+        {Array.from({ length: 16 }, (_, i) => {
+          const a = (i / 16) * Math.PI * 2 + 0.2;
+          const o = (hash(i + 5) - 0.5) * 1.6;
+          return <mesh key={`o${i}`} geometry={wrPetalGeo} material={wrOliveLeaf} position={pos(a, o, 0.01)}
+            rotation={[-Math.PI / 2 + (hash(i) - 0.5) * 1.4, 0, a + hash(i + 9) * 3]} scale={0.8} />;
         })}
-        {/* orange curled petals, thick around the ring */}
-        {Array.from({ length: 30 }, (_, i) => {
-          const a = (i / 30) * Math.PI * 2;
-          const r = R + (hash(i + 50) - 0.5) * 0.09;
-          return <mesh key={`p${i}`} geometry={wrPetalGeo} material={wrPetal[i % 3]} position={at(a, r, 0.05 + hash(i + 3) * 0.02)}
-            rotation={[0.9 + hash(i + 7) * 0.6, hash(i + 13) * 2 - 1, a + Math.PI / 2]} scale={[0.8, 1, 0.8]} />;
+        {/* orange curled petals */}
+        {Array.from({ length: 52 }, (_, i) => {
+          const a = (i / 52) * Math.PI * 2 + hash(i + 2) * 0.1;
+          const o = (hash(i + 50) - 0.5) * 1.8;
+          return <mesh key={`p${i}`} geometry={wrPetalGeo} material={wrPetal[i % 3]} position={pos(a, o, 0.015 + hash(i + 3) * 0.02)}
+            rotation={[-Math.PI / 2 + (hash(i + 7) - 0.5) * 1.6, (hash(i + 11) - 0.5) * 1.0, a + hash(i + 13) * 6]}
+            scale={0.85 + hash(i + 17) * 0.4} />;
         })}
-        {/* pine cones */}
-        {[0.5, 1.45, 2.3, 3.25, 4.1, 5.05].map((a, i) => (
-          <mesh key={`c${i}`} geometry={wrConeGeo} material={wrCone[i % 2]} position={at(a, R, 0.07)}
-            rotation={[Math.PI / 2 + 0.2, 0, a - Math.PI / 2]} />
-        ))}
-        {/* pumpkins: pink and olive */}
-        {[0.95, 2.75, 4.65].map((a, i) => (
-          <mesh key={`k${i}`} material={i === 1 ? wrPink : wrOlive} position={at(a, R, 0.075)} scale={[1, 0.85, 0.6]}>
-            <sphereGeometry args={[0.04, 12, 10]} />
+        {/* moss tufts filling the gaps */}
+        {Array.from({ length: 22 }, (_, i) => (
+          <mesh key={`m${i}`} material={wrMoss} position={pos((i / 22) * Math.PI * 2 + 0.1, (hash(i + 90) - 0.5) * 2, 0.045)}>
+            <sphereGeometry args={[0.02, 6, 6]} />
           </mesh>
         ))}
-        {/* straw flowers */}
-        {[0.1, 1.9, 3.7, 5.5].map((a, i) => (
-          <mesh key={`s${i}`} material={wrStraw} position={at(a, R, 0.085)} scale={[1, 1, 0.5]}>
-            <sphereGeometry args={[0.022, 10, 8]} />
-          </mesh>
-        ))}
-        {/* berries */}
-        {Array.from({ length: 14 }, (_, i) => {
-          const a = (i / 14) * Math.PI * 2 + 0.3;
-          return <mesh key={`b${i}`} material={i % 4 === 3 ? wrBlue : wrBerry} position={at(a, R + (hash(i + 70) - 0.5) * 0.07, 0.09)}>
-            <sphereGeometry args={[0.012, 8, 8]} />
+        {/* pumpkins, straw flowers, cones */}
+        {special.map((sp, i) => {
+          if (sp.kind === "pink" || sp.kind === "olive") {
+            return (
+              <group key={`s${i}`} position={pos(sp.a, sp.o, 0.035)}>
+                <mesh material={sp.kind === "pink" ? wrPink : wrOlive} scale={[1, 0.85, 0.65]}><sphereGeometry args={[0.052, 14, 10]} /></mesh>
+                <mesh material={wrStem} position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.007, 0.01, 0.02, 6]} /></mesh>
+              </group>
+            );
+          }
+          if (sp.kind === "straw") {
+            return (
+              <group key={`s${i}`} position={pos(sp.a, sp.o, 0.05)}>
+                <mesh material={wrStraw} scale={[1, 1, 0.55]}><sphereGeometry args={[0.025, 10, 8]} /></mesh>
+                {Array.from({ length: 10 }, (_, k) => {
+                  const t = (k / 10) * Math.PI * 2;
+                  return <mesh key={k} material={wrStraw} position={[Math.cos(t) * 0.03, Math.sin(t) * 0.03, 0]} rotation={[0, 0, t - Math.PI / 2]}><boxGeometry args={[0.006, 0.022, 0.004]} /></mesh>;
+                })}
+              </group>
+            );
+          }
+          return <mesh key={`s${i}`} geometry={wrConeGeo} material={wrCone[i % 2]} position={pos(sp.a, sp.o, 0.045)}
+            rotation={[0, 0, sp.a]} scale={[1.0, 0.75, 0.7]} />;
+        })}
+        {/* berries: red clusters, a few dark blue */}
+        {Array.from({ length: 22 }, (_, i) => {
+          const a = (i / 22) * Math.PI * 2 + 0.3;
+          return <mesh key={`b${i}`} material={i % 5 === 4 ? wrBlue : wrBerry} position={pos(a, (hash(i + 70) - 0.5) * 1.8, 0.075)}>
+            <sphereGeometry args={[0.013, 8, 8]} />
           </mesh>;
         })}
       </group>
