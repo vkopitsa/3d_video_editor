@@ -51,7 +51,7 @@ const raw: Callout[] = [
   c("cooktop", "Cooktop", 165, 170, [0, 0.47, 0.28], "A stainless top with four sealed burners and a glass lid that folds down when not in use.", "Never close the lid on hot burners: the glass can crack. Many lids cut the gas when closed."),
   c("stove-burners", "Stovetop burners", 170, 175, [-0.19, 0.5, 0.17], "Four sizes, from a small simmer burner to a triple-crown wok burner. Each has a spark electrode and a safety pin.", "Fast, visible heat, and the gas stops by itself if a pot boils over and kills the flame."),
   c("stove-grates", "Stovetop grates", 175, 180, [0.19, 0.55, 0.17], "Two heavy cast-iron grates, each covering two burners.", "Hold pots steady at the right height above the flame."),
-  c("gravy-pot", "Gravy pot", 180, 185, [0.19, 0.7, -0.15], "A covered pot simmering on low flame.", "Gravy and sauces cook on the stovetop while the oven roasts."),
+  c("gravy-pot", "Gravy pot", 180, 185, [0.19, 0.7, -0.15], "The flame heats the steel base by conduction. Warm liquid is lighter and rises, cooler liquid sinks, so the gravy circulates (convection). Near 100 C bubbles of vapor form: a gentle simmer. Starch granules swell and burst, thickening the gravy.", "Gravy and sauces cook on the stovetop while the oven roasts. Low heat avoids scorching and keeps fat and water blended."),
   // --- pies ---
   c("pie-a", "Pumpkin pie", 193, 198, { follow: "pie-a", off: [0, 0.18, 0] }, "Slides onto the upper rack, where the heat is gentler.", "Bakes the filling through and gives the crust a golden top."),
   c("pie-b", "Second pie", 198, 203, { follow: "pie-b", off: [0, 0.18, 0] }, "Both pies share the rack while the turkey keeps roasting below.", "One oven cooks the whole dinner at once."),

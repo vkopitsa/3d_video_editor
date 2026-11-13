@@ -132,7 +132,7 @@ Stovetop grates. Two heavy cast-iron grates, each covering two burners. Hold pot
 
 34
 00:03:00,050 --> 00:03:04,950
-Gravy pot. A covered pot simmering on low flame. Gravy and sauces cook on the stovetop while the oven roasts.
+Gravy pot. The flame heats the steel base by conduction. Warm liquid rises, cool liquid sinks, so the gravy circulates (convection). Near 100 C vapor bubbles form: a gentle simmer. Starch swells and bursts, thickening the gravy.
 
 35
 00:03:05,050 --> 00:03:12,950

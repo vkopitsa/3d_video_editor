@@ -411,12 +411,15 @@ const potDotTex = (() => {
 })();
 const potDots = new THREE.MeshStandardMaterial({ map: potDotTex, roughness: 0.25, metalness: 0.1 });
 const potRed = mat("#c8221c", 0.25, 0.1);
+const heatMat = mat("#ff9a3a", 0.4, 0, "#ff7a1f", 1.8);
 const potCream = mat("#efe6cf", 0.3);
 
 /** Polka-dot enamel stock pot with a rolled-rim lid, cream knob and loop handles, simmering on the back-right burner. */
 export const GravyPot: React.FC<{ frame: number }> = ({ frame }) => {
   const heat = stoveFlame(frame);
-  const lidLift = heat > 0.1 ? Math.sin(frame * 0.4) * 0.002 * heat : 0;
+  // explainer window (180-185 s): flame heat conducts into the pot, the liquid circulates and simmers, the lid hops on the vapor
+  const sci = keyed(frame, [[5400, 0], [5430, 1], [5520, 1], [5550, 0]]);
+  const lidLift = heat > 0.1 ? Math.sin(frame * 0.4) * (0.002 + 0.004 * sci) * heat : 0;
   return (
     <Part id="gravy-pot">
       <group position={[0.19, COUNTER_Y + 0.085, -0.15]}>
@@ -433,7 +436,26 @@ export const GravyPot: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={potRed} position={[0, 0.132 + lidLift, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.088, 0.005, 8, 32]} /></mesh>
         <mesh material={potCream} position={[0, 0.162 + lidLift, 0]}><cylinderGeometry args={[0.02, 0.022, 0.006, 20]} /></mesh>
         <mesh material={potCream} position={[0, 0.17 + lidLift, 0]} scale={[1, 0.6, 1]}><sphereGeometry args={[0.019, 18, 12]} /></mesh>
-        <group position={[0, 0.16, 0]}><Steam frame={frame} amount={heat} n={6} radius={0.04} height={0.3} seed={9} /></group>
+        <group position={[0, 0.16, 0]}><Steam frame={frame} amount={heat * (1 + 0.5 * sci)} n={6 + Math.round(4 * sci)} radius={0.04} height={0.3} seed={9} /></group>
+        {sci > 0.02 && heat > 0.1 && (
+          <group>
+            {/* conduction: heat streaks rise from the flame into the pot base */}
+            {Array.from({ length: 8 }, (_, i) => {
+              const a = (i / 8) * Math.PI * 2, t = (frame * 0.02 + hash(i + 61)) % 1;
+              return <mesh key={i} material={heatMat} position={[Math.cos(a) * 0.055, -0.07 + t * 0.07, Math.sin(a) * 0.055]} scale={[1, Math.sin(t * Math.PI) * sci, 1]}><boxGeometry args={[0.004, 0.03, 0.004]} /></mesh>;
+            })}
+            {/* convection: warm liquid rises in the middle and sinks at the walls (beads orbit a loop in the pot's cross-section) */}
+            {Array.from({ length: 6 }, (_, i) => {
+              const th = frame * 0.05 + (i / 6) * Math.PI * 2;
+              return <mesh key={i} material={heatMat} position={[0.04 + Math.cos(th) * 0.035, 0.07 + Math.sin(th) * 0.04, 0]} scale={sci}><sphereGeometry args={[0.006, 8, 8]} /></mesh>;
+            })}
+            {/* simmer bubbles breaking just under the lid */}
+            {Array.from({ length: 6 }, (_, i) => {
+              const pop = Math.max(0, Math.sin(frame * 0.3 + i * 2.2));
+              return <mesh key={i} material={bubbleMat} position={[(hash(i + 7) - 0.5) * 0.12, 0.128, (hash(i + 17) - 0.5) * 0.12]} scale={pop * sci}><sphereGeometry args={[0.007, 8, 6]} /></mesh>;
+            })}
+          </group>
+        )}
       </group>
     </Part>
   );
