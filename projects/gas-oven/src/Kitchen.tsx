@@ -11,6 +11,7 @@ const steelM = mat("#b9bdc2", 0.3, 0.8);
 const darkM = mat("#2b2d30", 0.5, 0.3);
 const doorM = mat("#8a5632", 0.6);
 const seamM = mat("#3e2412", 0.9);
+const panelM = mat("#7b4a2a", 0.7);
 const brass = mat("#b58a3c", 0.4, 0.8);
 const woodM = mat("#a9743f", 0.6);
 const fridgeM = mat("#d9dcdf", 0.25, 0.6);
@@ -49,19 +50,19 @@ export const Backsplash: React.FC = () => {
 /** Cabinet doors, drawers and handles on the existing base and wall cabinets. */
 export const CabinetDoors: React.FC = () => (
   <Part id="cabinet-doors">
-    {/* base cabinets: 4 bays, drawer on top of each */}
+    {/* base cabinets: 4 bays, fitted between the floor and the countertop */}
     {[-2.58, -1.96, -1.34, -0.72].map((x) => (
       <group key={x}>
-        <Box p={[x, 0.33, 0.356]} s={[0.56, 0.6, 0.012]} m={doorM} />
-        <Box p={[x, 0.33, 0.364]} s={[0.46, 0.5, 0.006]} m={mat("#7b4a2a", 0.7)} />
-        <Box p={[x, 0.42, 0.366]} s={[0.1, 0.012, 0.014]} m={brass} />
+        <Box p={[x, -0.02, 0.356]} s={[0.56, 0.8, 0.012]} m={doorM} />
+        <Box p={[x, -0.02, 0.364]} s={[0.46, 0.7, 0.006]} m={panelM} />
+        <Box p={[x, 0.3, 0.366]} s={[0.1, 0.012, 0.014]} m={brass} />
       </group>
     ))}
     {/* wall cabinets: glass-free doors with handles */}
     {[-2.4, -1.65, -0.9].map((x) => (
       <group key={`u${x}`}>
         <Box p={[x, 1.5, -0.245]} s={[0.72, 0.64, 0.012]} m={doorM} />
-        <Box p={[x, 1.5, -0.238]} s={[0.6, 0.52, 0.006]} m={mat("#7b4a2a", 0.7)} />
+        <Box p={[x, 1.5, -0.238]} s={[0.6, 0.52, 0.006]} m={panelM} />
         <Box p={[x + 0.27, 1.32, -0.225]} s={[0.012, 0.1, 0.02]} m={brass} />
       </group>
     ))}
