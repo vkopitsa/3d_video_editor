@@ -34,7 +34,7 @@ const BURNERS: [number, number, number][] = [[-0.19, -0.15, 0.05], [0.19, -0.15,
 const KNOBS: { x: number; burner?: number }[] = [{ x: -0.32, burner: 2 }, { x: -0.225, burner: 0 }, { x: -0.13 }, { x: 0.13 }, { x: 0.225, burner: 1 }, { x: 0.32, burner: 3 }];
 
 /** Seven-segment digits for the electronic display. */
-const SEG: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", C: "afed", " ": "" };
+const SEG: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", C: "afed", O: "abcdef", F: "afge", " ": "" };
 const SW = 0.011, SH = 0.022, ST = 0.0024;
 const SEG_BOX: Record<string, [number, number, number, number]> = {
   a: [0, SH / 2, SW, ST], d: [0, -SH / 2, SW, ST], g: [0, 0, SW, ST],
@@ -88,14 +88,19 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const flame = ovenFlame(frame);
   const temp = temperature(frame);
   const stove = stoveFlame(frame);
-  const knobTurn = keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]);
+  // display explainer (56-61 s): knob on -> live temperature climbs to the set value -> knob to OFF -> "OFF", then the clock returns
+  const demoKnob = keyed(frame, [[1680, 0], [1700, 2.2], [1770, 2.2], [1795, 0]]);
+  const demoTemp = keyed(frame, [[1695, 20], [1770, 190]]);
+  const demoOn = frame >= 1695 && frame < 1795;
+  const demoOff = frame >= 1795 && frame < 1830;
+  const knobTurn = Math.max(demoKnob, keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]));
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
   const lampOn = door > 0.05;
   // electronic panel state, all derived from the frame
   const ovenOn = knobTurn > 0.3;
   const heating = flame > 0.3;
-  const showTemp = frame >= IGNITE - 40;
-  const tempText = String(Math.round(20 + temp * 170)).padStart(3, " ");
+  const showTemp = frame >= IGNITE - 40 || demoOn;
+  const tempText = String(Math.round(demoOn ? demoTemp : 20 + temp * 170)).padStart(3, " ");
   const minutes = 10 * 60 + 30 + Math.floor(frame / 1800);
   const clockText = String(Math.floor(minutes / 60)).padStart(2, "0") + String(minutes % 60).padStart(2, "0");
   const colon = Math.floor(frame / 15) % 2 === 0;
@@ -302,7 +307,9 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
         <group position={[0, 0.315, 0.357]}>
           <mesh material={blackGlass}><boxGeometry args={[0.13, 0.062, 0.003]} /></mesh>
           <group position={[0, 0.006, 0.002]}>
-            {showTemp ? (
+            {demoOff ? (
+              <Digits text="OFF" x0={-0.017} />
+            ) : showTemp ? (
               <>
                 <Digits text={tempText} x0={-0.04} />
                 <group position={[0.018, 0.009, 0]}>
