@@ -11,7 +11,7 @@
       "en",
       "uk"
     ],
-    "burnIn": true,
+    "burnIn": false,
     "active": "en"
   },
   "scripts": {
