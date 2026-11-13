@@ -219,18 +219,66 @@ export const Candles: React.FC<{ frame: number }> = ({ frame }) => (
   </Part>
 );
 
-export const Wreath: React.FC = () => (
-  <Part id="autumn-wreath">
-    <group position={[0.0, 1.0, -0.58]}>
-      <mesh material={mat("#6b4a22", 0.9)}><torusGeometry args={[0.22, 0.04, 8, 28]} /></mesh>
-      {Array.from({ length: 16 }, (_, i) => {
-        const a = (i / 16) * Math.PI * 2;
-        return <mesh key={i} material={leafColors[i % 4]} position={[Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.04]}><sphereGeometry args={[0.04, 8, 8]} /></mesh>;
-      })}
-      <mesh material={mat("#8a1f1f", 0.7)} position={[0, -0.22, 0.05]} scale={[1, 0.6, 0.4]}><sphereGeometry args={[0.07, 10, 8]} /></mesh>
-    </group>
-  </Part>
-);
+const wrMoss = mat("#5f6b2a", 0.95);
+const wrPetal = [mat("#e0651a", 0.75), mat("#d9541a", 0.75), mat("#ee7d26", 0.75)];
+const wrOlive = mat("#8a8a3a", 0.8);
+const wrCone = [mat("#6b4a30", 0.9), mat("#58391f", 0.9)];
+const wrBerry = mat("#d4301f", 0.35);
+const wrBlue = mat("#1c2438", 0.35);
+const wrStraw = mat("#f3ead2", 0.9);
+const wrPink = mat("#9a3f6a", 0.8);
+const wrPetalGeo = new THREE.SphereGeometry(0.05, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+const wrConeGeo = new THREE.ConeGeometry(0.03, 0.075, 8);
+
+/** Autumn wreath: moss ring, curled orange petals, pine cones, small pumpkins, berries, straw flowers. */
+export const Wreath: React.FC = () => {
+  const R = 0.22;
+  const at = (a: number, r: number, z: number): [number, number, number] => [Math.cos(a) * r, Math.sin(a) * r, z];
+  return (
+    <Part id="autumn-wreath">
+      <group position={[0.0, 1.0, -0.58]}>
+        <mesh material={wrMoss}><torusGeometry args={[R, 0.05, 8, 36]} /></mesh>
+        {/* olive curled leaves */}
+        {Array.from({ length: 14 }, (_, i) => {
+          const a = (i / 14) * Math.PI * 2 + 0.2;
+          return <mesh key={`o${i}`} geometry={wrPetalGeo} material={wrOlive} position={at(a, R + (hash(i + 5) - 0.5) * 0.06, 0.045)}
+            rotation={[1.2 + hash(i) * 0.5, hash(i + 9) * 3, a]} scale={0.7} />;
+        })}
+        {/* orange curled petals, thick around the ring */}
+        {Array.from({ length: 30 }, (_, i) => {
+          const a = (i / 30) * Math.PI * 2;
+          const r = R + (hash(i + 50) - 0.5) * 0.09;
+          return <mesh key={`p${i}`} geometry={wrPetalGeo} material={wrPetal[i % 3]} position={at(a, r, 0.05 + hash(i + 3) * 0.02)}
+            rotation={[0.9 + hash(i + 7) * 0.6, hash(i + 13) * 2 - 1, a + Math.PI / 2]} scale={[0.8, 1, 0.8]} />;
+        })}
+        {/* pine cones */}
+        {[0.5, 1.45, 2.3, 3.25, 4.1, 5.05].map((a, i) => (
+          <mesh key={`c${i}`} geometry={wrConeGeo} material={wrCone[i % 2]} position={at(a, R, 0.07)}
+            rotation={[Math.PI / 2 + 0.2, 0, a - Math.PI / 2]} />
+        ))}
+        {/* pumpkins: pink and olive */}
+        {[0.95, 2.75, 4.65].map((a, i) => (
+          <mesh key={`k${i}`} material={i === 1 ? wrPink : wrOlive} position={at(a, R, 0.075)} scale={[1, 0.85, 0.6]}>
+            <sphereGeometry args={[0.04, 12, 10]} />
+          </mesh>
+        ))}
+        {/* straw flowers */}
+        {[0.1, 1.9, 3.7, 5.5].map((a, i) => (
+          <mesh key={`s${i}`} material={wrStraw} position={at(a, R, 0.085)} scale={[1, 1, 0.5]}>
+            <sphereGeometry args={[0.022, 10, 8]} />
+          </mesh>
+        ))}
+        {/* berries */}
+        {Array.from({ length: 14 }, (_, i) => {
+          const a = (i / 14) * Math.PI * 2 + 0.3;
+          return <mesh key={`b${i}`} material={i % 4 === 3 ? wrBlue : wrBerry} position={at(a, R + (hash(i + 70) - 0.5) * 0.07, 0.09)}>
+            <sphereGeometry args={[0.012, 8, 8]} />
+          </mesh>;
+        })}
+      </group>
+    </Part>
+  );
+};
 
 /** Bunting of felt pennants strung across the wall, swaying gently. */
 export const Garland: React.FC<{ frame: number }> = ({ frame }) => (
