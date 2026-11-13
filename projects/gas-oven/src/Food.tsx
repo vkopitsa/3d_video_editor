@@ -219,6 +219,9 @@ const PieScience: React.FC<{ frame: number; k0: number }> = ({ frame, k0 }) => {
   );
 };
 
+const carryCore = new THREE.MeshStandardMaterial({ color: "#ff9a3c", emissive: "#ff6a00", emissiveIntensity: 1.6, transparent: true, opacity: 0.4, depthWrite: false });
+const carryArrow = new THREE.MeshStandardMaterial({ color: "#fff0a0", emissive: "#ffd24a", emissiveIntensity: 3 });
+
 /** Turkey path: counter -> lifted -> in front of the oven -> onto the lower rack -> out -> onto the table. */
 export const turkeyPos = (frame: number) =>
   keyed3(frame, [
@@ -302,6 +305,8 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
   skinMat.sheenColor.set(lerpColor("#ffe7d6", "#ffb060", b));
   const pos = turkeyPos(frame);
   const onTable = frame > 7650;
+  const cw = keyed(frame, [[7700, 0], [7730, 1], [7840, 1], [7880, 0]]);
+  const cp = keyed(frame, [[7700, 0], [7840, 1]]);
   return (
     <group position={pos} scale={0.65}>
       <Part id="roasting-pan">
@@ -351,6 +356,16 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
           ))}
         </group>
         <TurkeyScience frame={frame} />
+        {/* carryover cooking (about 257-262 s): the hot surface keeps pushing heat inward, so the glowing core grows after the oven is off */}
+        {cw > 0.02 && (
+          <group position={[0, 0.14, 0]}>
+            <mesh material={carryCore} scale={[cw * (0.5 + 0.9 * cp), cw * (0.5 + 0.9 * cp), cw * (0.5 + 0.9 * cp)]}><sphereGeometry args={[0.1, 20, 14]} /></mesh>
+            {Array.from({ length: 8 }, (_, k) => {
+              const a = (k / 8) * Math.PI * 2, u = (frame * 0.015 + k / 8) % 1, r = 0.26 * (1 - u) + 0.05;
+              return <mesh key={k} material={carryArrow} position={[Math.cos(a) * r, 0.04 + 0.05 * Math.sin(k * 2.1), Math.sin(a) * r * 0.7]} scale={[cw, cw, cw]}><sphereGeometry args={[0.014, 8, 8]} /></mesh>;
+            })}
+          </group>
+        )}
         {/* pan juices pooling around the bird */}
         <mesh material={juice} position={[0, 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.3, 28]} /></mesh>
       </Part>
