@@ -328,19 +328,50 @@ export const Pies: React.FC<{ frame: number }> = ({ frame }) => {
   );
 };
 
-/** Cranberry sauce / gravy pot simmering on the back-right burner. */
+/** Red enamel with white polka dots (staggered rows, 16 dots around). Pure function of pixel position. */
+const potDotTex = (() => {
+  const W = 512, H = 128, C = 32;
+  const d = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const row = Math.floor(j / C);
+    const cx = ((i + (row % 2) * (C / 2)) % C) - C / 2 + 0.5;
+    const cy = (j % C) - C / 2 + 0.5;
+    const t = Math.min(1, Math.max(0, (5.2 - Math.hypot(cx, cy)) / 1.2));
+    const k = (j * W + i) * 4;
+    d[k] = 200 + 50 * t; d[k + 1] = 34 + 207 * t; d[k + 2] = 28 + 204 * t; d[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+})();
+const potDots = new THREE.MeshStandardMaterial({ map: potDotTex, roughness: 0.25, metalness: 0.1 });
+const potRed = mat("#c8221c", 0.25, 0.1);
+const potCream = mat("#efe6cf", 0.3);
+
+/** Polka-dot enamel stock pot with a rolled-rim lid, cream knob and loop handles, simmering on the back-right burner. */
 export const GravyPot: React.FC<{ frame: number }> = ({ frame }) => {
   const heat = stoveFlame(frame);
   const lidLift = heat > 0.1 ? Math.sin(frame * 0.4) * 0.002 * heat : 0;
   return (
     <Part id="gravy-pot">
       <group position={[0.19, COUNTER_Y + 0.085, -0.15]}>
-        <mesh material={potMat} position={[0, 0.05, 0]}><cylinderGeometry args={[0.085, 0.08, 0.1, 24]} /></mesh>
-        <mesh material={lidMat} position={[0, 0.105 + lidLift, 0]}><cylinderGeometry args={[0.088, 0.088, 0.008, 24]} /></mesh>
-        <mesh material={black2} position={[0, 0.118 + lidLift, 0]}><sphereGeometry args={[0.012, 8, 8]} /></mesh>
-        <mesh material={black2} position={[-0.115, 0.07, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.008, 0.008, 0.06, 8]} /></mesh>
-        <mesh material={black2} position={[0.115, 0.07, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.008, 0.008, 0.06, 8]} /></mesh>
-        <group position={[0, 0.11, 0]}><Steam frame={frame} amount={heat} n={6} radius={0.04} height={0.3} seed={9} /></group>
+        {/* body: side carries the dots, top and bottom are plain red; rolled bead at the rim and a rounded foot */}
+        <mesh material={[potDots, potRed, potRed]} position={[0, 0.065, 0]}><cylinderGeometry args={[0.08, 0.08, 0.13, 32]} /></mesh>
+        <mesh material={potRed} position={[0, 0.13, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.08, 0.004, 8, 32]} /></mesh>
+        <mesh material={potRed} position={[0, 0.004, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.076, 0.005, 8, 32]} /></mesh>
+        {/* loop handles */}
+        {[-1, 1].map((sd) => (
+          <mesh key={sd} material={potRed} position={[sd * 0.1, 0.105, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.3, 1, 1]}><torusGeometry args={[0.019, 0.005, 8, 18]} /></mesh>
+        ))}
+        {/* lid: shallow dome with a wide rolled edge and a cream knob */}
+        <mesh material={potRed} position={[0, 0.132 + lidLift, 0]} scale={[1, 0.3, 1]}><sphereGeometry args={[0.092, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <mesh material={potRed} position={[0, 0.132 + lidLift, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.088, 0.005, 8, 32]} /></mesh>
+        <mesh material={potCream} position={[0, 0.162 + lidLift, 0]}><cylinderGeometry args={[0.02, 0.022, 0.006, 20]} /></mesh>
+        <mesh material={potCream} position={[0, 0.17 + lidLift, 0]} scale={[1, 0.6, 1]}><sphereGeometry args={[0.019, 18, 12]} /></mesh>
+        <group position={[0, 0.16, 0]}><Steam frame={frame} amount={heat} n={6} radius={0.04} height={0.3} seed={9} /></group>
       </group>
     </Part>
   );
