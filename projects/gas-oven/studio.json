@@ -346,6 +346,11 @@
       "group": "Controls"
     },
     {
+      "id": "convection-fan",
+      "label": "Convection fan",
+      "group": "Oven"
+    },
+    {
       "id": "flue-vent",
       "label": "Flue vent",
       "group": "Oven"
@@ -830,6 +835,26 @@
       },
       {
         "frame": 6582,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 6708,
+        "distance": 1,
+        "fov": 38
+      },
+      {
+        "frame": 6738,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 6882,
+        "distance": 0.6,
+        "fov": 22
+      },
+      {
+        "frame": 6912,
         "distance": 1,
         "fov": 38
       },

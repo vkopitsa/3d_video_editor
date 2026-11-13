@@ -10,11 +10,12 @@ const OVEN_PARTS = new Set([
   "oven-body", "oven-cavity", "burner-baffle", "oven-burner", "burner-flame", "igniter", "gas-pipe", "gas-valve",
   "gas-regulator", "thermocouple", "thermostat-sensor", "flue-vent", "door-seal", "oven-rack-lower", "oven-rack-upper",
   "oven-light", "oven-door", "door-glass", "door-handle", "storage-drawer", "control-panel", "control-knobs",
-  "thermostat-gauge", "cooktop", "stove-burners", "stove-grates", "glass-lid",
+  "thermostat-gauge", "convection-fan", "cooktop", "stove-burners", "stove-grates", "glass-lid",
 ]);
 
 // Kitchen parts that normally stay opaque but fade while they hide the part being explained.
 const OCCLUDES: Record<string, string[]> = {
+  "convection-fan": ["turkey", "roasting-pan", "pie-a", "pie-b", "meat-thermometer"],
   "gas-valve": ["counter-right", "counter-left", "cabinet-doors"],
   "gas-pipe": ["counter-right", "counter-left", "cabinet-doors"],
   "gas-regulator": ["counter-right", "counter-left", "cabinet-doors"],

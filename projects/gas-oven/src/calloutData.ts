@@ -58,6 +58,7 @@ const raw: Callout[] = [
   c("range-hood", "Range hood", 204, 209, [0, 1.2, -0.35], "A fan and filter above the cooktop pull air up and out.", "Removes steam, grease and combustion gases from the kitchen."),
   c("counter-left", "Counter beside the oven", 209, 214, [-0.8, 0.5, 0.1], "A heat-resistant worktop next to the cooktop.", "A landing space for hot trays and pots."),
   c("control-panel", "Control panel", 214, 219, [0, 0.31, 0.41], "Six knobs, a display and two lights: red means the burner is heating, yellow means the oven is on.", "The electronics sit behind cool steel. Child lock and auto shut-off add safety old ovens lack."),
+  c("convection-fan", "Convection fan", 224, 230, [0, 0.03, -0.28], "A fan on the back wall, with a ring heater around it, blows the hot air around the cavity.", "Moving air removes the cold layer around the food, so it browns evenly on every rack and cooks faster at a lower temperature."),
   // --- shutting down ---
   c("control-knobs", "Turn it off", 247, 252, [0.3, 0.31, 0.41], "Turning the knob to OFF closes the valve, the gas stops and the flame dies.", "A gas oven cools quickly once the fuel is cut."),
   // --- Thanksgiving table ---
@@ -93,6 +94,7 @@ const FRAME: Record<string, { at?: Callout["at"]; fov: number; ctx?: string[] }>
   "oven-cavity": { at: [0, -0.09, 0.05], fov: 28 },
   "oven-rack-lower": { at: [0, -0.1, 0.05], fov: 24, ctx: ["oven-cavity"] },
   "oven-rack-upper": { at: [0, 0.07, 0.05], fov: 24, ctx: ["oven-cavity"] },
+  "convection-fan": { at: [0, 0.03, -0.28], fov: 22, ctx: ["oven-cavity"] },
   "thermostat-sensor": { at: [0.22, 0.12, -0.27], fov: 14, ctx: ["oven-cavity"] },
   "oven-light": { at: [0, 0.12, -0.25], fov: 15, ctx: ["oven-cavity"] },
   "flue-vent": { at: [0, 0.47, -0.3], fov: 14, ctx: ["cooktop"] },

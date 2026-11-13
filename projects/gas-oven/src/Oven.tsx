@@ -52,6 +52,7 @@ const Digits: React.FC<{ text: string; x0: number }> = ({ text, x0 }) => (
     ))}
   </>
 );
+const airStreak = mat("#cfe8ff", 0.5, 0, "#9fd0ff", 1.2);
 const flameBlue = mat("#4aa8ff", 0.5, 0, "#2d8cff", 2.2);
 const flameCore = mat("#d8f0ff", 0.5, 0, "#bfe4ff", 2.5);
 const flameTip = mat("#ffb347", 0.5, 0, "#ff8a1f", 1.6);
@@ -103,6 +104,11 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const tempText = String(Math.round(demoOn ? demoTemp : 20 + temp * 170)).padStart(3, " ");
   const minutes = 10 * 60 + 30 + Math.floor(frame / 1800);
   const clockText = String(Math.floor(minutes / 60)).padStart(2, "0") + String(minutes % 60).padStart(2, "0");
+  // convection fan spins while the oven is hot; airflow streaks are drawn during its explainer (224-230 s)
+  const fanRunning = frame > IGNITE + 100 && frame < 7500;
+  const fanAngle = fanRunning ? -frame * 0.55 : 0;
+  const fanRingOn = fanRunning && flame > 0.3;
+  const streaks = frame >= 6700 && frame <= 6900;
   const colon = Math.floor(frame / 15) % 2 === 0;
 
   return (
@@ -204,6 +210,39 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={steel} position={[0.2, 0.1, -0.325]}><boxGeometry args={[0.04, 0.025, 0.004]} /></mesh>
         <mesh material={steelBright} position={[0.2, 0.1, -0.27]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.004, 0.004, 0.12, 8]} /></mesh>
         <mesh material={ceramic} position={[0.2, 0.1, -0.312]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.009, 0.009, 0.022, 10]} /></mesh>
+      </Part>
+      <Part id="convection-fan">
+        {/* convection fan on the back wall: perforated grille, spinning blades behind it, a ring heater, and airflow streaks while it runs */}
+        <group position={[0, 0.03, -0.292]}>
+          <mesh material={darkSteel} position={[0, 0, -0.002]}><cylinderGeometry args={[0.085, 0.085, 0.004, 32]} /></mesh>
+          <group rotation={[0, 0, fanAngle]} position={[0, 0, 0.002]}>
+            {Array.from({ length: 8 }, (_, b) => (
+              <mesh key={b} material={steelBright} rotation={[0, 0, (b * Math.PI) / 4]} position={[Math.cos((b * Math.PI) / 4) * 0.035, Math.sin((b * Math.PI) / 4) * 0.035, 0]}>
+                <boxGeometry args={[0.07, 0.016, 0.002]} />
+              </mesh>
+            ))}
+            <mesh material={steel} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.012, 0.012, 0.006, 16]} /></mesh>
+          </group>
+          {[0.03, 0.05, 0.07].map((r) => (
+            <mesh key={r} material={steel} position={[0, 0, 0.006]}><torusGeometry args={[r, 0.0012, 6, 40]} /></mesh>
+          ))}
+          <mesh material={steel} position={[0, 0, 0.006]}><torusGeometry args={[0.088, 0.003, 8, 40]} /></mesh>
+          {Array.from({ length: 6 }, (_, k) => (
+            <mesh key={k} material={steel} position={[0, 0, 0.006]} rotation={[0, 0, (k * Math.PI) / 6]}><boxGeometry args={[0.17, 0.0012, 0.0012]} /></mesh>
+          ))}
+          {/* round ring heating element around the fan */}
+          <mesh material={fanRingOn ? mat("#ff7a1f", 0.4, 0, "#ff5a00", 1.6) : steelDark}><torusGeometry args={[0.115, 0.004, 8, 48]} /></mesh>
+          {streaks && Array.from({ length: 10 }, (_, k) => {
+            const a = -Math.PI + (k / 9) * Math.PI; // sideways and downward only (stays inside the cavity)
+            const t = ((frame * 0.012 + k * 0.17) % 1);
+            const r = 0.09 + t * 0.17;
+            return (
+              <mesh key={k} material={airStreak} position={[Math.cos(a) * r, Math.sin(a) * r, 0.03 + t * 0.05]} rotation={[0, 0, a]} scale={[1, 1 - t * 0.6, 1]}>
+                <boxGeometry args={[0.035, 0.003, 0.003]} />
+              </mesh>
+            );
+          })}
+        </group>
       </Part>
       <Part id="flue-vent">
         {[-0.07, 0, 0.07].map((x) => (
