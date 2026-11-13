@@ -51,7 +51,7 @@ const raw: Callout[] = [
   c("cooktop", "Cooktop", 165, 170, [0, 0.47, 0.28], "A stainless top with four sealed burners and a glass lid that folds down when not in use.", "Never close the lid on hot burners: the glass can crack. Many lids cut the gas when closed."),
   c("stove-burners", "Stovetop burners", 170, 175, [-0.19, 0.5, 0.17], "Four sizes, from a small simmer burner to a triple-crown wok burner. Each has a spark electrode and a safety pin.", "Fast, visible heat, and the gas stops by itself if a pot boils over and kills the flame."),
   c("stove-grates", "Stovetop grates", 175, 180, [0.19, 0.55, 0.17], "Two heavy cast-iron grates, each covering two burners.", "Hold pots steady at the right height above the flame."),
-  c("gravy-pot", "Gravy pot", 180, 185, [0.19, 0.7, -0.15], "The flame heats the steel base by conduction. Warm liquid is lighter and rises, cooler liquid sinks, so the gravy circulates (convection). Near 100 C bubbles of vapor form: a gentle simmer. Starch granules swell and burst, thickening the gravy.", "Gravy and sauces cook on the stovetop while the oven roasts. Low heat avoids scorching and keeps fat and water blended."),
+  c("gravy-pot", "Gravy pot", 180, 190, [0.19, 0.7, -0.15], "The flame heats the steel base by conduction. Warm liquid is lighter and rises, cooler liquid sinks, so the gravy circulates (convection). Near 100 C bubbles of vapor form: a gentle simmer. Starch granules swell and burst, thickening the gravy.", "Gravy and sauces cook on the stovetop while the oven roasts. Low heat avoids scorching and keeps fat and water blended."),
   // --- pies ---
   c("pie-a", "Pumpkin pie", 193, 198, { follow: "pie-a", off: [0, 0.18, 0] }, "Slides onto the upper rack, where the heat is gentler.", "Bakes the filling through and gives the crust a golden top."),
   c("pie-b", "Second pie", 198, 203, { follow: "pie-b", off: [0, 0.18, 0] }, "Both pies share the rack while the turkey keeps roasting below.", "One oven cooks the whole dinner at once."),
@@ -109,7 +109,7 @@ const FRAME: Record<string, { at?: Callout["at"]; fov: number; ctx?: string[] }>
   "cooktop": { at: [0, 0.47, 0.05], fov: 26 },
   "stove-burners": { at: [0, 0.48, 0.05], fov: 22, ctx: ["cooktop"] },
   "stove-grates": { at: [0, 0.52, 0.05], fov: 22, ctx: ["stove-burners", "cooktop"] },
-  "gravy-pot": { at: [0.19, 0.55, -0.15], fov: 18, ctx: ["stove-burners", "stove-grates"] },
+  "gravy-pot": { at: [0.27, 0.55, -0.15], fov: 12, ctx: ["stove-burners", "stove-grates"] },
   "pie-a": { at: { follow: "pie-a", off: [0, 0.03, 0] }, fov: 16, ctx: ["oven-rack-upper"] },
   "pie-b": { at: { follow: "pie-b", off: [0, 0.03, 0] }, fov: 16, ctx: ["pie-a", "oven-rack-upper"] },
   "range-hood": { at: [0, 1.4, -0.4], fov: 30 },

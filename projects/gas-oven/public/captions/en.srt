@@ -131,101 +131,113 @@ Stovetop burners. Four sizes, from a small simmer burner to a triple-crown wok b
 Stovetop grates. Two heavy cast-iron grates, each covering two burners. Hold pots steady at the right height above the flame.
 
 34
-00:03:00,050 --> 00:03:04,950
-Gravy pot. The flame heats the steel base by conduction. Warm liquid rises, cool liquid sinks, so the gravy circulates (convection). Near 100 C vapor bubbles form: a gentle simmer. Starch swells and bursts, thickening the gravy.
+00:03:00,050 --> 00:03:02,450
+Gravy pot. Conduction: the flame heats the steel base, and the heat flows into the gravy.
 
 35
-00:03:05,050 --> 00:03:12,950
-The skin slowly turns from pale to golden. Time for the pies.
+00:03:02,550 --> 00:03:04,950
+Convection: warm liquid is lighter and rises, cool liquid sinks, so the gravy circulates.
 
 36
+00:03:05,050 --> 00:03:07,450
+Simmer: near 100 C vapor bubbles form and rise. Low heat keeps it gentle and avoids scorching.
+
+37
+00:03:07,550 --> 00:03:09,950
+Thickening: starch granules swell and burst, and the gravy thickens. Fat and water stay blended.
+
+38
+00:03:10,050 --> 00:03:12,950
+The skin slowly turns from pale to golden. Time for the pies.
+
+39
 00:03:13,050 --> 00:03:17,950
 Pumpkin pie. Slides onto the upper rack, where the heat is gentler. Bakes the filling through and gives the crust a golden top.
 
-37
+40
 00:03:18,050 --> 00:03:22,950
 Second pie. Both pies share the rack while the turkey keeps roasting below. One oven cooks the whole dinner at once.
 
-38
+41
 00:03:24,050 --> 00:03:28,950
 Range hood. A fan and filter above the cooktop pull air up and out. Removes steam, grease and combustion gases from the kitchen.
 
-39
+42
 00:03:29,050 --> 00:03:33,950
 Counter beside the oven. A heat-resistant worktop next to the cooktop. A landing space for hot trays and pots.
 
-40
+43
 00:03:34,050 --> 00:03:38,950
 Control panel. Six knobs, a display and two lights: red means the burner is heating, yellow means the oven is on. The electronics sit behind cool steel. Child lock and auto shut-off add safety old ovens lack.
 
-41
+44
 00:03:39,050 --> 00:03:43,950
 Everything bakes together: moist heat for the turkey, a golden crust for the pies.
 
-42
+45
 00:03:44,050 --> 00:03:49,950
 Convection fan. A fan on the back wall, with a ring heater around it, blows the hot air around the cavity. Moving air strips the cold layer from the food, so it browns evenly on every rack and cooks faster at a lower heat.
 
-43
+46
 00:03:52,050 --> 00:03:57,950
 The kitchen smells like autumn: cinnamon, sage and roasting meat. That is chemistry. Heat unwinds the meat proteins, they set and squeeze out water as steam. Sugars and amino acids in the skin react (the Maillard reaction): golden color and aroma. Fat melts and drips into the pan.
 
-44
+47
 00:03:58,050 --> 00:04:02,950
 The pies change too. Starch in the filling swells and thickens, egg proteins set into a soft custard, sugar caramelizes and the spices release aroma. Water boils off, so the filling bubbles.
 
-45
+48
 00:04:03,050 --> 00:04:06,950
 Done! The turkey comes out, deep golden brown.
 
-46
+49
 00:04:07,050 --> 00:04:11,950
 Turn it off. Turning the knob to OFF closes the valve, the gas stops and the flame dies. A gas oven cools quickly once the fuel is cut.
 
-47
+50
 00:04:12,050 --> 00:04:17,950
 The pies follow, and the whole dinner moves to the table.
 
-48
+51
 00:04:18,050 --> 00:04:21,950
 Dinner plates. Set for the whole family. Thanksgiving is about sharing the meal.
 
-49
+52
 00:04:22,050 --> 00:04:25,950
 Cranberry sauce. Simmered on the stovetop, then chilled. The tart red side that goes with the turkey.
 
-50
+53
 00:04:26,050 --> 00:04:29,950
 Cornucopia. The 'horn of plenty', overflowing with fruit. A harvest symbol of abundance.
 
-51
+54
 00:04:30,050 --> 00:04:33,950
 Candles. A warm light for the table. Sets the mood for the evening feast.
 
-52
+55
 00:04:34,050 --> 00:04:37,950
 Table pumpkin. A pumpkin used as decoration. The same fruit that goes into the pies.
 
-53
+56
 00:04:38,050 --> 00:04:40,950
 Thanksgiving is ready to be served.
 
-54
+57
 00:04:41,050 --> 00:04:44,950
 Autumn wreath. Dried leaves and berries on a ring. Welcomes guests to the harvest holiday.
 
-55
+58
 00:04:45,050 --> 00:04:48,950
 Pennant garland. Felt pennants in autumn colors. Fills the wall with harvest colors.
 
-56
+59
 00:04:49,050 --> 00:04:52,950
 Fairy lights. A string of small warm lights. Makes the kitchen glow in the evening.
 
-57
+60
 00:04:53,050 --> 00:04:56,950
 Indian corn. Dried corn with multicolored kernels. A traditional symbol of the harvest.
 
-58
+61
 00:04:57,050 --> 00:04:59,950
 Falling leaves. Leaves drift down in autumn colors. Happy Thanksgiving! The season that gives Thanksgiving its name and mood.

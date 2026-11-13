@@ -766,15 +766,15 @@
       {
         "frame": 5418,
         "distance": 0.6,
-        "fov": 18
+        "fov": 12
       },
       {
-        "frame": 5532,
+        "frame": 5682,
         "distance": 0.6,
-        "fov": 18
+        "fov": 12
       },
       {
-        "frame": 5562,
+        "frame": 5712,
         "distance": 1,
         "fov": 38
       },
