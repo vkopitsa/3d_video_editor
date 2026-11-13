@@ -2,9 +2,9 @@ import React from "react";
 import * as THREE from "three";
 import { Part } from "@studio/contract";
 import { COUNTER_Y, FLOOR_Y, TABLE_Y, clamp01, hash, keyed, mat } from "./anim";
+import { ROOM, wallPaint } from "./Room";
 
-const wallMat = mat("#d9a066", 0.9);
-const floorMat = mat("#5a3a22", 0.6);
+const floorMat = mat("#7a5232", 0.55);
 const cabinetMat = mat("#7b4a2a", 0.7);
 const counterTopMat = mat("#d8d2c6", 0.4);
 const clothMat = mat("#a8431d", 0.9);
@@ -24,16 +24,22 @@ const Pumpkin: React.FC<{ id?: string; p: [number, number, number]; r?: number; 
   </group>
 );
 
+/** Back wall and floor, sized to the room shell in Room.tsx. */
+const RW = ROOM.xr - ROOM.xl, RX = (ROOM.xl + ROOM.xr) / 2;
+const FD = ROOM.zf - ROOM.zb, FZ = (ROOM.zb + ROOM.zf) / 2;
+const PLANKS = Math.ceil(RW / 0.2);
+
 export const Room: React.FC = () => (
   <>
     <Part id="kitchen-wall">
-      <mesh material={wallMat} position={[0, 3, -0.62]}><boxGeometry args={[34, 7, 0.04]} /></mesh>
-      <mesh material={mat("#7b4a2a", 0.7)} position={[0, FLOOR_Y + 0.4, -0.58]}><boxGeometry args={[34, 0.8, 0.02]} /></mesh>
+      <mesh material={wallPaint} position={[RX, (ROOM.top + FLOOR_Y) / 2, -0.62]} userData={{ noShadow: true }}><boxGeometry args={[RW, ROOM.top - FLOOR_Y, 0.04]} /></mesh>
+      <mesh material={mat("#7b4a2a", 0.7)} position={[RX, FLOOR_Y + 0.4, -0.58]}><boxGeometry args={[RW, 0.8, 0.02]} /></mesh>
     </Part>
     <Part id="kitchen-floor">
-      <mesh material={floorMat} position={[0, FLOOR_Y - 0.02, 2]}><boxGeometry args={[34, 0.04, 8]} /></mesh>
-      {Array.from({ length: 34 }, (_, i) => (
-        <mesh key={i} material={mat("#3d2614", 0.7)} position={[-16.5 + i, FLOOR_Y + 0.001, 2]}><boxGeometry args={[0.02, 0.002, 8]} /></mesh>
+      <mesh material={floorMat} position={[RX, FLOOR_Y - 0.02, FZ]} userData={{ noShadow: true }}><boxGeometry args={[RW, 0.04, FD]} /></mesh>
+      {/* 20 cm oak planks running away from the camera */}
+      {Array.from({ length: PLANKS }, (_, i) => (
+        <mesh key={i} material={mat("#4a2f1a", 0.7)} position={[ROOM.xl + (i + 1) * 0.2, FLOOR_Y + 0.001, FZ]}><boxGeometry args={[0.008, 0.002, FD]} /></mesh>
       ))}
     </Part>
   </>
@@ -54,7 +60,7 @@ export const Furniture: React.FC = () => (
     </Part>
     <Part id="range-hood">
       <mesh material={mat("#9fa3a8", 0.4, 0.5)} position={[0, 1.25, -0.4]}><boxGeometry args={[0.85, 0.12, 0.45]} /></mesh>
-      <mesh material={mat("#9fa3a8", 0.4, 0.5)} position={[0, 1.9, -0.5]}><boxGeometry args={[0.35, 1.2, 0.2]} /></mesh>
+      <mesh material={mat("#9fa3a8", 0.4, 0.5)} position={[0, (1.31 + ROOM.top) / 2, -0.5]}><boxGeometry args={[0.35, ROOM.top - 1.31, 0.2]} /></mesh>
     </Part>
     <Part id="dining-table">
       <mesh material={mat("#6a4126", 0.6)} position={[2.05, TABLE_Y - 0.02, 0.4]}><boxGeometry args={[2.2, 0.05, 1.1]} /></mesh>

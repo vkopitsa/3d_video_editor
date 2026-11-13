@@ -69,7 +69,7 @@ export const Ghost: React.FC<{ frame: number }> = ({ frame }) => {
       const part = partOf(m);
       const fade = part !== undefined && OVEN_PARTS.has(part) ? k : part !== undefined ? block[part] ?? 0 : 0;
       const level = fade <= 0 ? 1 : 1 - fade * (1 - GHOST) * (1 - Math.min(1, w[part ?? ""] ?? 0));
-      m.castShadow = level > 0.9;
+      m.castShadow = level > 0.9 && !m.userData?.noShadow; // room shell (walls, ceiling, floor) never blocks the light
       m.receiveShadow = true;
       if (level >= 0.999) {
         if (m.material !== orig) m.material = orig;

@@ -403,6 +403,36 @@
       "id": "window-curtains",
       "label": "Window curtains",
       "group": "Kitchen"
+    },
+    {
+      "id": "kitchen-wall-left",
+      "label": "Left wall",
+      "group": "Kitchen"
+    },
+    {
+      "id": "kitchen-wall-right",
+      "label": "Right wall",
+      "group": "Kitchen"
+    },
+    {
+      "id": "kitchen-ceiling",
+      "label": "Ceiling and downlights",
+      "group": "Kitchen"
+    },
+    {
+      "id": "pantry-cabinets",
+      "label": "Tall pantry cabinets",
+      "group": "Kitchen"
+    },
+    {
+      "id": "side-window",
+      "label": "Side window",
+      "group": "Kitchen"
+    },
+    {
+      "id": "kitchen-doorway",
+      "label": "Doorway and picture",
+      "group": "Kitchen"
     }
   ],
   "camera": {

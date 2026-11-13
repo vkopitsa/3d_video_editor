@@ -9,6 +9,7 @@ import { Turkey, Pies, GravyPot, CranberryBowl } from "./Food";
 import { Room, Furniture, Window, Pumpkins, Corn, Cornucopia, Plates, Candles, Wreath, Garland, FairyLights, FallingLeaves } from "./Decor";
 import { Backsplash, CabinetDoors, Sink, Fridge, Shelf, Utensils, CounterRight, CounterItems, Rug, Pendants, Curtains } from "./Kitchen";
 import { Ghost } from "./Ghost";
+import { RoomShell } from "./Room";
 import { Post } from "./Post";
 import { focusAt, focusState } from "./focus";
 import { sway } from "./anim";
@@ -72,6 +73,7 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
           {/* Slow, deterministic sway of the whole kitchen so the fixed camera sees it from changing angles. */}
           <group rotation={[0, sway(frame), 0]}>
             <Room />
+            <RoomShell frame={frame} />
             <Furniture />
             <Backsplash />
             <CabinetDoors />
