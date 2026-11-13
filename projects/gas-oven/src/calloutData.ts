@@ -65,8 +65,8 @@ const raw: Callout[] = [
   c("control-knobs", "Turn it off", 247, 252, [0.3, 0.31, 0.41], "Turning the knob to OFF closes the valve, the gas stops and the flame dies.", "A gas oven cools quickly once the fuel is cut."),
   // --- Thanksgiving table ---
   c("dinner-plates", "Dinner plates", 258, 262, [1.65, 0.38, 0.12], "Set for the whole family.", "Thanksgiving is about sharing the meal."),
-  c("cranberry-bowl", "Cranberry sauce", 262, 266, [2.55, 0.42, 0.1], "Simmered on the stovetop, then chilled.", "The tart red side that goes with the turkey."),
-  c("cornucopia", "Cornucopia", 266, 270, [2.2, 0.5, 0.35], "The 'horn of plenty', overflowing with fruit.", "A harvest symbol of abundance."),
+  c("cranberry-bowl", "Cranberry sauce", 262, 266, [1.55, 0.42, 0.42], "Simmered on the stovetop, then chilled.", "The tart red side that goes with the turkey."),
+  c("cornucopia", "Cornucopia", 266, 270, [2.52, 0.45, 0.45], "The 'horn of plenty', overflowing with fruit.", "A harvest symbol of abundance."),
   c("candles", "Candles", 270, 274, [1.75, 0.55, 0.8], "A warm light for the table.", "Sets the mood for the evening feast."),
   c("pumpkin-table", "Table pumpkin", 274, 278, [2.9, 0.5, 0.6], "A pumpkin used as decoration.", "The same fruit that goes into the pies."),
   // --- finale ---
@@ -116,9 +116,9 @@ const FRAME: Record<string, { at?: Callout["at"]; fov: number; ctx?: string[] }>
   "counter-left": { at: [-0.9, 0.4, 0.1], fov: 34 },
   "control-panel": { at: [0, 0.31, 0.4], fov: 24 },
   "dinner-plates": { at: [1.9, 0.36, 0.1], fov: 22 },
-  "cranberry-bowl": { at: [2.55, 0.35, 0.1], fov: 14 },
-  "cornucopia": { at: [2.2, 0.42, 0.35], fov: 18 },
-  "candles": { at: [2.15, 0.45, 0.8], fov: 24 },
+  "cranberry-bowl": { at: [1.55, 0.35, 0.42], fov: 14 },
+  "cornucopia": { at: [2.52, 0.4, 0.45], fov: 14 },
+  "candles": { at: [2.05, 0.45, 0.8], fov: 24 },
   "pumpkin-table": { at: [2.9, 0.42, 0.6], fov: 16 },
   "autumn-wreath": { at: [0, 1.0, -0.58], fov: 20 },
   "leaf-garland": { at: [-0.8, 2.0, -0.56], fov: 34 },

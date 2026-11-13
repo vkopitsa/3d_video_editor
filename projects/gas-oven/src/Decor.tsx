@@ -126,7 +126,7 @@ const GRAPES: [number, number, number][] = Array.from({ length: 11 }, (_, i) => 
 
 export const Cornucopia: React.FC = () => (
   <Part id="cornucopia">
-    <group position={[2.32, TABLE_Y + 0.012, 0.45]} rotation={[0, -0.6, 0]} scale={0.85}>
+    <group position={[2.48, TABLE_Y + 0.012, 0.42]} rotation={[0, -0.35, 0]} scale={0.55}>
       <group position={[0, 0.0, 0]}>
         {HORN.slice(0, -1).map((h, i) => {
           const n = HORN[i + 1];
@@ -206,7 +206,7 @@ export const Plates: React.FC = () => (
 
 export const Candles: React.FC<{ frame: number }> = ({ frame }) => (
   <Part id="candles">
-    {[1.75, 2.55].map((x, i) => {
+    {[1.75, 2.35].map((x, i) => {
       const flick = 0.8 + 0.2 * Math.sin(frame * 0.7 + i * 2) * Math.cos(frame * 0.31 + i);
       return (
         <group key={x} position={[x, TABLE_Y + 0.012, 0.8]}>
@@ -275,7 +275,7 @@ export const FallingLeaves: React.FC<{ frame: number }> = ({ frame }) => (
       const life = (frame * speed + hash(i)) % 1;
       const y = 3.2 - life * 3.7;
       const x = -3 + hash(i + 10) * 6 + Math.sin(frame * 0.03 + i) * 0.35;
-      const z = 0.6 + hash(i + 20) * 1.4;
+      const z = 1.02 + hash(i + 20) * 1.0;
       return (
         <mesh key={i} geometry={leafGeo} material={leafColors[i % 4]} position={[x, y, z]}
           rotation={[frame * 0.02 + i, frame * 0.025 + i * 2, frame * 0.015]} />

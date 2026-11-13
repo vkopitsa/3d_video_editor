@@ -236,7 +236,7 @@ export const piePos = (frame: number, k: number) => {
   const x = k === 0 ? -0.14 : 0.14;
   const start: [number, number, number] = [-0.9 - k * 0.3, COUNTER_Y + 0.03, 0.15];
   const rack: [number, number, number] = [x, RACK_HIGH_Y + 0.03, 0.0];
-  const tbl: [number, number, number] = [1.45 + k * 0.5, TABLE_Y + 0.03, 0.75 - k * 0.1];
+  const tbl: [number, number, number] = [1.45 + k * 0.5, TABLE_Y + 0.03, 0.75];
   return keyed3(frame, [
     [0, start], [5790, start],
     [5840, [start[0], 0.7, 0.4]], [5900, [x, 0.1, 0.9]], [5960, [x, RACK_HIGH_Y + 0.03, 0.8]], [6030, rack],
@@ -508,7 +508,7 @@ const berryMat = mat("#a3122b", 0.22, 0.05);
 const berryDark = mat("#7a0c1f", 0.3, 0.05);
 export const CranberryBowl: React.FC = () => (
   <Part id="cranberry-bowl">
-    <group position={[2.55, TABLE_Y + 0.012, 0.1]}>
+    <group position={[1.55, TABLE_Y + 0.012, 0.42]}>
       <mesh material={mat("#f6f2ea", 0.25)} position={[0, 0.004, 0]}><cylinderGeometry args={[0.15, 0.13, 0.008, 28]} /></mesh>
       <mesh material={mat("#f1eadb", 0.3)} position={[0, 0.045, 0]}><cylinderGeometry args={[0.1, 0.055, 0.07, 28, 1, true]} /></mesh>
       <mesh material={mat("#f1eadb", 0.3)} position={[0, 0.01, 0]}><cylinderGeometry args={[0.055, 0.055, 0.006, 24]} /></mesh>
