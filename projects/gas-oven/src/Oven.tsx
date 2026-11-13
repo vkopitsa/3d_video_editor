@@ -123,15 +123,29 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
 
       {/* ---- bottom burner ---- */}
       <Part id="burner-baffle">
-        {Array.from({ length: 10 }, (_, k) => (
-          <mesh key={k} material={darkSteel} position={[-0.27 + k * 0.06, -0.2, 0.0]}><boxGeometry args={[0.035, 0.006, 0.56]} /></mesh>
+        {/* one stamped steel plate over the burner, bent-up side edges, and a row of slots that let heat rise */}
+        <mesh material={darkSteel} position={[0, -0.2, 0.0]}><boxGeometry args={[0.58, 0.006, 0.58]} /></mesh>
+        {[-0.288, 0.288].map((x) => (
+          <mesh key={x} material={darkSteel} position={[x, -0.19, 0.0]}><boxGeometry args={[0.006, 0.02, 0.58]} /></mesh>
+        ))}
+        {Array.from({ length: 9 }, (_, k) => (
+          <mesh key={k} material={black} position={[-0.24 + k * 0.06, -0.1965, 0.25]}><boxGeometry args={[0.03, 0.002, 0.04]} /></mesh>
         ))}
       </Part>
       <Part id="oven-burner">
+        {/* U-shaped tube with a port row on top, fed by a venturi tube with an air shutter at the front */}
         <mesh material={darkSteel} position={[0, -0.29, -0.05]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.5, 12]} /></mesh>
         <mesh material={darkSteel} position={[0, -0.29, 0.1]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.5, 12]} /></mesh>
         <mesh material={darkSteel} position={[-0.25, -0.29, 0.025]}><boxGeometry args={[0.028, 0.028, 0.18]} /></mesh>
         <mesh material={darkSteel} position={[0.25, -0.29, 0.025]}><boxGeometry args={[0.028, 0.028, 0.18]} /></mesh>
+        {[-0.05, 0.1].flatMap((z) =>
+          Array.from({ length: 11 }, (_, k) => (
+            <mesh key={`${z}-${k}`} material={black} position={[-0.225 + k * 0.045, -0.2755, z]}><cylinderGeometry args={[0.0035, 0.0035, 0.003, 8]} /></mesh>
+          )),
+        )}
+        <mesh material={alu} position={[0, -0.29, 0.22]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.02, 0.016, 0.2, 14]} /></mesh>
+        <mesh material={brass} position={[0, -0.29, 0.31]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.024, 0.024, 0.02, 14]} /></mesh>
+        <mesh material={black} position={[0, -0.29, 0.295]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.026, 0.026, 0.006, 14]} /></mesh>
       </Part>
       <Part id="burner-flame">
         {[-0.05, 0.1].flatMap((z, r) =>
@@ -141,8 +155,12 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
         )}
       </Part>
       <Part id="igniter">
-        <mesh material={brass} position={[-0.2, -0.282, 0.04]}><cylinderGeometry args={[0.006, 0.006, 0.05, 8]} /></mesh>
-        <mesh material={frame > IGNITE - 80 && frame < IGNITE + 40 ? mat("#ff7a1f", 0.4, 0, "#ff5a00", 3) : brass} position={[-0.2, -0.255, 0.04]}><sphereGeometry args={[0.01, 8, 8]} /></mesh>
+        {/* spark electrode: white ceramic insulator on a steel bracket, metal tip that sparks to the burner */}
+        <mesh material={steel} position={[-0.2, -0.31, 0.04]}><boxGeometry args={[0.03, 0.004, 0.02]} /></mesh>
+        <mesh material={ceramic} position={[-0.2, -0.292, 0.04]}><cylinderGeometry args={[0.007, 0.008, 0.032, 10]} /></mesh>
+        <mesh material={wire} position={[-0.2, -0.268, 0.04]}><cylinderGeometry args={[0.0018, 0.0018, 0.018, 6]} /></mesh>
+        <mesh material={frame > IGNITE - 80 && frame < IGNITE + 40 ? mat("#ff7a1f", 0.4, 0, "#ff5a00", 3) : brass} position={[-0.2, -0.258, 0.04]}><sphereGeometry args={[0.005, 8, 8]} /></mesh>
+        <mesh material={black} position={[-0.2, -0.3, 0.06]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.0018, 0.0018, 0.1, 6]} /></mesh>
       </Part>
 
       {/* ---- gas supply: pipe from the back wall, valve, thermostat line ---- */}
@@ -153,21 +171,34 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={brass} position={[0.2, -0.42, -0.42]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.016, 0.016, 0.16, 12]} /></mesh>
       </Part>
       <Part id="gas-valve">
+        {/* brass body with a quarter-turn red lever and a flame-failure safety solenoid on top */}
         <mesh material={brass} position={[0.62, 0.0, -0.56]}><boxGeometry args={[0.07, 0.06, 0.07]} /></mesh>
+        {[-0.045, 0.045].map((dz) => (
+          <mesh key={dz} material={brass} position={[0.62, 0.0, -0.56 + dz]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.016, 0.016, 0.03, 6]} /></mesh>
+        ))}
         <mesh material={mat("#cc2b1d", 0.5)} position={[0.62, 0.05, -0.56]}><boxGeometry args={[0.12, 0.014, 0.02]} /></mesh>
+        <mesh material={black} position={[0.62, 0.075, -0.56]}><cylinderGeometry args={[0.022, 0.022, 0.05, 16]} /></mesh>
+        <mesh material={copper} position={[0.62, 0.103, -0.56]}><cylinderGeometry args={[0.012, 0.012, 0.008, 12]} /></mesh>
       </Part>
 
       <Part id="gas-regulator">
+        {/* spring dome, hex cap, vent screw and a side tap for the pressure test */}
         <mesh material={mat("#2f6f9f", 0.4, 0.5)} position={[0.5, -0.42, -0.5]}><cylinderGeometry args={[0.04, 0.04, 0.07, 16]} /></mesh>
-        <mesh material={brass} position={[0.5, -0.375, -0.5]}><cylinderGeometry args={[0.012, 0.012, 0.03, 8]} /></mesh>
+        <mesh material={mat("#2f6f9f", 0.4, 0.5)} position={[0.5, -0.385, -0.5]}><sphereGeometry args={[0.04, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <mesh material={brass} position={[0.5, -0.36, -0.5]}><cylinderGeometry args={[0.014, 0.014, 0.014, 6]} /></mesh>
+        <mesh material={brass} position={[0.545, -0.42, -0.5]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.007, 0.007, 0.022, 8]} /></mesh>
       </Part>
       <Part id="thermocouple">
-        <mesh material={brass} position={[0.27, -0.25, 0.1]}><cylinderGeometry args={[0.005, 0.005, 0.07, 8]} /></mesh>
-        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.27, -0.296, 0.0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.003, 0.003, 0.4, 6]} /></mesh>
+        {/* bimetal tip in the flame; a thin copper line runs back to the valve solenoid */}
+        <mesh material={copper} position={[0.27, -0.255, 0.1]}><cylinderGeometry args={[0.005, 0.005, 0.07, 8]} /></mesh>
+        <mesh material={steelBright} position={[0.27, -0.222, 0.1]}><cylinderGeometry args={[0.0065, 0.004, 0.012, 8]} /></mesh>
+        <mesh material={copper} position={[0.27, -0.296, 0.0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.003, 0.003, 0.4, 6]} /></mesh>
       </Part>
       <Part id="thermostat-sensor">
-        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.2, 0.1, -0.27]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.007, 0.007, 0.12, 8]} /></mesh>
-        <mesh material={mat("#c9ccd0", 0.3, 0.8)} position={[0.26, 0.125, -0.28]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.002, 0.002, 0.1, 6]} /></mesh>
+        {/* temperature probe on the back wall: a slim rod from a mounting plate, with a ceramic base */}
+        <mesh material={steel} position={[0.2, 0.1, -0.325]}><boxGeometry args={[0.04, 0.025, 0.004]} /></mesh>
+        <mesh material={steelBright} position={[0.2, 0.1, -0.27]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.004, 0.004, 0.12, 8]} /></mesh>
+        <mesh material={ceramic} position={[0.2, 0.1, -0.312]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.009, 0.009, 0.022, 10]} /></mesh>
       </Part>
       <Part id="flue-vent">
         {[-0.07, 0, 0.07].map((x) => (

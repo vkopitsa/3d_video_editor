@@ -47,23 +47,39 @@ export const Backsplash: React.FC = () => {
   );
 };
 
+/** Shaker door: four frame rails around a recessed centre panel, on a flat face with a thin shadow gap. */
+const Shaker: React.FC<{ p: V3; w: number; h: number; z: number; side?: boolean }> = ({ p, w, h, z }) => {
+  const f = 0.06; // frame width
+  return (
+    <group position={p}>
+      <Box p={[0, 0, 0]} s={[w, h, 0.012]} m={panelM} />
+      <Box p={[0, h / 2 - f / 2, z]} s={[w, f, 0.012]} m={doorM} />
+      <Box p={[0, -h / 2 + f / 2, z]} s={[w, f, 0.012]} m={doorM} />
+      <Box p={[-w / 2 + f / 2, 0, z]} s={[f, h - 2 * f, 0.012]} m={doorM} />
+      <Box p={[w / 2 - f / 2, 0, z]} s={[f, h - 2 * f, 0.012]} m={doorM} />
+    </group>
+  );
+};
+
 /** Cabinet doors, drawers and handles on the existing base and wall cabinets. */
 export const CabinetDoors: React.FC = () => (
   <Part id="cabinet-doors">
-    {/* base cabinets: 4 bays, fitted between the floor and the countertop */}
+    {/* base cabinets: 4 bays, a drawer over a door, brushed-brass bar pulls, dark toe kick */}
     {[-2.58, -1.96, -1.34, -0.72].map((x) => (
       <group key={x}>
-        <Box p={[x, -0.02, 0.356]} s={[0.56, 0.8, 0.012]} m={doorM} />
-        <Box p={[x, -0.02, 0.364]} s={[0.46, 0.7, 0.006]} m={panelM} />
-        <Box p={[x, 0.3, 0.366]} s={[0.1, 0.012, 0.014]} m={brass} />
+        <Shaker p={[x, 0.2, 0.356]} w={0.56} h={0.2} z={0.004} />
+        <Shaker p={[x, -0.15, 0.356]} w={0.56} h={0.5} z={0.004} />
+        <Box p={[x, 0.2, 0.37]} s={[0.16, 0.012, 0.018]} m={brass} />
+        <Box p={[x, -0.0, 0.37]} s={[0.012, 0.12, 0.018]} m={brass} />
+        <Box p={[x - 0.2, 0.0, 0.372]} s={[0.012, 0.012, 0.012]} m={brass} />
       </group>
     ))}
-    {/* wall cabinets: glass-free doors with handles */}
+    <Box p={[-1.65, FLOOR_Y + 0.06, 0.33]} s={[1.95, 0.1, 0.02]} m={darkM} />
+    {/* wall cabinets: shaker doors with a vertical bar pull near the lower corner */}
     {[-2.4, -1.65, -0.9].map((x) => (
       <group key={`u${x}`}>
-        <Box p={[x, 1.5, -0.245]} s={[0.72, 0.64, 0.012]} m={doorM} />
-        <Box p={[x, 1.5, -0.238]} s={[0.6, 0.52, 0.006]} m={panelM} />
-        <Box p={[x + 0.27, 1.32, -0.225]} s={[0.012, 0.1, 0.02]} m={brass} />
+        <Shaker p={[x, 1.5, -0.245]} w={0.72} h={0.64} z={0.004} />
+        <Box p={[x + 0.29, 1.3, -0.225]} s={[0.012, 0.12, 0.02]} m={brass} />
       </group>
     ))}
   </Part>
@@ -71,28 +87,45 @@ export const CabinetDoors: React.FC = () => (
 
 export const Sink: React.FC = () => (
   <Part id="sink">
-    <Box p={[-1.5, COUNTER_Y + 0.012, 0.02]} s={[0.66, 0.012, 0.46]} m={steelM} />
-    <Box p={[-1.5, COUNTER_Y + 0.019, 0.04]} s={[0.54, 0.004, 0.34]} m={darkM} />
-    {/* faucet */}
-    <mesh material={steelM} position={[-1.5, COUNTER_Y + 0.14, -0.2]}><cylinderGeometry args={[0.014, 0.018, 0.26, 10]} /></mesh>
-    <mesh material={steelM} position={[-1.5, COUNTER_Y + 0.27, -0.12]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.012, 0.012, 0.18, 10]} /></mesh>
-    <mesh material={steelM} position={[-1.5, COUNTER_Y + 0.25, -0.03]}><cylinderGeometry args={[0.012, 0.01, 0.04, 10]} /></mesh>
-    <Box p={[-1.57, COUNTER_Y + 0.05, -0.2]} s={[0.012, 0.09, 0.012]} m={steelM} />
-    <Box p={[-1.43, COUNTER_Y + 0.05, -0.2]} s={[0.012, 0.09, 0.012]} m={steelM} />
+    {/* stainless drop-in unit with a raised rim and two basins of unequal size */}
+    <Box p={[-1.5, COUNTER_Y + 0.012, 0.02]} s={[0.78, 0.012, 0.48]} m={steelM} />
+    <Box p={[-1.62, COUNTER_Y + 0.019, 0.05]} s={[0.36, 0.004, 0.36]} m={darkM} />
+    <Box p={[-1.28, COUNTER_Y + 0.019, 0.05]} s={[0.26, 0.004, 0.36]} m={darkM} />
+    {[-1.62, -1.28].map((x) => (
+      <mesh key={x} material={steelM} position={[x, COUNTER_Y + 0.023, 0.05]} rotation={[0, 0, 0]}><cylinderGeometry args={[0.022, 0.022, 0.003, 16]} /></mesh>
+    ))}
+    {/* gooseneck faucet: base, tall stem, arch over the basin, spray head, lever */}
+    <mesh material={steelM} position={[-1.45, COUNTER_Y + 0.03, -0.2]}><cylinderGeometry args={[0.03, 0.034, 0.04, 16]} /></mesh>
+    <mesh material={steelM} position={[-1.45, COUNTER_Y + 0.2, -0.2]}><cylinderGeometry args={[0.013, 0.015, 0.33, 12]} /></mesh>
+    <mesh material={steelM} position={[-1.45, COUNTER_Y + 0.365, -0.13]} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[0.07, 0.012, 8, 16, Math.PI]} /></mesh>
+    <mesh material={darkM} position={[-1.45, COUNTER_Y + 0.3, -0.06]}><cylinderGeometry args={[0.018, 0.014, 0.07, 12]} /></mesh>
+    <Box p={[-1.38, COUNTER_Y + 0.08, -0.2]} s={[0.06, 0.012, 0.012]} m={steelM} />
+    {/* soap pump */}
+    <mesh material={darkM} position={[-1.16, COUNTER_Y + 0.05, -0.18]}><cylinderGeometry args={[0.022, 0.022, 0.09, 12]} /></mesh>
+    <mesh material={steelM} position={[-1.16, COUNTER_Y + 0.11, -0.18]}><cylinderGeometry args={[0.005, 0.005, 0.03, 8]} /></mesh>
   </Part>
 );
 
 export const Fridge: React.FC = () => (
   <Part id="fridge">
-    <Box p={[-3.35, FLOOR_Y + 0.95, 0]} s={[0.8, 1.9, 0.7]} m={fridgeM} />
-    <Box p={[-3.35, FLOOR_Y + 1.15, 0.356]} s={[0.8, 0.012, 0.012]} m={darkM} />
-    <Box p={[-3.0, FLOOR_Y + 1.5, 0.38]} s={[0.025, 0.4, 0.04]} m={steelM} />
-    <Box p={[-3.0, FLOOR_Y + 0.8, 0.38]} s={[0.025, 0.4, 0.04]} m={steelM} />
+    {/* cabinet carcass and stainless doors: two fresh-food doors over a freezer drawer */}
+    <Box p={[-3.35, FLOOR_Y + 0.95, -0.02]} s={[0.8, 1.9, 0.66]} m={darkM} />
+    <Box p={[-3.55, FLOOR_Y + 1.31, 0.335]} s={[0.395, 1.14, 0.03]} m={fridgeM} />
+    <Box p={[-3.15, FLOOR_Y + 1.31, 0.335]} s={[0.395, 1.14, 0.03]} m={fridgeM} />
+    <Box p={[-3.35, FLOOR_Y + 0.4, 0.335]} s={[0.8, 0.6, 0.03]} m={fridgeM} />
+    {/* seams and kick plate */}
+    <Box p={[-3.35, FLOOR_Y + 0.7, 0.352]} s={[0.8, 0.008, 0.004]} m={darkM} />
+    <Box p={[-3.35, FLOOR_Y + 1.31, 0.352]} s={[0.006, 1.14, 0.004]} m={darkM} />
+    <Box p={[-3.35, FLOOR_Y + 0.05, 0.3]} s={[0.8, 0.1, 0.02]} m={darkM} />
+    {/* long vertical bar pulls and a horizontal one on the drawer */}
+    <Box p={[-3.46, FLOOR_Y + 1.35, 0.375]} s={[0.022, 0.5, 0.03]} m={steelM} />
+    <Box p={[-3.24, FLOOR_Y + 1.35, 0.375]} s={[0.022, 0.5, 0.03]} m={steelM} />
+    <Box p={[-3.35, FLOOR_Y + 0.62, 0.375]} s={[0.4, 0.022, 0.03]} m={steelM} />
     {/* magnets and a drawing */}
-    <Box p={[-3.45, FLOOR_Y + 1.5, 0.357]} s={[0.2, 0.26, 0.004]} m={mat("#f7f1de", 0.8)} />
-    <Box p={[-3.45, FLOOR_Y + 1.55, 0.361]} s={[0.12, 0.08, 0.002]} m={mat("#e67e22", 0.8)} />
-    {[[-3.55, 1.63, "#c0392b"], [-3.35, 1.4, "#2e86c1"]].map(([x, y, c], i) => (
-      <mesh key={i} material={mat(c as string, 0.5)} position={[x as number, FLOOR_Y + (y as number) - 0.05, 0.36]}><sphereGeometry args={[0.018, 8, 8]} /></mesh>
+    <Box p={[-3.55, FLOOR_Y + 1.5, 0.352]} s={[0.17, 0.22, 0.004]} m={mat("#f7f1de", 0.8)} />
+    <Box p={[-3.55, FLOOR_Y + 1.55, 0.356]} s={[0.11, 0.07, 0.002]} m={mat("#e67e22", 0.8)} />
+    {[[-3.62, 1.63, "#c0392b"], [-3.5, 1.4, "#2e86c1"]].map(([x, y, c], i) => (
+      <mesh key={i} material={mat(c as string, 0.5)} position={[x as number, FLOOR_Y + (y as number) - 0.05, 0.358]}><sphereGeometry args={[0.016, 8, 8]} /></mesh>
     ))}
   </Part>
 );
