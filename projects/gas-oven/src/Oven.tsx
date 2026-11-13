@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { Part } from "@studio/contract";
+import { focusState } from "./focus";
 import { IGNITE, COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
 
 const steel = mat("#c7cbcf", 0.32, 0.55); // brushed stainless
@@ -26,6 +27,8 @@ const wire = mat("#9a9da1", 0.4, 0.7);
 const brass = mat("#b58a3c", 0.4, 0.8);
 const glassMat = new THREE.MeshStandardMaterial({ color: "#121417", roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.42, depthWrite: false });
 const glassInner = new THREE.MeshStandardMaterial({ color: "#2a2d31", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.15, depthWrite: false });
+const glowEdge = new THREE.MeshStandardMaterial({ color: "#55d6ff", emissive: "#2ec8ff", emissiveIntensity: 2.6, transparent: true, opacity: 0.95, depthWrite: false });
+const paneTint = new THREE.MeshStandardMaterial({ color: "#7fdcff", emissive: "#1aa8e0", emissiveIntensity: 0.9, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
 const lidGlass = new THREE.MeshStandardMaterial({ color: "#e9edf0", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
 
 /** Hob burners: x, z, head radius. 0 back-left, 1 back-right (gravy pot), 2 front-left (wok), 3 front-right (small). */
@@ -97,6 +100,10 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const knobTurn = Math.max(demoKnob, keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]));
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
   const drawerOut = keyed(frame, [[4130, 0], [4170, 0.3], [4220, 0.3], [4260, 0]]);
+  // door window explainer (41-46 s): the three panes slide apart to show the air gaps, with a pulsing cyan outline
+  const gw = focusState(frame).w["door-glass"] ?? 0;
+  const gPulse = 0.75 + 0.25 * Math.sin(frame * 0.3);
+  const gSpread = 0.04 * gw;
   const lampOn = door > 0.05;
   // electronic panel state, all derived from the frame
   const ovenOn = knobTurn > 0.3;
@@ -287,9 +294,24 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
           <mesh material={printGrey} position={[0.307, 0.25, 0.0205]}><boxGeometry args={[0.006, 0.35, 0.002]} /></mesh>
         </Part>
         <Part id="door-glass">
-          {/* tinted triple glazing: outer + inner pane */}
-          <mesh position={[0, 0.25, 0.018]} material={glassMat}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
-          <mesh position={[0, 0.25, -0.016]} material={glassInner}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
+          {/* tinted triple glazing: outer + middle + inner pane (they slide apart while the window is explained) */}
+          <mesh position={[0, 0.25, 0.018 + gSpread]} material={glassMat}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
+          <mesh position={[0, 0.25, 0.001]} material={glassInner}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
+          <mesh position={[0, 0.25, -0.016 - gSpread]} material={glassInner}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
+          {gw > 0.02 && (
+            <>
+              {[gSpread, 0, -gSpread].map((dz, j) => (
+                <group key={j} position={[0, 0.25, [0.018, 0.001, -0.016][j] + dz]}>
+                  <mesh material={paneTint} scale={[1, 1, gw]}><boxGeometry args={[0.6, 0.34, 0.002]} /></mesh>
+                  {([[0, 0.175, 0.62, 1], [0, -0.175, 0.62, 1], [-0.306, 0, 1, 0.36], [0.306, 0, 1, 0.36]] as const).map(([x, y, w, h], i) => (
+                    <mesh key={i} material={glowEdge} position={[x, y, 0.003]}>
+                      <boxGeometry args={[w === 1 ? 0.012 * gPulse : w, h === 1 ? 0.012 * gPulse : h, 0.004]} />
+                    </mesh>
+                  ))}
+                </group>
+              ))}
+            </>
+          )}
         </Part>
         <Part id="door-handle">
           <mesh material={steelBright} position={[0, 0.47, 0.072]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.013, 0.013, 0.68, 20]} /></mesh>
