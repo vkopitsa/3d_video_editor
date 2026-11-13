@@ -96,6 +96,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const demoOff = frame >= 1795 && frame < 1830;
   const knobTurn = Math.max(demoKnob, keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]));
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
+  const drawerOut = keyed(frame, [[4130, 0], [4170, 0.3], [4220, 0.3], [4260, 0]]);
   const lampOn = door > 0.05;
   // electronic panel state, all derived from the frame
   const ovenOn = knobTurn > 0.3;
@@ -300,8 +301,18 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
 
       {/* ---- storage drawer: brushed stainless front over a black plinth ---- */}
       <Part id="storage-drawer">
-        <mesh material={steel} position={[0, -0.38, 0.358]}><boxGeometry args={[0.76, 0.1, 0.02]} /></mesh>
-        <mesh material={black} position={[0, -0.333, 0.36]}><boxGeometry args={[0.76, 0.008, 0.016]} /></mesh>
+        {/* slides out 4130-4170, holds, slides back 4220-4260 (callout 137-142 s) */}
+        <group position={[0, 0, drawerOut]}>
+          <mesh material={steel} position={[0, -0.38, 0.358]}><boxGeometry args={[0.76, 0.1, 0.02]} /></mesh>
+          <mesh material={black} position={[0, -0.333, 0.36]}><boxGeometry args={[0.76, 0.008, 0.016]} /></mesh>
+          {/* pan tray behind the front: visible once pulled out */}
+          <mesh material={steelDark} position={[0, -0.415, 0.15]}><boxGeometry args={[0.7, 0.006, 0.4]} /></mesh>
+          <mesh material={steelDark} position={[-0.347, -0.385, 0.15]}><boxGeometry args={[0.006, 0.066, 0.4]} /></mesh>
+          <mesh material={steelDark} position={[0.347, -0.385, 0.15]}><boxGeometry args={[0.006, 0.066, 0.4]} /></mesh>
+          <mesh material={steelDark} position={[0, -0.385, -0.05]}><boxGeometry args={[0.7, 0.066, 0.006]} /></mesh>
+          {/* slim recessed grip on the front */}
+          <mesh material={steelBright} position={[0, -0.34, 0.375]}><boxGeometry args={[0.3, 0.008, 0.012]} /></mesh>
+        </group>
         <mesh material={black} position={[0, -0.445, 0.33]}><boxGeometry args={[0.76, 0.03, 0.02]} /></mesh>
       </Part>
 
