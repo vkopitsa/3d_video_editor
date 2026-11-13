@@ -32,7 +32,7 @@ Control knobs. Push and turn: the knob opens the gas valve and fires the electri
 
 9
 00:00:56,050 --> 00:01:00,950
-Digital display. An electronic board shows the clock, then the real oven temperature, with touch keys for the timer. You see exactly when preheating is done, and the timer can switch the oven off for you.
+Digital display. A sensor in the oven sends the real temperature to the board, which shows it and throttles the gas to match the set value. Preheating is done when the display reaches the target. To turn the gas off, turn the knob to OFF: the valve closes and the flame dies.
 
 10
 00:01:02,050 --> 00:01:06,950
