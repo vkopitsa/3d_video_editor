@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { Part } from "@studio/contract";
-import { COUNTER_Y, RACK_HIGH_Y, RACK_LOW_Y, TABLE_Y, browning, hash, keyed3, mat, pieBaking, stoveFlame } from "./anim";
+import { COUNTER_Y, RACK_HIGH_Y, RACK_LOW_Y, TABLE_Y, browning, hash, keyed, keyed3, mat, pieBaking, stoveFlame } from "./anim";
 
 const lerpColor = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 
@@ -181,6 +181,33 @@ export const piePos = (frame: number, k: number) => {
   ]);
 };
 
+
+const gloveFabric = mat("#c4532a", 0.85);
+const gloveCuff = mat("#3a2a22", 0.9);
+const gloveQuilt = mat("#9c3f1f", 0.9);
+
+/** 0 = gripping the pan handles, 1 = withdrawn. Two trips: carrying the pan in, and carrying it out to the table. */
+const gloveAway = (frame: number) =>
+  keyed(frame, [[0, 1], [4280, 1], [4340, 0], [4600, 0], [4670, 1], [7300, 1], [7340, 0], [7690, 0], [7750, 1], [9000, 1]]);
+
+/** One quilted oven mitt gripping a pan handle. Origin = the handle; `s` is -1 (left) or 1 (right). */
+const Glove: React.FC<{ s: number; away: number }> = ({ s, away }) => (
+  <group position={[s * (0.04 + away * 0.25), 0.04 + away * 0.22, away * 0.5]}>
+    {/* thick mitt body wrapped over the handle, with a thumb below it */}
+    <mesh material={gloveFabric} position={[s * 0.02, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.042, 0.1, 6, 14]} /></mesh>
+    <mesh material={gloveFabric} position={[s * 0.03, -0.012, 0.02]} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.022, 0.07, 6, 12]} /></mesh>
+    {/* quilting seams */}
+    {[-0.04, 0, 0.04].map((z) => (
+      <mesh key={z} material={gloveQuilt} position={[s * 0.02, 0.078, z]}><boxGeometry args={[0.07, 0.003, 0.004]} /></mesh>
+    ))}
+    {/* long cuff sloping up toward the cook's wrist, with a dark knitted band at the end */}
+    <group position={[s * 0.05, 0.06, 0.12]} rotation={[-0.55, 0, 0]}>
+      <mesh material={gloveFabric} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.046, 0.05, 0.16, 16]} /></mesh>
+      <mesh material={gloveCuff} position={[0, 0, 0.09]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.052, 0.052, 0.035, 16]} /></mesh>
+    </group>
+  </group>
+);
+
 /** Turkey on a roasting pan. Origin = bottom of the pan. Colour follows `browning`. */
 export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
   const b = browning(frame);
@@ -209,6 +236,9 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
         {leaves.map(([x, z, a], i) => (
           <mesh key={i} material={leafMat} position={[x, 0.04, z]} rotation={[-Math.PI / 2, 0, a]} scale={[1.8, 1, 1]}><circleGeometry args={[0.025, 8]} /></mesh>
         ))}
+      </Part>
+      <Part id="oven-gloves">
+        {gloveAway(frame) < 0.98 && [-1, 1].map((sd) => <group key={sd} position={[sd * 0.37, 0.045, 0]}><Glove s={sd} away={gloveAway(frame)} /></group>)}
       </Part>
       <Part id="turkey">
         {/* body: one broad breast dome with a flat underside */}

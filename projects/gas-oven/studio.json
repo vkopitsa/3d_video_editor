@@ -180,6 +180,11 @@
       "group": "Oven"
     },
     {
+      "id": "oven-gloves",
+      "label": "Oven gloves",
+      "group": "Food"
+    },
+    {
       "id": "roasting-pan",
       "label": "Roasting pan",
       "group": "Food"

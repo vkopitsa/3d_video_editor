@@ -43,6 +43,7 @@ const raw: Callout[] = [
   c("door-seal", "Door gasket", 132, 137, [-0.31, -0.05, 0.34], "A soft heat-proof seal around the opening that the door presses against.", "Stops hot air leaking, so the temperature stays steady and gas isn't wasted."),
   c("storage-drawer", "Storage drawer", 137, 142, [0, -0.395, 0.4], "A pull-out drawer under the cavity.", "Stores pans and trays (some models use it as a warming drawer)."),
   // --- loading the food ---
+  c("oven-gloves", "Oven gloves", 142, 147, { follow: "turkey", off: [0, 0.14, 0.12] }, "Thick quilted mitts: layers of insulating fabric and silicone slow the heat, so you can hold a pan at 190 C.", "The pan is as hot as the oven. Bare hands burn in a second, so always wear dry gloves. Wet cloth conducts heat and burns."),
   c("roasting-pan", "Roasting pan", 147, 152, { follow: "turkey", off: [0, 0.26, 0] }, "A heavy metal pan with low sides and a rack or vegetables under the bird.", "Catches the drippings for gravy and lets hot air reach the whole bird."),
   c("turkey", "Turkey", 152, 157, { follow: "turkey", off: [0, 0.3, 0] }, "Roasts at about 190 C (375 F) on the lower rack.", "Gas heat is moist, so the skin crisps while the meat stays juicy."),
   c("meat-thermometer", "Meat thermometer", 157, 162, { follow: "turkey", off: [0, 0.42, 0] }, "A probe in the thickest part reads the inside temperature.", "The turkey is safe at 74 C (165 F). It is the only reliable test for doneness."),
@@ -97,6 +98,7 @@ const FRAME: Record<string, { at?: Callout["at"]; fov: number; ctx?: string[] }>
   "flue-vent": { at: [0, 0.47, -0.3], fov: 14, ctx: ["cooktop"] },
   "door-seal": { at: [0, -0.09, 0.34], fov: 26 },
   "storage-drawer": { at: [0, -0.395, 0.38], fov: 22, ctx: ["oven-body"] },
+  "oven-gloves": { at: { follow: "turkey", off: [0, 0.1, 0.1] }, fov: 26, ctx: ["roasting-pan"] },
   "roasting-pan": { at: { follow: "turkey", off: [0, 0.05, 0] }, fov: 22, ctx: ["turkey"] },
   "turkey": { at: { follow: "turkey", off: [0, 0.12, 0] }, fov: 20, ctx: ["roasting-pan"] },
   "meat-thermometer": { at: { follow: "turkey", off: [0, 0.25, 0] }, fov: 14, ctx: ["turkey"] },
