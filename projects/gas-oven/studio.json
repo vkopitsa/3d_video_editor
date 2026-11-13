@@ -8,7 +8,8 @@
   "durationInFrames": 9000,
   "captions": {
     "languages": [
-      "en"
+      "en",
+      "uk"
     ],
     "burnIn": true,
     "active": "en"
