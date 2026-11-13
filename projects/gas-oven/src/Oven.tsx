@@ -101,8 +101,8 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const demoKnob = keyed(frame, [[1680, 0], [1700, 2.2], [1770, 2.2], [1795, 0]]);
   const demoTemp = keyed(frame, [[1695, 20], [1770, 190]]);
   const demoOn = frame >= 1695 && frame < 1795;
-  const demoOff = frame >= 1795 && frame < 1830;
-  const knobTurn = Math.max(demoKnob, keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]));
+  const demoOff = (frame >= 1795 && frame < 1830) || (frame >= 7490 && frame < 7535);
+  const knobTurn = Math.max(demoKnob, keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7440, 1.7], [7490, 0]]));
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
   const drawerOut = keyed(frame, [[4130, 0], [4170, 0.3], [4220, 0.3], [4260, 0]]);
   // door window explainer (41-46 s): the three panes slide apart to show the air gaps, with a pulsing cyan outline
@@ -121,7 +121,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const minutes = 10 * 60 + 30 + Math.floor(frame / 1800);
   const clockText = String(Math.floor(minutes / 60)).padStart(2, "0") + String(minutes % 60).padStart(2, "0");
   // convection fan spins while the oven is hot; airflow streaks are drawn during its explainer (224-230 s)
-  const fanRunning = frame > IGNITE + 100 && frame < 7500;
+  const fanRunning = frame > IGNITE + 100 && frame < 7545;
   const fanAngle = fanRunning ? -frame * 0.55 : 0;
   const fanRingOn = fanRunning && flame > 0.3;
   const streaks = frame >= 6700 && frame <= 6900;

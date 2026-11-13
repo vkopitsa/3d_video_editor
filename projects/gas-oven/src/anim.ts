@@ -65,7 +65,7 @@ export const doorAmount = (f: number) =>
 /** Oven temperature 0..1 (0 = cold, 1 = 190 C). */
 export const IGNITE = 2520; // 84 s: the knob is turned, the igniter glows, the burner lights
 export const temperature = (f: number) =>
-  keyed(f, [[0, 0], [IGNITE, 0], [3300, 0.55], [4200, 1], [7500, 1], [9000, 0.25]]);
+  keyed(f, [[0, 0], [IGNITE, 0], [3300, 0.55], [4200, 1], [7480, 1], [7700, 0.8], [9000, 0.25]]);
 
 /** Thermostat explainer (116-122 s): probe reading swings around the set point and the flame throttles against it. */
 export const THERMO_SET = 0.6;
@@ -78,7 +78,7 @@ export const thermoThrottle = (f: number) => 1 - 0.8 * thermoWin(f) * clamp01((t
 export function ovenFlame(f: number): number {
   if (f < IGNITE || f > 7560) return 0;
   const ignite = keyed(f, [[IGNITE, 0], [IGNITE + 12, 1.25], [IGNITE + 100, 1]]);
-  const off = keyed(f, [[7500, 1], [7560, 0]]);
+  const off = keyed(f, [[7480, 1], [7545, 0]]);
   const hold = keyed(f, [[4200, 0], [4300, 1]]);
   const cycle = 0.5 + 0.5 * Math.sin(f / 140);
   const cyc = 0.2 + 0.8 * smooth(cycle * 2.4 - 0.4); // on/off breathing around the set point
