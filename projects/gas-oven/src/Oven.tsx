@@ -2,7 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { Part } from "@studio/contract";
 import { focusState } from "./focus";
-import { IGNITE, COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
+import { THERMO_SET, thermoReading, thermoWin, thermoThrottle, IGNITE, COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
 
 const steel = mat("#c7cbcf", 0.32, 0.55); // brushed stainless
 const steelBright = mat("#e3e6e9", 0.18, 0.6);
@@ -29,6 +29,11 @@ const glassMat = new THREE.MeshStandardMaterial({ color: "#121417", roughness: 0
 const glassInner = new THREE.MeshStandardMaterial({ color: "#2a2d31", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.15, depthWrite: false });
 const glowEdge = new THREE.MeshStandardMaterial({ color: "#55d6ff", emissive: "#2ec8ff", emissiveIntensity: 2.6, transparent: true, opacity: 0.95, depthWrite: false });
 const paneTint = new THREE.MeshStandardMaterial({ color: "#7fdcff", emissive: "#1aa8e0", emissiveIntensity: 0.9, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
+const tHot = mat("#ff6a2a", 0.4, 0, "#ff4a00", 2.2);
+const tCold = mat("#4fc3ff", 0.4, 0, "#1aa8e0", 2.2);
+const tBar = mat("#2a2d31", 0.5);
+const tSet = mat("#7dff9a", 0.4, 0, "#3be06a", 2.2);
+const tSig = mat("#fff2a0", 0.4, 0, "#ffe04a", 3);
 const lidGlass = new THREE.MeshStandardMaterial({ color: "#e9edf0", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
 
 /** Hob burners: x, z, head radius. 0 back-left, 1 back-right (gravy pot), 2 front-left (wok), 3 front-right (small). */
@@ -106,6 +111,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const gSpread = 0.04 * gw;
   // lower rack explainer (107-112 s): the rack lifts out of its low slot to the middle slot and returns
   const rackY = RACK_LOW_Y + keyed(frame, [[3235, 0], [3265, 0.085], [3310, 0.085], [3340, 0]]);
+  const tw = thermoWin(frame);
   const lampOn = door > 0.05;
   // electronic panel state, all derived from the frame
   const ovenOn = knobTurn > 0.3;
@@ -220,6 +226,30 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
         <mesh material={steel} position={[0.2, 0.1, -0.325]}><boxGeometry args={[0.04, 0.025, 0.004]} /></mesh>
         <mesh material={steelBright} position={[0.2, 0.1, -0.27]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.004, 0.004, 0.12, 8]} /></mesh>
         <mesh material={ceramic} position={[0.2, 0.1, -0.312]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.009, 0.009, 0.022, 10]} /></mesh>
+        {tw > 0.02 && (() => {
+          const rd = thermoReading(frame), hot = rd > THERMO_SET;
+          const gas = thermoThrottle(frame);
+          const tone = hot ? tHot : tCold;
+          const gx = 0.31, gy0 = 0.055, gh = 0.13; // thermometer: bar, fill, set-point marker
+          const fillH = Math.max(0.002, gh * Math.min(1, Math.max(0, rd)) * tw);
+          return (
+            <group>
+              {/* sensing rings around the probe tip, tinted by what it reads */}
+              <mesh material={tone} position={[0.2, 0.1, -0.21]} scale={[tw, tw, tw]}><sphereGeometry args={[0.012 + 0.003 * Math.sin(frame * 0.4), 14, 14]} /></mesh>
+              {/* thermometer showing the probe reading against the set point */}
+              <mesh material={tBar} position={[gx, gy0 + gh / 2, -0.255]}><boxGeometry args={[0.014, gh, 0.004]} /></mesh>
+              <mesh material={tone} position={[gx, gy0 + fillH / 2, -0.252]}><boxGeometry args={[0.01, fillH, 0.004]} /></mesh>
+              <mesh material={tSet} position={[gx, gy0 + gh * THERMO_SET, -0.25]}><boxGeometry args={[0.034, 0.004, 0.005]} /></mesh>
+              {/* signal pulses: probe -> valve icon (left), then the flame icon follows the gas level */}
+              {Array.from({ length: 6 }, (_, k) => {
+                const u = ((frame * 0.02 + k / 6) % 1);
+                return <mesh key={k} material={tSig} position={[0.2 - u * 0.1, 0.1 - u * 0.03, -0.25]} scale={[tw, tw, tw]}><sphereGeometry args={[0.004, 8, 8]} /></mesh>;
+              })}
+              <mesh material={tSet} position={[0.09, 0.07, -0.25]}><boxGeometry args={[0.02, 0.02, 0.005]} /></mesh>
+              <mesh material={flameBlue} position={[0.09, 0.07 + 0.005 + 0.04 * gas * tw / 2, -0.25]}><coneGeometry args={[0.012, Math.max(0.004, 0.04 * gas * tw), 10]} /></mesh>
+            </group>
+          );
+        })()}
       </Part>
       <Part id="convection-fan">
         {/* convection fan on the back wall: perforated grille, spinning blades behind it, a ring heater, and airflow streaks while it runs */}

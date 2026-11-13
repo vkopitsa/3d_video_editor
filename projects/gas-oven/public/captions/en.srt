@@ -80,7 +80,7 @@ Upper rack. A second rack closer to the top, where the hot air collects. Pies an
 
 21
 00:01:57,050 --> 00:02:01,950
-Temperature probe. An electronic probe reports the cavity temperature to the control board, which opens and throttles the gas valve. Holds the set heat within a few degrees and cuts the gas if the oven overheats.
+Temperature probe. An electronic probe reports the cavity temperature to the control board, which compares it with the set value (green mark). Too cold: the valve opens and the flame grows. Too hot: the valve closes down and the flame shrinks. Holds the set heat within a few degrees and cuts the gas if the oven overheats.
 
 22
 00:02:02,050 --> 00:02:06,950

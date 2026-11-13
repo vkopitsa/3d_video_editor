@@ -67,6 +67,13 @@ export const IGNITE = 2520; // 84 s: the knob is turned, the igniter glows, the 
 export const temperature = (f: number) =>
   keyed(f, [[0, 0], [IGNITE, 0], [3300, 0.55], [4200, 1], [7500, 1], [9000, 0.25]]);
 
+/** Thermostat explainer (116-122 s): probe reading swings around the set point and the flame throttles against it. */
+export const THERMO_SET = 0.6;
+export const thermoWin = (f: number) => keyed(f, [[3490, 0], [3530, 1], [3630, 1], [3665, 0]]);
+export const thermoReading = (f: number) => THERMO_SET + 0.25 * Math.sin((f - 3530) / 17 + 1.2);
+/** 1 = full gas, lower while the probe reads above the set point. */
+export const thermoThrottle = (f: number) => 1 - 0.8 * thermoWin(f) * clamp01((thermoReading(f) - THERMO_SET) / 0.2 + 0.2);
+
 /** Oven burner flame level 0..1: ignition whoosh, full while preheating, then the thermostat cycles it. */
 export function ovenFlame(f: number): number {
   if (f < IGNITE || f > 7560) return 0;
@@ -75,7 +82,7 @@ export function ovenFlame(f: number): number {
   const hold = keyed(f, [[4200, 0], [4300, 1]]);
   const cycle = 0.5 + 0.5 * Math.sin(f / 140);
   const cyc = 0.2 + 0.8 * smooth(cycle * 2.4 - 0.4); // on/off breathing around the set point
-  return ignite * off * (1 - hold + hold * cyc);
+  return ignite * off * (1 - hold + hold * cyc) * thermoThrottle(f);
 }
 
 /** Stovetop burner under the gravy pot. */
