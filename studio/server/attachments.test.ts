@@ -2,7 +2,7 @@ import express from 'express';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { AttachmentStore, attachmentUpload, classifyAttachment, toContentBlocks } from './attachments';
+import { AttachmentStore, attachmentUpload, classifyAttachment, imageNote, toContentBlocks } from './attachments';
 
 const png = (extra = 0) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(extra)]);
 const pdf = Buffer.from('%PDF-1.7\n...');
@@ -69,7 +69,7 @@ describe('AttachmentStore', () => {
 });
 
 describe('toContentBlocks', () => {
-  it('orders text, image, document, then text files', () => {
+  it('orders text, image note, image, document, then text files', () => {
     const blocks = toContentBlocks('hi', [
       { id: '1', name: 'n.txt', kind: 'text', mediaType: 'text/plain', data: Buffer.from('body') },
       { id: '2', name: 'p.pdf', kind: 'pdf', mediaType: 'application/pdf', data: Buffer.from('P') },
@@ -77,10 +77,21 @@ describe('toContentBlocks', () => {
     ]);
     expect(blocks).toEqual([
       { type: 'text', text: 'hi' },
+      { type: 'text', text: imageNote(['i.png']) },
       { type: 'image', source: { type: 'base64', media_type: 'image/png', data: Buffer.from('I').toString('base64') } },
       { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from('P').toString('base64') } },
       { type: 'text', text: '<file name="n.txt">\nbody\n</file>' },
     ]);
+  });
+  it('adds no image note without images', () => {
+    expect(toContentBlocks('hi', [{ id: '1', name: 'n.txt', kind: 'text', mediaType: 'text/plain', data: Buffer.from('b') }])[1])
+      .toEqual({ type: 'text', text: '<file name="n.txt">\nb\n</file>' });
+  });
+  it('image note names the images and says they are inline', () => {
+    const n = imageNote(['shot "1".png', 'b.jpg']);
+    expect(n).toContain('2 image(s)');
+    expect(n).toContain('"shot 1.png", "b.jpg"');
+    expect(n).toContain('not files on disk');
   });
 });
 

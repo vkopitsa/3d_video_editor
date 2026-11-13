@@ -84,8 +84,23 @@ export class AttachmentStore {
   }
 }
 
+/** Tells the model the images below are the user's reference: they are inline only, never on disk. */
+export function imageNote(names: string[]): string {
+  const list = names.map((n) => `"${n.replace(/["\n]/g, '')}"`).join(', ');
+  return (
+    `The user attached ${names.length} image(s) below: ${list}. They are inline in this message, not files on disk: ` +
+    'do not search for them. Treat them as the visual reference for this request. Before editing, describe what you ' +
+    'see in them (shapes, proportions, materials, colours, lighting, details) and list the concrete differences from ' +
+    'the current scene, then change the code to match the reference as closely as possible.'
+  );
+}
+
 export function toContentBlocks(text: string, atts: Attachment[]): ContentBlock[] {
   const blocks: ContentBlock[] = [{ type: 'text', text }];
+  const images = atts.filter((a) => a.kind === 'image');
+  if (images.length) {
+    blocks.push({ type: 'text', text: imageNote(images.map((a) => a.name)) });
+  }
   for (const a of atts) {
     if (a.kind === 'image') {
       blocks.push({ type: 'image', source: { type: 'base64', media_type: a.mediaType as 'image/png', data: a.data.toString('base64') } });
