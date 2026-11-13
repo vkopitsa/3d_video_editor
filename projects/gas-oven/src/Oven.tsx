@@ -104,6 +104,8 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const gw = focusState(frame).w["door-glass"] ?? 0;
   const gPulse = 0.75 + 0.25 * Math.sin(frame * 0.3);
   const gSpread = 0.04 * gw;
+  // lower rack explainer (107-112 s): the rack lifts out of its low slot to the middle slot and returns
+  const rackY = RACK_LOW_Y + keyed(frame, [[3235, 0], [3265, 0.085], [3310, 0.085], [3340, 0]]);
   const lampOn = door > 0.05;
   // electronic panel state, all derived from the frame
   const ovenOn = knobTurn > 0.3;
@@ -265,7 +267,7 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
       </Part>
 
       {/* ---- racks ---- */}
-      <Part id="oven-rack-lower"><Rack y={RACK_LOW_Y} /></Part>
+      <Part id="oven-rack-lower"><Rack y={rackY} /></Part>
       <Part id="oven-rack-upper"><Rack y={RACK_HIGH_Y} /></Part>
 
       {/* ---- oven lamp (on while the door is open) + interior lights ---- */}
