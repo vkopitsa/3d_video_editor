@@ -859,6 +859,31 @@
         "fov": 38
       },
       {
+        "frame": 6978,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 7122,
+        "distance": 0.6,
+        "fov": 20
+      },
+      {
+        "frame": 7158,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 7272,
+        "distance": 0.6,
+        "fov": 16
+      },
+      {
+        "frame": 7302,
+        "distance": 1,
+        "fov": 38
+      },
+      {
         "frame": 7398,
         "distance": 1,
         "fov": 38

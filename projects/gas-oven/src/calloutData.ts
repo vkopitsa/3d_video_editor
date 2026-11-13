@@ -59,6 +59,8 @@ const raw: Callout[] = [
   c("counter-left", "Counter beside the oven", 209, 214, [-0.8, 0.5, 0.1], "A heat-resistant worktop next to the cooktop.", "A landing space for hot trays and pots."),
   c("control-panel", "Control panel", 214, 219, [0, 0.31, 0.41], "Six knobs, a display and two lights: red means the burner is heating, yellow means the oven is on.", "The electronics sit behind cool steel. Child lock and auto shut-off add safety old ovens lack."),
   c("convection-fan", "Convection fan", 224, 230, [0, 0.03, -0.28], "A fan on the back wall, with a ring heater around it, blows the hot air around the cavity.", "Moving air removes the cold layer around the food, so it browns evenly on every rack and cooks faster at a lower temperature."),
+  c("turkey", "Turkey chemistry", 232, 238, { follow: "turkey", off: [0, 0.3, 0] }, "Heat unwinds the meat proteins and they set, squeezing out water as steam. Sugars and amino acids in the skin react (the Maillard reaction) and turn it golden brown. Fat melts and drips into the pan.", "This is why the turkey changes from pale and raw to firm, browned and fragrant."),
+  c("pie-a", "Pie chemistry", 238, 243, { follow: "pie-a", off: [0, 0.18, 0] }, "Starch in the filling swells and thickens, egg proteins set into a soft custard, sugar caramelizes and the spices release aroma.", "Water boils off, so the filling bubbles, then sets and the crust browns."),
   // --- shutting down ---
   c("control-knobs", "Turn it off", 247, 252, [0.3, 0.31, 0.41], "Turning the knob to OFF closes the valve, the gas stops and the flame dies.", "A gas oven cools quickly once the fuel is cut."),
   // --- Thanksgiving table ---

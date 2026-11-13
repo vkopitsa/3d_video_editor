@@ -159,6 +159,66 @@ export const Steam: React.FC<{ frame: number; amount: number; n?: number; radius
   );
 };
 
+
+/** Cooking-science explainer window (232-243 s): how strongly the visible chemistry effects play, 0..1. */
+export const SCI_A = 6960, SCI_B = 7290;
+const sciLevel = (f: number) => keyed(f, [[SCI_A - 30, 0], [SCI_A + 30, 1], [SCI_B - 30, 1], [SCI_B, 0]]);
+const aromaMat = mat("#ffb347", 0.5, 0, "#ff9a2e", 1.4);
+const bubbleMat = mat("#f2c27a", 0.25);
+const dripMat = mat("#a8651f", 0.15, 0.1);
+
+/** Turkey: water leaves as steam, fat melts and drips into the pan (ripples), roasted aroma rises, juices sizzle. All loops are pure in the frame. */
+const TurkeyScience: React.FC<{ frame: number }> = ({ frame }) => {
+  const k = sciLevel(frame);
+  if (k <= 0.02) return null;
+  return (
+    <group>
+      <group position={[0, 0.2, 0]}><Steam frame={frame} amount={0.9 * k} n={9} radius={0.16} height={0.3} seed={11} /></group>
+      {Array.from({ length: 6 }, (_, i) => {
+        const x = -0.2 + hash(i + 41) * 0.4, z = (hash(i + 57) - 0.5) * 0.36;
+        const t = (frame * 0.017 + hash(i + 71)) % 1;
+        const fall = Math.min(1, t / 0.6);
+        const ring = Math.max(0, (t - 0.6) / 0.4);
+        return (
+          <group key={i} position={[x, 0, z]}>
+            {t < 0.6 && <mesh material={dripMat} position={[0, 0.1 - fall * fall * 0.055, 0]} scale={[1, 1.5, 1]}><sphereGeometry args={[0.007 * k, 8, 8]} /></mesh>}
+            {ring > 0 && <mesh material={dripMat} position={[0, 0.0445, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[(0.3 + ring * 1.6) * k, (0.3 + ring * 1.6) * k, 1]}><ringGeometry args={[0.012, 0.016, 16]} /></mesh>}
+          </group>
+        );
+      })}
+      {Array.from({ length: 8 }, (_, i) => {
+        const life = (frame * 0.008 + hash(i + 91)) % 1;
+        return (
+          <mesh key={i} material={aromaMat} position={[(hash(i + 5) - 0.5) * 0.5 + life * 0.05, 0.25 + life * 0.35, 0.1 - life * 0.4]} scale={Math.sin(life * Math.PI) * k}>
+            <sphereGeometry args={[0.011, 8, 8]} />
+          </mesh>
+        );
+      })}
+      {Array.from({ length: 10 }, (_, i) => {
+        const a = hash(i + 13) * Math.PI * 2, r = 0.08 + hash(i + 29) * 0.2;
+        const pulse = Math.max(0, Math.sin(frame * 0.35 + i * 2.3));
+        return <mesh key={i} material={bubbleMat} position={[Math.cos(a) * r, 0.044, Math.sin(a) * r * 0.8]} scale={pulse * k}><sphereGeometry args={[0.008, 8, 6]} /></mesh>;
+      })}
+    </group>
+  );
+};
+
+/** Pie: the filling bubbles as water boils off while starch thickens and egg sets; a little steam and spice aroma. */
+const PieScience: React.FC<{ frame: number; k0: number }> = ({ frame, k0 }) => {
+  const k = sciLevel(frame);
+  if (k <= 0.02) return null;
+  return (
+    <group>
+      {Array.from({ length: 7 }, (_, i) => {
+        const a = hash(i + 3 + k0 * 17) * Math.PI * 2, r = 0.01 + hash(i + 19 + k0 * 5) * 0.06;
+        const pulse = Math.max(0, Math.sin(frame * 0.22 + i * 1.9 + k0 * 3));
+        return <mesh key={i} material={bubbleMat} position={[Math.cos(a) * r, 0.038, Math.sin(a) * r]} scale={[pulse * k, pulse * 0.6 * k, pulse * k]}><sphereGeometry args={[0.009, 8, 6]} /></mesh>;
+      })}
+      <group position={[0, 0.04, 0]}><Steam frame={frame} amount={0.55 * k} n={5} radius={0.05} height={0.16} seed={21 + k0} /></group>
+    </group>
+  );
+};
+
 /** Turkey path: counter -> lifted -> in front of the oven -> onto the lower rack -> out -> onto the table. */
 export const turkeyPos = (frame: number) =>
   keyed3(frame, [
@@ -290,6 +350,7 @@ export const Turkey: React.FC<{ frame: number }> = ({ frame }) => {
             <mesh key={s} material={twine} position={[0.03, 0.02, s * 0.012]} rotation={[s * 0.4, 0, -0.9]}><cylinderGeometry args={[0.0028, 0.0028, 0.05, 5]} /></mesh>
           ))}
         </group>
+        <TurkeyScience frame={frame} />
         {/* pan juices pooling around the bird */}
         <mesh material={juice} position={[0, 0.042, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.3, 28]} /></mesh>
       </Part>
@@ -320,6 +381,7 @@ export const Pies: React.FC<{ frame: number }> = ({ frame }) => {
               <mesh position={[0, 0.032, 0]}><cylinderGeometry args={[0.083, 0.083, 0.006, 24]} /><meshStandardMaterial color={filling} roughness={0.5} /></mesh>
               <mesh material={mat("#fff5e0", 0.7)} position={[0, 0.045, 0]}><sphereGeometry args={[0.02, 10, 8]} /></mesh>
               {frame > 7690 && <Steam frame={frame} amount={0.5} n={4} radius={0.05} height={0.2} seed={5 + k} />}
+              <PieScience frame={frame} k0={k} />
             </group>
           </Part>
         );
