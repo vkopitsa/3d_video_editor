@@ -7,6 +7,7 @@ import { StudioProvider, type StudioInputProps, type AudioTracksData, Captions, 
 import { Oven } from "./Oven";
 import { Turkey, Pies, GravyPot, CranberryBowl } from "./Food";
 import { Room, Furniture, Window, Pumpkins, Corn, Cornucopia, Plates, Candles, Wreath, Garland, FairyLights, FallingLeaves } from "./Decor";
+import { Backsplash, CabinetDoors, Sink, Fridge, Shelf, Utensils, CounterRight, CounterItems, Rug, Pendants, Curtains } from "./Kitchen";
 import { Ghost } from "./Ghost";
 import { Post } from "./Post";
 import { focusAt, focusState } from "./focus";
@@ -72,6 +73,17 @@ export const Video: React.FC<StudioInputProps> = ({ editor = false, quality = "f
           <group rotation={[0, sway(frame), 0]}>
             <Room />
             <Furniture />
+            <Backsplash />
+            <CabinetDoors />
+            <Sink />
+            <Fridge />
+            <Shelf />
+            <Utensils />
+            <CounterRight />
+            <CounterItems />
+            <Rug />
+            <Pendants />
+            <Curtains />
             <Window frame={frame} />
             <Oven frame={frame} />
             <GravyPot frame={frame} />

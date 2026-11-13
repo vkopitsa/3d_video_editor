@@ -343,6 +343,61 @@
       "id": "door-seal",
       "label": "Door gasket",
       "group": "Oven"
+    },
+    {
+      "id": "backsplash",
+      "label": "Tile backsplash",
+      "group": "Kitchen"
+    },
+    {
+      "id": "cabinet-doors",
+      "label": "Cabinet doors",
+      "group": "Kitchen"
+    },
+    {
+      "id": "sink",
+      "label": "Sink and faucet",
+      "group": "Kitchen"
+    },
+    {
+      "id": "fridge",
+      "label": "Fridge",
+      "group": "Kitchen"
+    },
+    {
+      "id": "spice-shelf",
+      "label": "Spice shelf",
+      "group": "Kitchen"
+    },
+    {
+      "id": "utensil-rail",
+      "label": "Utensils and pans",
+      "group": "Kitchen"
+    },
+    {
+      "id": "counter-right",
+      "label": "Prep counter",
+      "group": "Kitchen"
+    },
+    {
+      "id": "kettle",
+      "label": "Kettle and bread",
+      "group": "Kitchen"
+    },
+    {
+      "id": "kitchen-rug",
+      "label": "Kitchen rug",
+      "group": "Kitchen"
+    },
+    {
+      "id": "pendant-lamps",
+      "label": "Pendant lamps",
+      "group": "Kitchen"
+    },
+    {
+      "id": "window-curtains",
+      "label": "Window curtains",
+      "group": "Kitchen"
     }
   ],
   "camera": {
