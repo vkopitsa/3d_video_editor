@@ -182,29 +182,47 @@ export const piePos = (frame: number, k: number) => {
 };
 
 
-const gloveFabric = mat("#c4532a", 0.85);
-const gloveCuff = mat("#3a2a22", 0.9);
-const gloveQuilt = mat("#9c3f1f", 0.9);
+/** Herringbone cotton with diagonal quilting stitches (grey-violet, like a store-bought mitt). Pure function of pixel position. */
+const gloveTex = (() => {
+  const N = 128;
+  const d = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const zig = Math.abs((j % 16) - 8);
+    const dark = (i + zig) % 8 < 4;
+    const stitch = (i + j) % 64 < 2;
+    const base = dark ? [58, 48, 62] : [206, 200, 214];
+    const k = (j * N + i) * 4;
+    const f = stitch ? 0.45 : 1;
+    d[k] = base[0] * f; d[k + 1] = base[1] * f; d[k + 2] = base[2] * f; d[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 3);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+})();
+const gloveFabric = new THREE.MeshStandardMaterial({ map: gloveTex, roughness: 0.95 });
+const gloveBinding = mat("#4a3e50", 0.9);
 
 /** 0 = gripping the pan handles, 1 = withdrawn. Two trips: carrying the pan in, and carrying it out to the table. */
 const gloveAway = (frame: number) =>
   keyed(frame, [[0, 1], [4280, 1], [4340, 0], [4600, 0], [4670, 1], [7300, 1], [7340, 0], [7690, 0], [7750, 1], [9000, 1]]);
 
-/** One quilted oven mitt gripping a pan handle. Origin = the handle; `s` is -1 (left) or 1 (right). */
+/** One quilted oven mitt lying over a pan handle (cuff towards the cook). Origin = the handle; `s` is -1 (left) or 1 (right). */
 const Glove: React.FC<{ s: number; away: number }> = ({ s, away }) => (
-  <group position={[s * (0.04 + away * 0.25), 0.04 + away * 0.22, away * 0.5]}>
-    {/* thick mitt body wrapped over the handle, with a thumb below it */}
-    <mesh material={gloveFabric} position={[s * 0.02, 0.035, 0]} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.042, 0.1, 6, 14]} /></mesh>
-    <mesh material={gloveFabric} position={[s * 0.03, -0.012, 0.02]} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.022, 0.07, 6, 12]} /></mesh>
-    {/* quilting seams */}
-    {[-0.04, 0, 0.04].map((z) => (
-      <mesh key={z} material={gloveQuilt} position={[s * 0.02, 0.078, z]}><boxGeometry args={[0.07, 0.003, 0.004]} /></mesh>
-    ))}
-    {/* long cuff sloping up toward the cook's wrist, with a dark knitted band at the end */}
-    <group position={[s * 0.05, 0.06, 0.12]} rotation={[-0.55, 0, 0]}>
-      <mesh material={gloveFabric} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.046, 0.05, 0.16, 16]} /></mesh>
-      <mesh material={gloveCuff} position={[0, 0, 0.09]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.052, 0.052, 0.035, 16]} /></mesh>
+  <group position={[s * (0.04 + away * 0.25), 0.03 + away * 0.22, away * 0.5]} rotation={[-0.4, s * -0.12, 0]}>
+    {/* long rounded mitten, a little flat like a padded pillow */}
+    <group position={[0, 0.03, 0.1]} scale={[1, 0.55, 1]}>
+      <mesh material={gloveFabric} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.05, 0.3, 8, 18]} /></mesh>
+      {/* bound edge around the open cuff */}
+      <mesh material={gloveBinding} position={[0, 0, 0.3]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.052, 0.052, 0.014, 18]} /></mesh>
     </group>
+    {/* separate thumb on the inner side, wrapping the handle */}
+    <mesh material={gloveFabric} position={[-s * 0.055, 0.012, 0.0]} rotation={[Math.PI / 2 - 0.35, 0, s * 0.35]} scale={[1, 1, 0.7]}><capsuleGeometry args={[0.027, 0.06, 6, 12]} /></mesh>
+    {/* hanging loop at the cuff */}
+    <mesh material={gloveBinding} position={[s * 0.05, 0.03, 0.4]} rotation={[0, 0, s * 0.3]}><torusGeometry args={[0.014, 0.004, 6, 12]} /></mesh>
   </group>
 );
 
