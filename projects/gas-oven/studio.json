@@ -10,7 +10,7 @@
     "languages": [
       "en"
     ],
-    "burnIn": false,
+    "burnIn": true,
     "active": "en"
   },
   "scripts": {
