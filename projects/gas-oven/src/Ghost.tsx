@@ -10,7 +10,7 @@ const OVEN_PARTS = new Set([
   "oven-body", "oven-cavity", "burner-baffle", "oven-burner", "burner-flame", "igniter", "gas-pipe", "gas-valve",
   "gas-regulator", "thermocouple", "thermostat-sensor", "flue-vent", "door-seal", "oven-rack-lower", "oven-rack-upper",
   "oven-light", "oven-door", "door-glass", "door-handle", "storage-drawer", "control-panel", "control-knobs",
-  "thermostat-gauge", "cooktop", "stove-burners", "stove-grates",
+  "thermostat-gauge", "cooktop", "stove-burners", "stove-grates", "glass-lid",
 ]);
 
 // Kitchen parts that normally stay opaque but fade while they hide the part being explained.

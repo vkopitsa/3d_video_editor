@@ -111,7 +111,7 @@
     },
     {
       "id": "thermostat-gauge",
-      "label": "Thermostat gauge",
+      "label": "Digital display",
       "group": "Controls"
     },
     {
@@ -127,6 +127,11 @@
     {
       "id": "stove-grates",
       "label": "Stovetop grates",
+      "group": "Cooktop"
+    },
+    {
+      "id": "glass-lid",
+      "label": "Glass lid",
       "group": "Cooktop"
     },
     {
@@ -146,7 +151,7 @@
     },
     {
       "id": "igniter",
-      "label": "Igniter",
+      "label": "Electronic igniter",
       "group": "Gas system"
     },
     {
@@ -326,12 +331,12 @@
     },
     {
       "id": "thermocouple",
-      "label": "Thermocouple safety",
+      "label": "Flame-failure thermocouple",
       "group": "Gas system"
     },
     {
       "id": "thermostat-sensor",
-      "label": "Thermostat sensor",
+      "label": "Temperature probe",
       "group": "Controls"
     },
     {

@@ -12,27 +12,27 @@ Stay to the end: we cook the whole dinner, and learn why gas keeps the turkey so
 
 4
 00:00:31,050 --> 00:00:35,950
-Oven body. A double-wall steel shell with insulation packed around the cavity. Keeps the heat inside, saves gas and keeps the outside safe to touch.
+Oven body. A stainless-steel shell with a black glass front and thick insulation around the cavity. Keeps the heat inside, saves gas and keeps the sides safe to touch.
 
 5
 00:00:36,050 --> 00:00:40,950
-Oven door. Hinges at the bottom and drops flat to form a shelf. Seals the cavity while baking and gives you a place to rest hot trays.
+Oven door. A black glass door that hinges at the bottom and drops flat to form a shelf. Seals the cavity while baking and gives you a place to rest hot trays.
 
 6
 00:00:41,050 --> 00:00:45,950
-Door window. Double-pane tempered glass that can take the heat. Lets you check the food without opening the door and losing heat.
+Door window. Three panes of tempered glass with air gaps between them. You see the food, while the outer pane stays warm, not burning hot.
 
 7
 00:00:46,050 --> 00:00:50,950
-Door handle. A bar mounted away from the hot steel so it stays cool. Lets you open the door safely.
+Door handle. A stainless bar on standoffs, away from the hot glass. Lets you open the door safely without touching the hot front.
 
 8
 00:00:51,050 --> 00:00:55,950
-Control knobs. Each knob turns a gas valve: a bigger turn lets more gas through and the flame grows. You choose the heat, and the same knob shuts the gas off.
+Control knobs. Push and turn: the knob opens the gas valve and fires the electric spark. Hold it in a few seconds. Holding lets the flame-failure sensor heat up. Release too early and the gas shuts off again.
 
 9
 00:00:56,050 --> 00:01:00,950
-Thermostat gauge. A sensor in the cavity moves the needle as the temperature rises. Shows when the oven is preheated and whether it holds the set heat.
+Digital display. An electronic board shows the clock, then the real oven temperature, with touch keys for the timer. You see exactly when preheating is done, and the timer can switch the oven off for you.
 
 10
 00:01:02,050 --> 00:01:06,950
@@ -52,7 +52,7 @@ Oven burner tube. A hollow steel tube with rows of small ports. Gas mixes with a
 
 14
 00:01:22,050 --> 00:01:26,950
-Igniter. An electric element glows hot (or makes a spark) when the knob is turned. Lights the gas safely, so no pilot flame burns all day and wastes gas.
+Electronic igniter. A ceramic spark electrode clicks (or a hot-surface element glows) when you turn the knob. Lights the gas within a second, so no pilot flame burns all day and unburned gas can't build up.
 
 15
 00:01:27,050 --> 00:01:31,950
@@ -64,7 +64,7 @@ Baffle plate. A slotted steel plate above the burner. Hot air rises through the 
 
 17
 00:01:37,050 --> 00:01:41,950
-Thermocouple safety. A metal tip sits in the flame and makes a tiny voltage that holds the safety valve open. If the flame goes out the voltage drops, the valve closes and no raw gas leaks.
+Flame-failure safety. A metal tip sits in the flame and makes a tiny voltage that holds the safety valve open. Every burner has one. If the flame blows out, the voltage drops and the valve shuts the gas within seconds.
 
 18
 00:01:42,050 --> 00:01:46,950
@@ -80,7 +80,7 @@ Upper rack. A second rack closer to the top, where the hot air collects. Pies an
 
 21
 00:01:57,050 --> 00:02:01,950
-Thermostat sensor. A sealed bulb of liquid expands with heat and pushes a diaphragm in the gas valve through a thin tube. It is the oven's brain: it throttles the gas to hold the set temperature, with no electronics.
+Temperature probe. An electronic probe reports the cavity temperature to the control board, which opens and throttles the gas valve. Holds the set heat within a few degrees and cuts the gas if the oven overheats.
 
 22
 00:02:02,050 --> 00:02:06,950
@@ -120,15 +120,15 @@ Close the door, and let the gas do the work.
 
 31
 00:02:45,050 --> 00:02:49,950
-Cooktop. A sealed black surface on top of the oven that carries the burners and grates. Gives you a second heat source for pots while the oven roasts.
+Cooktop. A stainless top with four sealed burners and a glass lid that folds down when not in use. Never close the lid on hot burners: the glass can crack. Many lids cut the gas when closed.
 
 32
 00:02:50,050 --> 00:02:54,950
-Stovetop burners. Each burner cap spreads gas through small ports into a ring of blue flames. Fast, visible heat that you can change instantly for boiling or simmering.
+Stovetop burners. Four sizes, from a small simmer burner to a triple-crown wok burner. Each has a spark electrode and a safety pin. Fast, visible heat, and the gas stops by itself if a pot boils over and kills the flame.
 
 33
 00:02:55,050 --> 00:02:59,950
-Stovetop grates. A cast-iron grid above each burner. Holds pots at the right height above the flame.
+Stovetop grates. Two heavy cast-iron grates, each covering two burners. Hold pots steady at the right height above the flame.
 
 34
 00:03:00,050 --> 00:03:04,950
@@ -156,7 +156,7 @@ Counter beside the oven. A heat-resistant worktop next to the cooktop. A landing
 
 40
 00:03:34,050 --> 00:03:38,950
-Control panel. A panel that holds the knobs and gauge, away from the heat of the cavity. Keeps the controls cool and in easy reach.
+Control panel. Six knobs, a display and two lights: red means the burner is heating, yellow means the oven is on. The electronics sit behind cool steel. Child lock and auto shut-off add safety old ovens lack.
 
 41
 00:03:39,050 --> 00:03:51,950

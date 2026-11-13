@@ -3,13 +3,55 @@ import * as THREE from "three";
 import { Part } from "@studio/contract";
 import { IGNITE, COUNTER_Y, FLOOR_Y, RACK_HIGH_Y, RACK_LOW_Y, doorAmount, keyed, mat, ovenFlame, stoveFlame, temperature } from "./anim";
 
-const steel = mat("#b9bdc2", 0.35, 0.55);
+const steel = mat("#c7cbcf", 0.32, 0.55); // brushed stainless
+const steelBright = mat("#e3e6e9", 0.18, 0.6);
+const steelDark = mat("#9a9fa5", 0.35, 0.55);
+const knobSteel = mat("#cfd3d7", 0.26, 0.6);
+const alu = mat("#8e9297", 0.45, 0.5);
+const enamelCap = mat("#141414", 0.3, 0.2);
+const castIron = mat("#1b1b1c", 0.75, 0.3);
+const ceramic = mat("#f2f0ea", 0.4);
+const copper = mat("#b9733f", 0.35, 0.7);
+const printGrey = mat("#5b5f66", 0.5);
+const blackGlass = new THREE.MeshStandardMaterial({ color: "#08090b", roughness: 0.08, metalness: 0.4 });
+const segOn = mat("#e8f6ff", 0.4, 0, "#9fdcff", 2.2);
+const redOn = mat("#ff3b2b", 0.4, 0, "#ff2a1a", 3);
+const redOff = mat("#4a1a16", 0.4);
+const yellowOn = mat("#ffd23a", 0.4, 0, "#ffc400", 3);
+const yellowOff = mat("#4a4016", 0.4);
 const darkSteel = mat("#4a4d52", 0.45, 0.5);
 const black = mat("#17181a", 0.5, 0.2);
 const enamel = mat("#2b2623", 0.6, 0.1);
 const wire = mat("#9a9da1", 0.4, 0.7);
 const brass = mat("#b58a3c", 0.4, 0.8);
-const glassMat = new THREE.MeshStandardMaterial({ color: "#2a2d31", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false });
+const glassMat = new THREE.MeshStandardMaterial({ color: "#121417", roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.42, depthWrite: false });
+const glassInner = new THREE.MeshStandardMaterial({ color: "#2a2d31", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.15, depthWrite: false });
+const lidGlass = new THREE.MeshStandardMaterial({ color: "#e9edf0", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
+
+/** Hob burners: x, z, head radius. 0 back-left, 1 back-right (gravy pot), 2 front-left (wok), 3 front-right (small). */
+const BURNERS: [number, number, number][] = [[-0.19, -0.15, 0.05], [0.19, -0.15, 0.05], [-0.19, 0.17, 0.068], [0.19, 0.17, 0.038]];
+/** Control knobs left to right; `burner` is the hob burner a knob runs (the others are oven function and thermostat). */
+const KNOBS: { x: number; burner?: number }[] = [{ x: -0.32, burner: 2 }, { x: -0.225, burner: 0 }, { x: -0.13 }, { x: 0.13 }, { x: 0.225, burner: 1 }, { x: 0.32, burner: 3 }];
+
+/** Seven-segment digits for the electronic display. */
+const SEG: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", C: "afed", " ": "" };
+const SW = 0.011, SH = 0.022, ST = 0.0024;
+const SEG_BOX: Record<string, [number, number, number, number]> = {
+  a: [0, SH / 2, SW, ST], d: [0, -SH / 2, SW, ST], g: [0, 0, SW, ST],
+  b: [SW / 2, SH / 4, ST, SH / 2], c: [SW / 2, -SH / 4, ST, SH / 2], f: [-SW / 2, SH / 4, ST, SH / 2], e: [-SW / 2, -SH / 4, ST, SH / 2],
+};
+const Digits: React.FC<{ text: string; x0: number }> = ({ text, x0 }) => (
+  <>
+    {text.split("").map((ch, i) => (
+      <group key={i} position={[x0 + i * 0.017, 0, 0]}>
+        {(SEG[ch] ?? "").split("").map((s) => {
+          const [x, y, w, h] = SEG_BOX[s];
+          return <mesh key={s} material={segOn} position={[x, y, 0]}><boxGeometry args={[w, h, 0.001]} /></mesh>;
+        })}
+      </group>
+    ))}
+  </>
+);
 const flameBlue = mat("#4aa8ff", 0.5, 0, "#2d8cff", 2.2);
 const flameCore = mat("#d8f0ff", 0.5, 0, "#bfe4ff", 2.5);
 const flameTip = mat("#ffb347", 0.5, 0, "#ff8a1f", 1.6);
@@ -48,8 +90,15 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
   const stove = stoveFlame(frame);
   const knobTurn = keyed(frame, [[0, 0], [IGNITE - 40, 0], [IGNITE - 10, 2.2], [4300, 2.2], [4340, 1.7], [7500, 1.7], [7560, 0]]);
   const stoveKnob = keyed(frame, [[0, 0], [2380, 0], [2420, 1.8], [2740, 1.8], [2780, 0], [4000, 0], [4040, 1.2], [7300, 1.2], [7340, 0]]);
-  const needle = -2.3 + temp * 2.5;
   const lampOn = door > 0.05;
+  // electronic panel state, all derived from the frame
+  const ovenOn = knobTurn > 0.3;
+  const heating = flame > 0.3;
+  const showTemp = frame >= IGNITE - 40;
+  const tempText = String(Math.round(20 + temp * 170)).padStart(3, " ");
+  const minutes = 10 * 60 + 30 + Math.floor(frame / 1800);
+  const clockText = String(Math.floor(minutes / 60)).padStart(2, "0") + String(minutes % 60).padStart(2, "0");
+  const colon = Math.floor(frame / 15) % 2 === 0;
 
   return (
     <group>
@@ -145,95 +194,185 @@ export const Oven: React.FC<{ frame: number }> = ({ frame }) => {
       {lampOn && <pointLight position={[0, 0.08, -0.15]} color="#ffe2a8" intensity={0.9 * door} distance={1.6} />}
       {flame > 0.05 && <pointLight position={[0, -0.2, 0]} color="#ff8a3a" intensity={0.8 * flame} distance={1.2} />}
 
-      {/* ---- oven door (hinged at the bottom) ---- */}
+      {/* ---- black glass door (hinged at the bottom) ---- */}
       <group position={[0, -0.3, 0.352]} rotation={[doorAngle, 0, 0]}>
         <Part id="oven-door">
-          <mesh material={steel} position={[0, 0.04, 0]}><boxGeometry args={[0.76, 0.08, 0.04]} /></mesh>
-          <mesh material={steel} position={[0, 0.48, 0]}><boxGeometry args={[0.76, 0.12, 0.04]} /></mesh>
-          <mesh material={steel} position={[-0.34, 0.25, 0]}><boxGeometry args={[0.08, 0.34, 0.04]} /></mesh>
-          <mesh material={steel} position={[0.34, 0.25, 0]}><boxGeometry args={[0.08, 0.34, 0.04]} /></mesh>
+          {/* black glass outer pane: frame around the viewing window */}
+          <mesh material={blackGlass} position={[0, 0.04, 0]}><boxGeometry args={[0.76, 0.08, 0.04]} /></mesh>
+          <mesh material={blackGlass} position={[0, 0.465, 0]}><boxGeometry args={[0.76, 0.15, 0.04]} /></mesh>
+          <mesh material={blackGlass} position={[-0.34, 0.25, 0]}><boxGeometry args={[0.08, 0.34, 0.04]} /></mesh>
+          <mesh material={blackGlass} position={[0.34, 0.25, 0]}><boxGeometry args={[0.08, 0.34, 0.04]} /></mesh>
+          {/* stainless trim strip along the top edge */}
+          <mesh material={steel} position={[0, 0.535, 0]}><boxGeometry args={[0.76, 0.012, 0.042]} /></mesh>
+          {/* printed grey border around the window */}
+          <mesh material={printGrey} position={[0, 0.425, 0.0205]}><boxGeometry args={[0.62, 0.006, 0.002]} /></mesh>
+          <mesh material={printGrey} position={[0, 0.075, 0.0205]}><boxGeometry args={[0.62, 0.006, 0.002]} /></mesh>
+          <mesh material={printGrey} position={[-0.307, 0.25, 0.0205]}><boxGeometry args={[0.006, 0.35, 0.002]} /></mesh>
+          <mesh material={printGrey} position={[0.307, 0.25, 0.0205]}><boxGeometry args={[0.006, 0.35, 0.002]} /></mesh>
         </Part>
         <Part id="door-glass">
-          <mesh position={[0, 0.25, 0.022]} material={glassMat}>
-            <boxGeometry args={[0.6, 0.34, 0.006]} />
-          </mesh>
+          {/* tinted triple glazing: outer + inner pane */}
+          <mesh position={[0, 0.25, 0.018]} material={glassMat}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
+          <mesh position={[0, 0.25, -0.016]} material={glassInner}><boxGeometry args={[0.6, 0.34, 0.004]} /></mesh>
         </Part>
         <Part id="door-handle">
-          <mesh material={black} position={[0, 0.5, 0.075]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.014, 0.014, 0.66, 12]} /></mesh>
-          <mesh material={black} position={[-0.3, 0.5, 0.04]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.01, 0.01, 0.06, 8]} /></mesh>
-          <mesh material={black} position={[0.3, 0.5, 0.04]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.01, 0.01, 0.06, 8]} /></mesh>
+          <mesh material={steelBright} position={[0, 0.47, 0.072]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.013, 0.013, 0.68, 20]} /></mesh>
+          {[-0.32, 0.32].map((x) => (
+            <mesh key={x} material={steelBright} position={[x, 0.47, 0.042]}><boxGeometry args={[0.018, 0.026, 0.05]} /></mesh>
+          ))}
         </Part>
       </group>
 
-      {/* ---- storage drawer ---- */}
+      {/* ---- storage drawer: brushed stainless front over a black plinth ---- */}
       <Part id="storage-drawer">
-        <mesh material={darkSteel} position={[0, -0.395, 0.36]}><boxGeometry args={[0.76, 0.12, 0.02]} /></mesh>
-        <mesh material={black} position={[0, -0.37, 0.4]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.008, 0.008, 0.3, 8]} /></mesh>
+        <mesh material={steel} position={[0, -0.38, 0.358]}><boxGeometry args={[0.76, 0.1, 0.02]} /></mesh>
+        <mesh material={black} position={[0, -0.333, 0.36]}><boxGeometry args={[0.76, 0.008, 0.016]} /></mesh>
+        <mesh material={black} position={[0, -0.445, 0.33]}><boxGeometry args={[0.76, 0.03, 0.02]} /></mesh>
       </Part>
 
-      {/* ---- control panel with knobs and thermometer gauge ---- */}
+      {/* ---- electronic control panel: 6 knobs, digital display, indicator lights ---- */}
       <Part id="control-panel">
-        <mesh material={darkSteel} position={[0, 0.31, 0.352]}><boxGeometry args={[0.78, 0.2, 0.008]} /></mesh>
-      </Part>
-      <Part id="control-knobs">
-        {[-0.3, -0.18, 0.18, 0.3].map((x, k) => (
-          <group key={k} position={[x, 0.31, 0.37]} rotation={[Math.PI / 2, 0, 0]}>
-            <group rotation={[0, k === 2 ? stoveKnob : k === 3 ? knobTurn : 0, 0]}>
-              <mesh material={black}><cylinderGeometry args={[0.035, 0.038, 0.035, 20]} /></mesh>
-              <mesh material={mat("#e8e8e8", 0.4)} position={[0, 0.019, 0.02]}><boxGeometry args={[0.006, 0.004, 0.026]} /></mesh>
-            </group>
+        <mesh material={steel} position={[0, 0.31, 0.352]}><boxGeometry args={[0.78, 0.17, 0.008]} /></mesh>
+        {/* knob symbols: burner maps (2x2 dots, the lit one is the burner this knob runs), oven function, thermostat */}
+        {KNOBS.map((kn, k) => (
+          <group key={k} position={[kn.x, 0.37, 0.357]}>
+            {kn.burner !== undefined
+              ? [0, 1, 2, 3].map((d) => (
+                  <mesh key={d} material={d === kn.burner ? black : printGrey} position={[(d % 2 === 0 ? -1 : 1) * 0.005, (d < 2 ? 1 : -1) * 0.004, 0]}>
+                    <boxGeometry args={[0.005, 0.005, 0.001]} />
+                  </mesh>
+                ))
+              : <mesh material={black} rotation={[Math.PI / 2, 0, 0]}>{k === 2 ? <boxGeometry args={[0.01, 0.001, 0.01]} /> : <torusGeometry args={[0.005, 0.0012, 6, 16]} />}</mesh>}
           </group>
         ))}
+        {/* indicator lights: red = burner heating, yellow = oven switched on */}
+        <mesh material={heating ? redOn : redOff} position={[-0.065, 0.375, 0.358]}><sphereGeometry args={[0.005, 12, 12]} /></mesh>
+        <mesh material={ovenOn ? yellowOn : yellowOff} position={[0.065, 0.375, 0.358]}><sphereGeometry args={[0.005, 12, 12]} /></mesh>
+        {/* maker badge under the display (no brand text) */}
+        <mesh material={black} position={[0, 0.258, 0.357]}><boxGeometry args={[0.05, 0.007, 0.001]} /></mesh>
+      </Part>
+      <Part id="control-knobs">
+        {KNOBS.map((kn, k) => {
+          const turn = k === 4 ? stoveKnob : k === 3 ? knobTurn : k === 2 ? Math.min(knobTurn, 1) * 0.9 : 0;
+          return (
+            <group key={k} position={[kn.x, 0.31, 0.356]} rotation={[Math.PI / 2, 0, 0]}>
+              <mesh material={steelBright} position={[0, 0.003, 0]}><cylinderGeometry args={[0.031, 0.031, 0.006, 32]} /></mesh>
+              <group rotation={[0, turn, 0]}>
+                <mesh material={knobSteel} position={[0, 0.02, 0]}><cylinderGeometry args={[0.025, 0.027, 0.03, 32]} /></mesh>
+                <mesh material={steelBright} position={[0, 0.0355, 0]}><cylinderGeometry args={[0.022, 0.025, 0.002, 32]} /></mesh>
+                <mesh material={black} position={[0, 0.037, -0.011]}><boxGeometry args={[0.003, 0.002, 0.02]} /></mesh>
+              </group>
+            </group>
+          );
+        })}
       </Part>
       <Part id="thermostat-gauge">
-        <group position={[0, 0.31, 0.358]}>
-          <mesh material={mat("#f3efe4", 0.5)} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.065, 0.065, 0.006, 28]} /></mesh>
-          <mesh material={mat("#7a7a7a", 0.4, 0.6)} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.066, 0.006, 8, 28]} /></mesh>
-          {Array.from({ length: 9 }, (_, k) => {
-            const a = -2.3 + (k / 8) * 2.5;
-            return (
-              <mesh key={k} material={black} position={[Math.sin(a + 0.35) * 0.052 * -1, Math.cos(a + 0.35) * 0.052, 0.005]} rotation={[0, 0, -(a + 0.35)]}>
-                <boxGeometry args={[0.004, 0.012, 0.002]} />
-              </mesh>
-            );
-          })}
-          <group position={[0, 0, 0.008]} rotation={[0, 0, -(needle + 0.35)]}>
-            <mesh material={mat("#d12b1d", 0.4)} position={[0, 0.026, 0]}><boxGeometry args={[0.004, 0.056, 0.002]} /></mesh>
+        {/* digital display: clock before cooking, live oven temperature once the oven is on */}
+        <group position={[0, 0.315, 0.357]}>
+          <mesh material={blackGlass}><boxGeometry args={[0.13, 0.062, 0.003]} /></mesh>
+          <group position={[0, 0.006, 0.002]}>
+            {showTemp ? (
+              <>
+                <Digits text={tempText} x0={-0.04} />
+                <group position={[0.018, 0.009, 0]}>
+                  <mesh material={segOn}><torusGeometry args={[0.0028, 0.0009, 6, 12]} /></mesh>
+                </group>
+                <Digits text="C" x0={0.032} />
+              </>
+            ) : (
+              <>
+                <Digits text={clockText.slice(0, 2)} x0={-0.036} />
+                {colon && [0.005, -0.005].map((y) => <mesh key={y} material={segOn} position={[0, y, 0]}><boxGeometry args={[0.0028, 0.0028, 0.001]} /></mesh>)}
+                <Digits text={clockText.slice(2)} x0={0.012} />
+              </>
+            )}
           </group>
-          <mesh material={black} position={[0, 0, 0.01]}><sphereGeometry args={[0.007, 8, 8]} /></mesh>
+          {/* touch keys: < MENU > */}
+          {[-0.03, 0, 0.03].map((x, j) => (
+            <mesh key={x} material={printGrey} position={[x, -0.021, 0.002]}><boxGeometry args={[j === 1 ? 0.014 : 0.004, 0.003, 0.001]} /></mesh>
+          ))}
         </group>
       </Part>
 
-      {/* ---- cooktop: surface, grates, burners ---- */}
+      {/* ---- stainless cooktop with sealed burners and cast-iron grates ---- */}
       <Part id="cooktop">
-        <mesh material={black} position={[0, COUNTER_Y + 0.004, 0]}><boxGeometry args={[0.8, 0.012, 0.7]} /></mesh>
+        <mesh material={steel} position={[0, COUNTER_Y + 0.004, 0]}><boxGeometry args={[0.8, 0.012, 0.7]} /></mesh>
+        {/* raised rim at the back where the glass lid hinges */}
+        <mesh material={black} position={[0, COUNTER_Y + 0.016, -0.335]}><boxGeometry args={[0.8, 0.014, 0.03]} /></mesh>
       </Part>
       <Part id="stove-burners">
-        {[[-0.19, -0.15], [0.19, -0.15], [-0.19, 0.17], [0.19, 0.17]].map(([x, z], k) => (
-          <group key={k} position={[x, COUNTER_Y + 0.012, z]}>
-            <mesh material={darkSteel} position={[0, 0.006, 0]}><cylinderGeometry args={[0.06, 0.065, 0.012, 20]} /></mesh>
-            <mesh material={brass} position={[0, 0.016, 0]}><cylinderGeometry args={[0.03, 0.03, 0.01, 16]} /></mesh>
+        {BURNERS.map(([x, z, r], k) => (
+          <group key={k} position={[x, COUNTER_Y + 0.01, z]}>
+            {/* pressed spill well */}
+            <mesh material={steelDark} position={[0, 0.001, 0]}><cylinderGeometry args={[r * 1.55, r * 1.6, 0.002, 32]} /></mesh>
+            {/* aluminium burner head with gas ports */}
+            <mesh material={alu} position={[0, 0.008, 0]}><cylinderGeometry args={[r, r * 1.05, 0.012, 32]} /></mesh>
+            {Array.from({ length: 18 }, (_, j) => {
+              const a = (j / 18) * Math.PI * 2;
+              return <mesh key={j} material={black} position={[Math.cos(a) * r, 0.012, Math.sin(a) * r]} rotation={[0, -a, 0]}><boxGeometry args={[0.002, 0.003, 0.005]} /></mesh>;
+            })}
+            {/* black enamel cap; the big front-left burner is a triple crown (wok) */}
+            <mesh material={enamelCap} position={[0, 0.017, 0]}><cylinderGeometry args={[r * 0.9, r * 0.95, 0.006, 32]} /></mesh>
+            {k === 2 && <mesh material={alu} position={[0, 0.022, 0]}><cylinderGeometry args={[r * 0.5, r * 0.5, 0.006, 24]} /></mesh>}
+            {k === 2 && <mesh material={enamelCap} position={[0, 0.026, 0]}><cylinderGeometry args={[r * 0.3, r * 0.3, 0.004, 24]} /></mesh>}
+            {/* spark electrode (white ceramic) and flame-failure thermocouple pin, one of each per burner */}
+            <group position={[Math.cos(2.4) * (r + 0.012), 0, Math.sin(2.4) * (r + 0.012)]}>
+              <mesh material={ceramic} position={[0, 0.01, 0]}><cylinderGeometry args={[0.004, 0.005, 0.02, 10]} /></mesh>
+              <mesh material={wire} position={[0, 0.022, 0]}><cylinderGeometry args={[0.0012, 0.0012, 0.006, 6]} /></mesh>
+            </group>
+            <mesh material={copper} position={[Math.cos(0.9) * (r + 0.01), 0.012, Math.sin(0.9) * (r + 0.01)]}><cylinderGeometry args={[0.0025, 0.0025, 0.024, 8]} /></mesh>
             {k === 1 && Array.from({ length: 12 }, (_, j) => {
               const a = (j / 12) * Math.PI * 2;
-              return <Flame key={j} x={Math.cos(a) * 0.045} y={0.012} z={Math.sin(a) * 0.045} level={stove} i={j} frame={frame} scale={0.55} />;
+              return <Flame key={j} x={Math.cos(a) * 0.045} y={0.014} z={Math.sin(a) * 0.045} level={stove} i={j} frame={frame} scale={0.55} />;
             })}
           </group>
         ))}
       </Part>
       <Part id="stove-grates">
-        {[-0.19, 0.19].map((x) => (
-          <group key={x} position={[x, COUNTER_Y + 0.07, 0]}>
-            {[-0.15, 0.17].map((z) => (
-              <group key={z} position={[0, 0, z]}>
-                <mesh material={black}><boxGeometry args={[0.2, 0.01, 0.01]} /></mesh>
-                <mesh material={black}><boxGeometry args={[0.01, 0.01, 0.2]} /></mesh>
-                {[[-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09], [0.09, 0.09]].map(([dx, dz], j) => (
-                  <mesh key={j} material={black} position={[dx, -0.03, dz]}><boxGeometry args={[0.012, 0.06, 0.012]} /></mesh>
-                ))}
-              </group>
-            ))}
-          </group>
-        ))}
+        {[-1, 1].map((side) => {
+          const gx = side * 0.195;
+          const y = COUNTER_Y + 0.073;
+          return (
+            <group key={side}>
+              {/* outer frame and the middle bar */}
+              <mesh material={castIron} position={[gx, y, -0.32]}><boxGeometry args={[0.37, 0.014, 0.016]} /></mesh>
+              <mesh material={castIron} position={[gx, y, 0.33]}><boxGeometry args={[0.37, 0.014, 0.016]} /></mesh>
+              <mesh material={castIron} position={[gx, y, 0.01]}><boxGeometry args={[0.37, 0.014, 0.014]} /></mesh>
+              <mesh material={castIron} position={[gx - 0.177, y, 0.005]}><boxGeometry args={[0.016, 0.014, 0.666]} /></mesh>
+              <mesh material={castIron} position={[gx + 0.177, y, 0.005]}><boxGeometry args={[0.016, 0.014, 0.666]} /></mesh>
+              {/* rubber-tipped feet */}
+              {[[-0.177, -0.32], [0.177, -0.32], [-0.177, 0.33], [0.177, 0.33], [-0.177, 0.01], [0.177, 0.01]].map(([dx, dz], j) => (
+                <mesh key={j} material={castIron} position={[gx + dx, COUNTER_Y + 0.038, dz]}><boxGeometry args={[0.014, 0.058, 0.014]} /></mesh>
+              ))}
+              {/* fingers reaching towards each burner, leaving room for the flame */}
+              {BURNERS.filter(([bx]) => Math.sign(bx) === side).map(([bx, bz, r], j) => {
+                const g = r + 0.012;
+                const z0 = bz < 0 ? -0.32 : 0.01, z1 = bz < 0 ? 0.01 : 0.33;
+                const x0 = gx - 0.177, x1 = gx + 0.177;
+                const bars: [number, number, number, number][] = [
+                  [(x0 + bx - g) / 2, bz, bx - g - x0, 0.012],
+                  [(x1 + bx + g) / 2, bz, x1 - bx - g, 0.012],
+                  [bx, (z0 + bz - g) / 2, 0.012, bz - g - z0],
+                  [bx, (z1 + bz + g) / 2, 0.012, z1 - bz - g],
+                ];
+                return bars.map(([cx, cz, sx, sz], b) => (
+                  <mesh key={`${j}-${b}`} material={castIron} position={[cx, y - 0.001, cz]}><boxGeometry args={[sx, 0.012, sz]} /></mesh>
+                ));
+              })}
+            </group>
+          );
+        })}
+      </Part>
+
+      {/* ---- tinted glass lid, raised at the back ---- */}
+      <Part id="glass-lid">
+        <group position={[0, COUNTER_Y + 0.025, -0.345]} rotation={[-0.06, 0, 0]}>
+          <mesh material={lidGlass} position={[0, 0.21, 0]}><boxGeometry args={[0.77, 0.42, 0.006]} /></mesh>
+          <mesh material={black} position={[0, 0.422, 0]}><boxGeometry args={[0.77, 0.01, 0.01]} /></mesh>
+          {[-0.33, 0.33].map((x) => (
+            <mesh key={x} material={steelBright} position={[x, 0.02, 0.006]}><boxGeometry args={[0.02, 0.045, 0.008]} /></mesh>
+          ))}
+        </group>
       </Part>
     </group>
   );
