@@ -5,6 +5,14 @@ import { focusState } from "./focus";
 
 const GHOST = 0.07; // opacity of parts that are not being explained
 
+// Only the gas oven's own parts may turn transparent; decor and food always stay opaque.
+const OVEN_PARTS = new Set([
+  "oven-body", "oven-cavity", "burner-baffle", "oven-burner", "burner-flame", "igniter", "gas-pipe", "gas-valve",
+  "gas-regulator", "thermocouple", "thermostat-sensor", "flue-vent", "door-seal", "oven-rack-lower", "oven-rack-upper",
+  "oven-light", "oven-door", "door-glass", "door-handle", "storage-drawer", "control-panel", "control-knobs",
+  "thermostat-gauge", "cooktop", "stove-burners", "stove-grates",
+]);
+
 type Ghosted = THREE.Material & { userData: { ghostOf?: THREE.Material } };
 const clones = new WeakMap<THREE.Material, Ghosted>();
 
@@ -41,7 +49,7 @@ export const Ghost: React.FC<{ frame: number }> = ({ frame }) => {
       if (!cur || Array.isArray(cur)) return;
       const orig = (cur as Ghosted).userData?.ghostOf ?? cur;
       const part = partOf(m);
-      const level = part === undefined ? 1 : 1 - k * (1 - GHOST) * (1 - Math.min(1, w[part] ?? 0));
+      const level = part === undefined || !OVEN_PARTS.has(part) ? 1 : 1 - k * (1 - GHOST) * (1 - Math.min(1, w[part] ?? 0));
       m.castShadow = level > 0.9;
       m.receiveShadow = true;
       if (level >= 0.999) {
