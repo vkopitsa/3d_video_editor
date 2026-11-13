@@ -13,6 +13,18 @@ const OVEN_PARTS = new Set([
   "thermostat-gauge", "cooktop", "stove-burners", "stove-grates",
 ]);
 
+// Kitchen parts that normally stay opaque but fade while they hide the part being explained.
+const OCCLUDES: Record<string, string[]> = {
+  "gas-valve": ["counter-right", "counter-left", "cabinet-doors"],
+  "gas-pipe": ["counter-right", "counter-left", "cabinet-doors"],
+  "gas-regulator": ["counter-right", "counter-left", "cabinet-doors"],
+  "flue-vent": ["range-hood", "upper-cabinets"],
+  "cooktop": ["range-hood"],
+  "stove-burners": ["range-hood"],
+  "stove-grates": ["range-hood"],
+  "gravy-pot": ["range-hood"],
+};
+
 type Ghosted = THREE.Material & { userData: { ghostOf?: THREE.Material } };
 const clones = new WeakMap<THREE.Material, Ghosted>();
 
@@ -42,6 +54,12 @@ export const Ghost: React.FC<{ frame: number }> = ({ frame }) => {
   const { scene, invalidate } = useThree();
   React.useLayoutEffect(() => {
     const { k, w } = focusState(frame);
+    // strength (0..1) at which each blocking part must fade, from the callout being explained
+    const block: Record<string, number> = {};
+    for (const [focus, list] of Object.entries(OCCLUDES)) {
+      const r = w[focus] ?? 0;
+      if (r > 0) for (const p of list) block[p] = Math.max(block[p] ?? 0, r);
+    }
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -49,7 +67,8 @@ export const Ghost: React.FC<{ frame: number }> = ({ frame }) => {
       if (!cur || Array.isArray(cur)) return;
       const orig = (cur as Ghosted).userData?.ghostOf ?? cur;
       const part = partOf(m);
-      const level = part === undefined || !OVEN_PARTS.has(part) ? 1 : 1 - k * (1 - GHOST) * (1 - Math.min(1, w[part] ?? 0));
+      const fade = part !== undefined && OVEN_PARTS.has(part) ? k : part !== undefined ? block[part] ?? 0 : 0;
+      const level = fade <= 0 ? 1 : 1 - fade * (1 - GHOST) * (1 - Math.min(1, w[part ?? ""] ?? 0));
       m.castShadow = level > 0.9;
       m.receiveShadow = true;
       if (level >= 0.999) {
