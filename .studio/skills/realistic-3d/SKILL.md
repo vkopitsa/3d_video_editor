@@ -18,17 +18,17 @@ description: Make 3D objects and scenes look realistic, or match an attached scr
 - Enough segments on curves (cylinders 32+, tori 48+) so silhouettes are smooth.
 
 ## Materials
-- Use the factories in `src/look/materials.ts`; add a new factory there instead of an ad-hoc material. Shared materials mount with `dispose={null}`.
+- Reuse the project's material factories if it has them (see the project's look skill, e.g. `escalator-look`); otherwise create each material once at module level or with `useMemo` and dispose clones you create. Never make ad-hoc materials inside render.
 - PBR values: metals `metalness 1`, roughness 0.2-0.5; painted metal `metalness 0`, roughness 0.4-0.7; rubber roughness 0.8-0.95; plastic 0.3-0.6. Pure black or white albedo looks fake: stay in 0.03-0.9.
-- Break uniformity: seeded procedural roughness/normal maps from `src/look/textures.ts`, subtle colour variation, wear on edges, dirt in corners. Never unseeded `Math.random()`.
+- Break uniformity: seeded procedural roughness/normal maps, subtle colour variation, wear on edges, dirt in corners. Never unseeded `Math.random()`.
 - Match the reference colours by eye, then check them under the scene lighting (they shift).
 
 ## Light and render
-- Realism comes mostly from light: environment map (`look/Environment.tsx`), one key light with soft shadows, contact shadows / AO (N8AO in `look/Post.tsx`).
-- Check that shadows reach the new geometry (`castShadow` / `receiveShadow`, `look/ShadowFlags.tsx`).
+- Realism comes mostly from light: environment map, one key light with soft shadows, contact shadows / AO.
+- Check that shadows reach the new geometry (`castShadow` / `receiveShadow`).
 - Do not raise exposure to hide flat materials; fix the material.
 
 ## Rules
-- Every frame is a pure function of the frame number. Do not touch `timeline.ts` timings or part ids.
-- GPU resources are created once and released on unmount.
+- Every frame is a pure function of the frame number. Do not touch timeline timings or part ids.
+- GPU resources (environment maps, render targets, composer passes) are created once and released on unmount.
 - Verify with one `view_frame` at a frame where the part is visible (draft), compare against the reference image, fix the biggest remaining difference, then stop. Say what still differs.
