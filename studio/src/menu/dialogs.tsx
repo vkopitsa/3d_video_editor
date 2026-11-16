@@ -14,6 +14,10 @@ export const Dialog: React.FC<{ title: string; onClose(): void; locked?: boolean
     return () => window.removeEventListener('keydown', onKey);
   }, [locked, onClose]);
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, []);
+  useEffect(() => {
     const first = box.current?.querySelector<HTMLElement>('input, button.on, button');
     first?.focus();
   }, []);

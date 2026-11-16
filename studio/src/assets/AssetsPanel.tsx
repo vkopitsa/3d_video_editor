@@ -51,9 +51,10 @@ const Row: React.FC<{
         <button type="button" className="asset-more" aria-label={`Actions for ${baseName(a.path)}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(e) => { e.stopPropagation(); onMenu(); }}>⋯</button>
         {menuOpen && (
           <ul className="menu-list asset-menu-list" role="menu">
-            <li role="menuitem" className="menu-item" onClick={onUse}>Ask Claude to use it</li>
-            <li role="menuitem" className="menu-item" onClick={onRename}>Rename…</li>
-            <li role="menuitem" className="menu-item" onClick={onDelete}>Delete…</li>
+            {([['Ask Claude to use it', onUse], ['Rename…', onRename], ['Delete…', onDelete]] as const).map(([label, fn]) => (
+              <li key={label} role="menuitem" tabIndex={0} className="menu-item" onClick={fn}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }}>{label}</li>
+            ))}
           </ul>
         )}
       </div>

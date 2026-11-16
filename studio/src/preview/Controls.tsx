@@ -37,10 +37,10 @@ export const Controls: React.FC<{ stageRef: React.RefObject<HTMLDivElement> }> =
       />
       <div className="seg">
         {RATES.map((r) => (
-          <button key={r} className={p.rate === r ? 'on' : ''} onClick={() => p.setRate(r)}>{r}x</button>
+          <button key={r} className={p.rate === r ? 'on' : ''} aria-pressed={p.rate === r} onClick={() => p.setRate(r)}>{r}x</button>
         ))}
       </div>
-      <button className={p.loop ? 'on' : ''} onClick={() => p.setLoop(!p.loop)}>Loop</button>
+      <button className={p.loop ? 'on' : ''} aria-pressed={p.loop} onClick={() => p.setLoop(!p.loop)}>Loop</button>
       <button onClick={() => stageRef.current?.requestFullscreen?.()}>Fullscreen</button>
     </div>
   );

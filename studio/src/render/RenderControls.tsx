@@ -19,7 +19,7 @@ export const RenderControls: React.FC = () => {
         {r.running === 'still' && <span className="render-pct">Rendering still…</span>}
         {r.running === 'render' && (
           <>
-            <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="progress" role="progressbar" aria-label="Render progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
               <div className="progress-fill" style={{ width: `${pct}%` }} />
             </div>
             <span className="render-pct">{pct}% {etaText(r.done, r.total, r.startedAt)}</span>

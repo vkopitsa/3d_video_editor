@@ -178,6 +178,7 @@ export const ChatPanel: React.FC = () => {
         )}
         {pending.length > 0 && <AttachmentCards items={pending} onRemove={removePending} />}
         <textarea
+          aria-label="Message to Claude"
           value={text}
           placeholder={connected ? 'Describe the change…' : authFailed ? AUTH_MESSAGE : 'Connecting…'}
           disabled={!connected}

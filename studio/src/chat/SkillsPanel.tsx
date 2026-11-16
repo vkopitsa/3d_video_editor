@@ -86,12 +86,12 @@ export const SkillsPanel: React.FC = () => {
                 {' '}<span className="muted">{s.description}</span>
               </label>
               {confirm === key(s)
-                ? <span><button onClick={() => { setConfirm(null); void act(() => call(skillUrl(s, 'delete'))); }}>Delete?</button><button onClick={() => setConfirm(null)}>Keep</button></span>
+                ? <span><button className="danger" onClick={() => { setConfirm(null); void act(() => call(skillUrl(s, 'delete'))); }}>Delete?</button><button onClick={() => setConfirm(null)}>Keep</button></span>
                 : <button aria-label={`Delete ${s.scope === 'global' ? 'global ' : ''}${s.name}`} onClick={() => setConfirm(key(s))}>×</button>}
             </div>
           ))}
-          <input value={name} placeholder="skill-name" onChange={(e) => setName(e.target.value)} />
-          <textarea value={content} placeholder="SKILL.md content (optional frontmatter: name, description)" onChange={(e) => setContent(e.target.value)} />
+          <input aria-label="Skill name" value={name} placeholder="skill-name" onChange={(e) => setName(e.target.value)} />
+          <textarea aria-label="SKILL.md content" value={content} placeholder="SKILL.md content (optional frontmatter: name, description)" onChange={(e) => setContent(e.target.value)} />
           <div className="row">
             <input ref={fileRef} type="file" accept=".md,text/markdown" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void loadFile(f); }} />
             <label title="Global skills live in the repo-root .studio/skills and apply to every project."><input type="checkbox" checked={global} onChange={(e) => setGlobal(e.target.checked)} /> Global</label>
