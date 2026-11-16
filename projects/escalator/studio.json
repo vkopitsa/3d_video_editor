@@ -25,55 +25,81 @@
       "label": "Hook / truss",
       "start": 0,
       "end": 40,
-      "role": "hook"
+      "role": "hook",
+      "energy": "peak",
+      "purpose": "How does every step stay level while the whole staircase moves? Promise: one step rides a loop you never see."
     },
     {
       "id": "step",
       "label": "Part 1: the step",
       "start": 40,
-      "end": 68
+      "end": 68,
+      "role": "setup",
+      "energy": "valley",
+      "purpose": "Meet suspect number one. The ribs and the two wheel pairs are planted here and pay off later."
     },
     {
       "id": "chain",
       "label": "Chains",
       "start": 68,
-      "end": 92.5
+      "end": 92.5,
+      "role": "progress",
+      "energy": "valley",
+      "purpose": "The chains pull the steps, but a chain cannot hold a step level, so the mystery deepens."
     },
     {
       "id": "tracks",
       "label": "Tracks: the trick",
       "start": 92.5,
-      "end": 125
+      "end": 125,
+      "role": "payoff",
+      "energy": "peak",
+      "purpose": "The trick revealed: two tracks at different heights keep every step level. Answers the opening question."
     },
     {
       "id": "drive",
       "label": "Part 2: drive",
       "start": 125,
-      "end": 160
+      "end": 160,
+      "role": "setup",
+      "energy": "peak",
+      "purpose": "New question: what turns the chains? A small fast motor becomes a slow, strong pull."
     },
     {
       "id": "tension",
       "label": "Tension station",
       "start": 160,
-      "end": 178
+      "end": 178,
+      "role": "progress",
+      "energy": "valley",
+      "purpose": "The bottom of the loop: sliding sprockets and springs keep the chains tight."
     },
     {
       "id": "safety",
       "label": "Part 3: handrail, comb, stop, brushes",
       "start": 178,
-      "end": 232
+      "end": 232,
+      "role": "progress",
+      "energy": "valley",
+      "purpose": "What you touch and what protects you. The ribs from part one return: the comb teeth slot into them."
     },
     {
       "id": "follow",
       "label": "Finale: follow a step",
       "start": 232,
-      "end": 250
+      "end": 250,
+      "role": "payoff",
+      "energy": "peak",
+      "purpose": "The promised payoff: ride one step around its full hidden loop, upside down and back."
     },
     {
       "id": "others",
       "label": "Cousins: other types",
       "start": 250,
-      "end": 300
+      "end": 300,
+      "role": "payoff",
+      "energy": "valley",
+      "purpose": "The same principle runs the cousins, moving walkways and spiral escalators. Next time, look down."
     }
   ],
   "parts": [
