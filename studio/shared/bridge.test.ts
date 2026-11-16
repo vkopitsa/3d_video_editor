@@ -12,7 +12,13 @@ describe('parseFromPreview (untrusted: the preview runs agent-written code)', ()
       .toEqual({ type: 'pick', event: { partId: 'step', instance: 3, point: [1, 2, 3], frame: 9 } });
     expect(parseFromPreview(m({ type: 'hover', event: { partId: 'truss-far' }, x: 10, y: 20 }), lim))
       .toEqual({ type: 'hover', event: { partId: 'truss-far' }, x: 10, y: 20 });
-    expect(parseFromPreview(m({ type: 'hover', event: null }), lim)).toEqual({ type: 'hover', event: null, x: 0, y: 0 });
+    expect(parseFromPreview(m({ type: 'hover', event: null }), lim)).toEqual({ type: 'hover', event: null, x: 0, y: 0 });    const key = { key: ' ', ctrlKey: false, altKey: false, shiftKey: true, metaKey: false };
+    expect(parseFromPreview(m({ type: 'key', ...key }), lim)).toEqual({ type: 'key', ...key });
+  });
+  it('rejects malformed key messages', () => {
+    expect(parseFromPreview(m({ type: 'key', key: 'x'.repeat(21), ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }), lim)).toBeNull();
+    expect(parseFromPreview(m({ type: 'key', key: 'k', ctrlKey: 'yes', altKey: false, shiftKey: false, metaKey: false }), lim)).toBeNull();
+    expect(parseFromPreview(m({ type: 'key', key: '', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }), lim)).toBeNull();
   });
   it.each([
     null, 'x', 5, {}, { type: 'ready' }, { ns: 'other', type: 'ready' },
@@ -38,6 +44,7 @@ describe('parseToPreview', () => {
     expect(parseToPreview(m({ type: 'seek', frame: 7 }))).toEqual({ type: 'seek', frame: 7 });
     expect(parseToPreview(m({ type: 'play' }))).toEqual({ type: 'play' });
     expect(parseToPreview(m({ type: 'quality', quality: 'final' }))).toEqual({ type: 'quality', quality: 'final' });
+    expect(parseToPreview(m({ type: 'files-changed' }))).toEqual({ type: 'files-changed' });
     expect(parseToPreview(m({ type: 'rate', rate: 3 }))).toBeNull();
     expect(parseToPreview(m({ type: 'seek', frame: -1 }))).toBeNull();
     expect(parseToPreview(m({ type: 'init', frame: 1, rate: 1, loop: false, editor: true, quality: 'ultra' }))).toBeNull();

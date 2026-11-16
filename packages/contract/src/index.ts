@@ -7,5 +7,5 @@ export * from './format';
 export * from './camera';
 export * from './keyframes';
 export * from './captions';
-export { Captions } from './CaptionsOverlay';
+export { Captions, CAPTIONS_CHANGED_EVENT } from './CaptionsOverlay';
 export * from './voiceTrack';

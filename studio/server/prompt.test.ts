@@ -25,10 +25,12 @@ describe('buildPrompt', () => {
   });
   it('puts rules, skills and project instructions in the system append', () => {
     const out = buildSystemAppend('Skills (follow when relevant):\n\nS', 'be nice');
-    for (const w of ['Rules:', 'deterministic', 'scene timings', 'part ids stable', 'inside the project', 'public/captions/<lang>.srt']) expect(out).toContain(w);
+    for (const w of ['Rules:', 'deterministic', 'scene timings', 'part ids stable', 'inside the project', 'public/captions/<lang>.srt', 'mcp__studio__get_context']) expect(out).toContain(w);
     expect(out).toContain('Skills (follow when relevant):');
     expect(out.endsWith('# Project instructions (CLAUDE.md)\nbe nice')).toBe(true);
     expect(buildSystemAppend('', '')).not.toContain('Project instructions');
+    expect(buildSystemAppend('', '')).not.toContain('view_frame');
+    expect(buildSystemAppend('', '', true)).toContain('view_frame');
   });
   it('handles missing source and instance', () => {
     const out = buildPrompt('x', [{ kind: 'part', partId: 'a', label: 'A', frame: 30, time: 1, sceneId: 'nope' }], manifest, { a: null });

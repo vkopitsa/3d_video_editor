@@ -246,8 +246,11 @@ function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
 /**
  * `trustedMcp`: names of enabled MCP servers the user marked trusted. Their `mcp__<name>__*` tools auto-allow; every
  * other MCP tool asks (server names never contain `__`, so the prefix is unambiguous).
+ * The built-in `mcp__studio__get_context` and `mcp__studio__load_skill` (exact names) are allowed: they only read
+ * project data files and enabled skill files. Every other built-in Studio tool (e.g. `view_frame`, which uses the GPU) asks.
  */
 export function decideTool(tool: string, input: Record<string, unknown>, projectDir: string, trustedMcp: readonly string[] = []): Decision {
+  if (tool === 'mcp__studio__get_context' || tool === 'mcp__studio__load_skill') return 'allow';
   if (tool.startsWith('mcp__')) return trustedMcp.some((n) => tool.startsWith(`mcp__${n}__`)) ? 'allow' : 'ask';
   if (tool === 'Bash') {
     const cmd = typeof input.command === 'string' ? input.command.trim() : '';

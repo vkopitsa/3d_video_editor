@@ -18,6 +18,8 @@ import { isModelId } from '../shared/models';
 import { enabledSkillsText } from './skills';
 import { loadServers, toSdkConfig, trustedNames } from './mcp';
 import { bearerTokens } from './mcpOAuth';
+import { contextLabel } from './agentContext';
+import { studioToolServer, STUDIO_SERVER, VIEW_FRAME_TOOL, GET_CONTEXT_TOOL, type ViewFrame } from './agentTools';
 import { approvalDetail, type ApprovalDetail } from './approvalDetail';
 
 const run = promisify(execFile);
@@ -59,6 +61,8 @@ export type SessionOptions = {
   send: (m: ServerMsg) => void;
   /** Returns a reason when something else (e.g. a render) holds the project; asks are rejected then. */
   externalBusy?: () => string | null;
+  /** Renders one still for the agent's `view_frame` tool; the tool is only offered when this is set. */
+  viewFrame?: ViewFrame;
   /** Unanswered approvals are denied after this long (default 10 minutes). */
   approvalTimeoutMs?: number;
 };
@@ -70,7 +74,9 @@ const SHA = /^[0-9a-f]{7,40}$/;
 const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** One-line label for the card header (the full content is in `detail`). */
-function describe(input: Record<string, unknown>): string {
+function describe(input: Record<string, unknown>, tool = ''): string {
+  if (tool === VIEW_FRAME_TOOL) return `Render frame ${input.frame} (${input.quality ?? 'draft'}, ${input.width ?? 768}px)`;
+  if (tool === GET_CONTEXT_TOOL) return `Read project context: ${contextLabel(input)}`;
   const v = input.command ?? input.file_path ?? input.path ?? input.url;
   return typeof v === 'string' ? v : JSON.stringify(input);
 }
@@ -210,13 +216,15 @@ export class Session {
     const sources: Record<string, { file: string; line: number } | null> = {};
     for (const t of tags) if (t.kind === 'part') sources[t.partId] = await resolvePartSource(this.o.projectDir, t.partId);
     const skills = await enabledSkillsText(this.o.projectDir, this.o.repoDir).catch(() => '');
-    const systemAppend = buildSystemAppend(skills, await readProjectInstructions(this.o.projectDir));
+    const systemAppend = buildSystemAppend(skills, await readProjectInstructions(this.o.projectDir), !!this.o.viewFrame);
     const built = buildPrompt(text, tags, before, sources);
     const prompt = atts.length ? toContentBlocks(built, atts) : built;
 
     const abort = new AbortController();
     this.turn = abort;
-    const servers = await loadServers(this.o.projectDir).catch(() => []);
+    const sdkServers = { [STUDIO_SERVER]: studioToolServer({ ...(this.o.viewFrame ? { viewFrame: this.o.viewFrame } : {}), projectDir: this.o.projectDir, repoDir: this.o.repoDir }) };
+    // Our in-process `studio` server must not be shadowed by (or inherit trust from) a user server of that name.
+    const servers = (await loadServers(this.o.repoDir).catch(() => [])).filter((s) => s.name !== STUDIO_SERVER);
     const trusted = trustedNames(servers);
     const decide = (tool: string, input: Record<string, unknown>) => decideTool(tool, input, this.o.projectDir, trusted);
     const canUseTool = async (tool: string, input: Record<string, unknown>): Promise<ToolVerdict> => {
@@ -224,11 +232,11 @@ export class Session {
       if (d === 'allow') return { allow: true };
       if (d === 'deny') return { allow: false, message: `${tool} is not allowed (outside the project folder, or inside .git / .studio).` };
       if (autoApproves(mode, tool)) {
-        this.emit({ type: 'tool', name: tool, summary: `auto-approved: ${describe(input)}` });
+        this.emit({ type: 'tool', name: tool, summary: `auto-approved: ${describe(input, tool)}` });
         return { allow: true };
       }
       const id = randomUUID();
-      const info: PendingApproval = { id, tool, summary: describe(input), detail: approvalDetail(tool, input, this.o.projectDir) };
+      const info: PendingApproval = { id, tool, summary: describe(input, tool), detail: approvalDetail(tool, input, this.o.projectDir) };
       let timer: ReturnType<typeof setTimeout> | undefined;
       const answer = new Promise<boolean>((resolve) => {
         this.pending.set(id, { info, resolve });
@@ -244,7 +252,7 @@ export class Session {
     try {
       const runOnce = async (resume?: string) => {
         let produced = false;
-        const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, mcpServers: toSdkConfig(servers, await bearerTokens(this.o.projectDir, servers)), signal: abort.signal, systemAppend, ...(resume ? { resume } : {}), ...(model ? { model } : {}) }, (e) => { produced = true; this.emit(e); });
+        const r = await this.o.runAgent({ prompt, cwd: this.o.projectDir, canUseTool, decide, mcpServers: toSdkConfig(servers, await bearerTokens(this.o.repoDir, servers)), signal: abort.signal, systemAppend, sdkServers, ...(resume ? { resume } : {}), ...(model ? { model } : {}) }, (e) => { produced = true; this.emit(e); });
         return { r, produced };
       };
       let { r, produced } = await runOnce(chat.sdkSessionId);

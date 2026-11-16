@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addSkill, deleteSkill, enabledSkillsText, listAllSkills, listSkills, MAX_SKILL_BYTES, parseSkill, readSkill, setEnabled } from './skills';
+import { addSkill, deleteSkill, enabledSkillsText, loadEnabledSkill, listAllSkills, listSkills, MAX_SKILL_BYTES, parseSkill, readSkill, setEnabled } from './skills';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'skills-')); });
@@ -37,15 +37,28 @@ describe('skills', () => {
     expect(await addSkill(dir, 'big', 'x'.repeat(MAX_SKILL_BYTES + 1))).toMatchObject({ ok: false });
   });
 
-  it('enabledSkillsText excludes disabled skills and frontmatter', async () => {
+  it('enabledSkillsText lists enabled skills by description, without bodies', async () => {
     expect(await enabledSkillsText(dir)).toBe('');
+    await addSkill(dir, 'a', '---\nname: a\ndescription: Do A\n---\nAAA');
+    await addSkill(dir, 'b', 'BBB');
+    await addSkill(dir, 'c', 'CCC');
+    await setEnabled(dir, 'b', false);
+    const t = await enabledSkillsText(dir);
+    expect(t).toContain('mcp__studio__load_skill');
+    expect(t).toContain('- a: Do A');
+    expect(t).toContain('- c\n'.trimEnd());
+    expect(t).not.toContain('AAA');
+    expect(t).not.toContain('- b');
+  });
+
+  it('loadEnabledSkill returns the body of enabled skills only', async () => {
     await addSkill(dir, 'a', '---\nname: a\n---\nAAA');
     await addSkill(dir, 'b', 'BBB');
     await setEnabled(dir, 'b', false);
-    const t = await enabledSkillsText(dir);
-    expect(t).toContain('### a\nAAA');
-    expect(t).not.toContain('BBB');
-    expect(t).not.toContain('name: a');
+    expect(await loadEnabledSkill(dir, undefined, 'a')).toBe('AAA');
+    expect(await loadEnabledSkill(dir, undefined, 'b')).toBeNull();
+    expect(await loadEnabledSkill(dir, undefined, 'nope')).toBeNull();
+    expect(await loadEnabledSkill(dir, undefined, '../x')).toBeNull();
   });
 
   it('merges global (repo root) and project skills; a project skill hides the global one', async () => {
@@ -63,9 +76,11 @@ describe('skills', () => {
     expect((await listAllSkills(null, repo)).every((s) => s.scope === 'global' && !s.overridden)).toBe(true);
 
     const t = await enabledSkillsText(dir, repo);
-    expect(t).toContain('### only-global\nGLOBAL ONLY');
-    expect(t).not.toContain('GLOBAL OFF');
-    expect(t).not.toContain('SHARED'); // project copy is disabled and still hides the global one
+    expect(t).toContain('- only-global');
+    expect(t).not.toContain('- off');
+    expect(t).not.toContain('- shared'); // project copy is disabled and still hides the global one
+    expect(await loadEnabledSkill(dir, repo, 'only-global')).toBe('GLOBAL ONLY');
+    expect(await loadEnabledSkill(dir, repo, 'shared')).toBeNull();
     expect(await enabledSkillsText(dir)).toBe('');
   });
 });

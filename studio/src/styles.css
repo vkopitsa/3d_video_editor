@@ -14,7 +14,7 @@ body { background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-s
 .preview-stage { flex: 1; min-height: 0; display: flex; background: #000; }
 .controls { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); }
 .controls .scrub { flex: 1; accent-color: var(--accent); }
-.time { font-variant-numeric: tabular-nums; min-width: 96px; }
+.time { font-variant-numeric: tabular-nums; min-width: 96px; cursor: pointer; }
 .seg { display: flex; gap: 2px; }
 button { background: #22252b; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 button:hover { background: #2b2f36; }
@@ -29,6 +29,8 @@ button.on { background: var(--accent); border-color: var(--accent); color: #fff;
 .msg.error { color: #ff7b72; font-style: normal; }
 .tool-line { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tool-line::before { content: '▸ '; }
+.skill-line { color: inherit; }
+.skill-line::before { content: ''; }
 .approval { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .approval code { background: #0e0f11; padding: 4px 6px; border-radius: 4px; word-break: break-all; }
 .row { display: flex; gap: 6px; }
@@ -248,3 +250,10 @@ input.tl-head-name:hover, input.tl-head-name:focus { border-color: var(--line); 
 .ctx-row .sq { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .ctx-row .nm { flex: 1; }
 .ctx-row .num { color: var(--muted, #9aa4b2); font-variant-numeric: tabular-nums; }
+.settings-dialog .settings-tabs { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.dialog select { background: #0e0f11; color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit; }
+.keys-table { width: 100%; border-collapse: collapse; }
+.keys-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 0 4px; }
+.keys-table td { padding: 3px 0; } .keys-table td:nth-child(2) { width: 170px; }
+.key-chip { min-width: 140px; font-family: ui-monospace, monospace; } .key-chip.bad { border-color: #ff4d4d; color: #ff7b72; }
+.key-actions { text-align: right; white-space: nowrap; } .key-actions button { margin-left: 4px; }

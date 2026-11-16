@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { contextRows, formatTokens, type ContextUsage } from '../../shared/contextUsage';
+import { cacheHitRate, contextRows, formatTokens, type ContextUsage } from '../../shared/contextUsage';
 
 /** Collapsible "Context" card: how much of the agent's context window this chat uses (numbers come from the SDK). */
 export function ContextUsageView({ usage }: { usage: ContextUsage | null }) {
@@ -11,6 +11,12 @@ export function ContextUsageView({ usage }: { usage: ContextUsage | null }) {
       {open && (usage ? (
         <div className="ctx-body">
           <div className="ctx-sum"><span>{Math.round(usage.percentage)}% used</span><span>{formatTokens(usage.total)} / {formatTokens(usage.window)}</span></div>
+          {usage.cache && (
+            <div className="ctx-sum" title="Last turn: tokens read from / written to the prompt cache">
+              <span>Cache: {Math.round(cacheHitRate(usage.cache) * 100)}% hit</span>
+              <span>{formatTokens(usage.cache.cacheRead)} read · {formatTokens(usage.cache.cacheWrite)} written</span>
+            </div>
+          )}
           <div className="ctx-bar">
             {rows.map((r, i) => <div key={i} title={r.name} style={{ width: `${r.percent}%`, background: r.color }} />)}
           </div>

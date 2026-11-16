@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client';
 import { Player, type PlayerRef } from '@remotion/player';
 import type { HoverEvent, PickEvent, Quality } from '@studio/contract';
+import { CAPTIONS_CHANGED_EVENT } from '@studio/contract';
 import { Video, manifest as m } from '@project';
 import { parseToPreview, post, trustedParentOrigin, type FromPreview, type ToPreview } from '../shared/bridge';
 
@@ -36,7 +37,7 @@ const App: React.FC = () => {
       const msg = parseToPreview(ev.data);
       if (!msg) return;
       const p = playerRef.current;
-      if (!p && msg.type !== 'init' && msg.type !== 'rate' && msg.type !== 'loop' && msg.type !== 'quality') { queued.current.push(msg); return; }
+      if (!p && msg.type !== 'init' && msg.type !== 'rate' && msg.type !== 'loop' && msg.type !== 'quality' && msg.type !== 'files-changed') { queued.current.push(msg); return; }
       switch (msg.type) {
         case 'init': setInit(msg); setRate(msg.rate); setLoop(msg.loop); setQuality(msg.quality); break;
         case 'seek': p?.seekTo(Math.min(msg.frame, m.durationInFrames - 1)); break;
@@ -45,11 +46,18 @@ const App: React.FC = () => {
         case 'rate': setRate(msg.rate); break;
         case 'loop': setLoop(msg.loop); break;
         case 'quality': setQuality(msg.quality); break;
+        case 'files-changed': window.dispatchEvent(new Event(CAPTIONS_CHANGED_EVENT)); break;
       }
     };
+    // Keys pressed while the preview has focus go to the shell, which runs the playback shortcuts.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') e.preventDefault();
+      toShell({ type: 'key', key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, metaKey: e.metaKey });
+    };
     window.addEventListener('message', onMessage);
+    window.addEventListener('keydown', onKey);
     toShell({ type: 'ready' });
-    return () => window.removeEventListener('message', onMessage);
+    return () => { window.removeEventListener('message', onMessage); window.removeEventListener('keydown', onKey); };
   }, []);
 
   // Player -> shell state.
@@ -117,6 +125,7 @@ const App: React.FC = () => {
         loop={loop}
         controls={false}
         clickToPlay={false}
+        spaceKeyToPlayOrPause={false}
         acknowledgeRemotionLicense
         numberOfSharedAudioTags={32}
         style={{ width: '100%', height: '100%' }}

@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ADD_ASSET, menuModel, moveIndex, type MenuItem } from './menuModel';
 import { CaptionsDialog } from '../captions/CaptionsDialog';
-import { McpDialog } from '../mcp/McpDialog';
+import { SettingsDialog } from '../settings/SettingsDialog';
+import { useBindings, useShortcuts, type ActionId } from '../settings/shortcuts';
 import { ExportDialog } from './ExportDialog';
 import { AboutDialog, AlertDialog, NewProjectDialog, FormatDialog, CameraDialog, RenderRangeDialog } from './dialogs';
 import { useProject } from '../projects/useProject';
 import type { RenderUi } from '../render/useRender';
 
 type Item = Exclude<MenuItem, { separator: true }>;
-type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'export' } | { kind: 'format' } | { kind: 'camera' } | { kind: 'captions' } | { kind: 'mcp' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
+type Dialogs = { kind: 'new' } | { kind: 'range' } | { kind: 'export' } | { kind: 'format' } | { kind: 'camera' } | { kind: 'captions' } | { kind: 'settings' } | { kind: 'about' } | { kind: 'alert'; title: string; message: string } | null;
 
 type Props = {
   /** Project title and folder, shown centred. */
@@ -20,11 +21,15 @@ type Props = {
   durationInFrames?: number;
 };
 
+/** Menu items whose shortcut label comes from the (customisable) key bindings. */
+const ITEM_ACTION: Record<string, ActionId> = { 'new-project': 'new-project', 'open-project': 'open-project', settings: 'settings', render: 'render', 'undo-last': 'undo-last' };
+
 const isItem = (it: MenuItem | undefined): it is Item => !!it && !('separator' in it);
 
 /**
  * File / Edit / Render / Help. Click opens a menu; outside click or Escape closes it; arrow keys move (Right opens the
- * Open project submenu), Enter activates. Ctrl+N and Ctrl+O are global shortcuts; Ctrl+Z is left to text editing.
+ * Open project submenu), Enter activates. Project shortcuts (New, Open, Settings, ...) come from Settings → Keyboard
+ * shortcuts; Ctrl+Z is left to text editing.
  */
 export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0, durationInFrames = 1 }) => {
   const p = useProject();
@@ -65,23 +70,22 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       case 'format': setDialog({ kind: 'format' }); break;
       case 'camera': setDialog({ kind: 'camera' }); break;
       case 'captions': setDialog({ kind: 'captions' }); break;
-      case 'mcp': setDialog({ kind: 'mcp' }); break;
+      case 'settings': setDialog({ kind: 'settings' }); break;
       case 'about': setDialog({ kind: 'about' }); break;
     }
   }, [close, p, render, frame]);
 
   const find = (id: string): Item | undefined => menus.flatMap((m) => m.items).find((i): i is Item => isItem(i) && i.id === id);
 
-  // Global shortcuts (not while a dialog is up).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (dialog || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
-      const k = e.key.toLowerCase();
-      if (k === 'n') { e.preventDefault(); if (!find('new-project')?.disabled) void run('new-project'); }
-      else if (k === 'o') { e.preventDefault(); if (!find('open-project')?.disabled) openMenu(0, 'open-project'); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  // Global shortcuts (useShortcuts skips them while a dialog is up or a text field has focus).
+  const bindings = useBindings();
+  const runIfEnabled = (id: string) => () => { if (find(id) && !find(id)!.disabled) void run(id); };
+  useShortcuts({
+    'new-project': runIfEnabled('new-project'),
+    'open-project': () => { if (!find('open-project')?.disabled) openMenu(0, 'open-project'); },
+    settings: runIfEnabled('settings'),
+    render: runIfEnabled('render'),
+    'undo-last': runIfEnabled('undo-last'),
   });
 
   // Keyboard navigation and outside click while a menu is open.
@@ -150,7 +154,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
               void run(it.id);
             }}>
             <span className="menu-label">{it.label}</span>
-            {it.shortcut && <span className="menu-shortcut">{it.shortcut}</span>}
+            {(ITEM_ACTION[it.id] ? bindings[ITEM_ACTION[it.id]] : it.shortcut) && <span className="menu-shortcut">{ITEM_ACTION[it.id] ? bindings[ITEM_ACTION[it.id]] : it.shortcut}</span>}
             {hasKids && <span className="menu-arrow">▸</span>}
             {hasKids && isActive && subActive !== null && !it.disabled && renderItems(it.children!, subActive, (k) => setSubActive(k), true)}
           </li>
@@ -188,7 +192,7 @@ export const MenuBar: React.FC<Props> = ({ title, projectPath, render, frame = 0
       {dialog?.kind === 'camera' && <CameraDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'format' && <FormatDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'captions' && <CaptionsDialog onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'mcp' && <McpDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'settings' && <SettingsDialog onClose={() => setDialog(null)} mcpBlocked={p.project == null ? 'Open a project to manage its MCP servers.' : p.working ? 'Claude is still working on a request.' : p.rendering ? 'A render is running.' : null} />}
       {dialog?.kind === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'alert' && <AlertDialog title={dialog.title} message={dialog.message} onClose={() => setDialog(null)} />}
     </div>

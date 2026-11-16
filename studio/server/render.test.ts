@@ -96,6 +96,26 @@ describe('RenderManager', () => {
     expect(existsSync(path.join(proj, 'out/studio-still-12.png'))).toBe(true);
   });
 
+  it('agent still passes jpg/scale args and ignores externalBusy', async () => {
+    script('still', `const a=process.argv.slice(2);console.log('DONE '+a.join(' '));require('fs').writeFileSync(a.find(x=>x.startsWith('--out=')).slice(6),a.join(' '))`);
+    const { r, out } = setup(() => 'Claude is working.');
+    expect(await r.runAgentStill(7, { quality: 'draft', scale: 0.4 })).toEqual({ ok: true, file: 'out/studio-view-7.jpg' });
+    expect(readFileSync(path.join(proj, 'out/studio-view-7.jpg'), 'utf8')).toBe('--frame=7 --quality=draft --scale=0.4 --out=out/studio-view-7.jpg');
+    expect(out.some((m) => m.type === 'render-state' && m.running === 'still')).toBe(true);
+  });
+
+  it('agent still is refused while a job runs or a CLI render is live', async () => {
+    script('render', `setInterval(()=>{},1000)`);
+    const { r, out } = setup();
+    await r.startRender();
+    expect(await r.runAgentStill(1, { quality: 'draft', scale: 0.5 })).toMatchObject({ ok: false, busy: expect.any(String) });
+    r.cancel();
+    await until(() => out.some((m) => m.type === 'render-cancelled'));
+    await until(() => r.busyReason() === null);
+    writeLock({ pid: process.pid, out: 'renders/x.mp4' });
+    expect(await r.runAgentStill(1, { quality: 'draft', scale: 0.5 })).toMatchObject({ ok: false, busy: expect.stringContaining('already rendering') });
+  });
+
   it('reports a failed still', async () => {
     script('still', `console.error('no gpu');console.log('FAILED nope');process.exit(1)`);
     const { r } = setup();

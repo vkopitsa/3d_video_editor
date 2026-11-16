@@ -1,3 +1,4 @@
+import { getSettings } from '../settings/store';
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useManifest, useProjectName } from '../manifest';
 import { loadFrame, saveFrame, type FrameStorage } from './frameStore';
@@ -35,12 +36,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const project = useProjectName();
   const sendRef = useRef<((m: ToPreview) => void) | null>(null);
   const frameRef = useRef<number>(loadFrame(storage(), project, durationInFrames - 1));
-  const rateRef = useRef(1);
-  const loopRef = useRef(false);
+  const rateRef = useRef(getSettings().defaultRate);
+  const loopRef = useRef(getSettings().loopByDefault);
   const [frame, setFrame] = useState(frameRef.current);
   const [playing, setPlaying] = useState(false);
-  const [rate, setRateState] = useState(1);
-  const [loop, setLoopState] = useState(false);
+  const [rate, setRateState] = useState(rateRef.current);
+  const [loop, setLoopState] = useState(loopRef.current);
 
   const sync = useCallback((p: { frame?: number; playing?: boolean }) => {
     if (p.frame !== undefined) { frameRef.current = p.frame; setFrame(p.frame); saveFrame(storage(), project, p.frame); }

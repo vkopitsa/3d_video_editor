@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
@@ -9,7 +9,7 @@ import { configBase, type McpRemote, type McpServer } from './mcp';
 /**
  * OAuth sign-in for http/sse MCP servers (MCP authorization spec: discovery, dynamic client registration, PKCE,
  * refresh), built on the SDK's `auth()`. Credentials live OUTSIDE the project, in
- * `<configBase>/mcp-oauth/<project hash>.json` (0600), keyed by server name + url. Tokens never go to the browser.
+ * `<configBase>/mcp-oauth/<repo root hash>.json` (0600), keyed by server name + url. Tokens never go to the browser.
  */
 export type AuthStatus = 'signed_in' | 'signed_out' | 'expired';
 
@@ -58,6 +58,24 @@ async function writeStore(f: string, s: Store): Promise<void> {
   await writeFile(tmp, JSON.stringify(s, null, 2) + '\n', { mode: 0o600 });
   await chmod(tmp, 0o600);
   await rename(tmp, f);
+}
+
+/** Merges an older per-project OAuth store into the root one (root entries win by name), then deletes it. */
+export async function adoptProjectAuth(projectDir: string, rootDir: string): Promise<void> {
+  await locked(async () => {
+    const from = await storeFile(projectDir);
+    const to = await storeFile(rootDir);
+    if (from === to) return;
+    try { await readFile(from, 'utf8'); } catch { return; }
+    const old = await readStore(from);
+    const cur = await readStore(to);
+    const add = Object.keys(old.servers).filter((n) => !(n in cur.servers));
+    if (add.length) {
+      for (const n of add) cur.servers[n] = old.servers[n];
+      await writeStore(to, cur);
+    }
+    await rm(from, { force: true });
+  });
 }
 
 type Remote = Pick<McpRemote, 'name' | 'url'>;

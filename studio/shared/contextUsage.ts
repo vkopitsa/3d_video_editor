@@ -1,5 +1,23 @@
 export type ContextCategory = { id?: string; name: string; tokens: number; color?: string; kind: 'used' | 'free' | 'buffer' | 'deferred' };
-export type ContextUsage = { total: number; window: number; percentage: number; categories: ContextCategory[] };
+/** Prompt-cache token counts for one turn (from the SDK result's `usage`). */
+export type CacheUsage = { input: number; cacheRead: number; cacheWrite: number; output: number };
+export type ContextUsage = { total: number; window: number; percentage: number; categories: ContextCategory[]; cache?: CacheUsage };
+
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** Reads the SDK result `usage` defensively; undefined when it is not an object or has no tokens. */
+export function toCacheUsage(u: unknown): CacheUsage | undefined {
+  if (!u || typeof u !== 'object') return undefined;
+  const r = u as Record<string, unknown>;
+  const c = { input: num(r.input_tokens), cacheRead: num(r.cache_read_input_tokens), cacheWrite: num(r.cache_creation_input_tokens), output: num(r.output_tokens) };
+  return c.input || c.cacheRead || c.cacheWrite || c.output ? c : undefined;
+}
+
+/** Share of input tokens served from the cache, 0..1 (0 when there is no input). */
+export function cacheHitRate(c: CacheUsage): number {
+  const d = c.input + c.cacheRead + c.cacheWrite;
+  return d > 0 ? c.cacheRead / d : 0;
+}
 
 /** Narrows the SDK `getContextUsage()` response to what Studio stores and shows. */
 export function toContextUsage(r: { categories: ContextCategory[]; totalTokens: number; rawMaxTokens: number; maxTokens?: number; percentage: number }): ContextUsage {

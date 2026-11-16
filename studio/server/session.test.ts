@@ -49,9 +49,9 @@ describe('Session', () => {
     expect(model).toBe('claude-opus-5-5');
   });
 
-  it('adds enabled skills (without frontmatter) and CLAUDE.md to the system append, not disabled ones', async () => {
+  it('lists enabled skills (name + description, no body) and CLAUDE.md in the system append, not disabled ones', async () => {
     const { addSkill, setEnabled } = await import('./skills');
-    await addSkill(proj, 'on', '---\nname: on\n---\nUSE-ME');
+    await addSkill(proj, 'on', '---\nname: on\ndescription: Use on\n---\nUSE-ME');
     await addSkill(proj, 'off', 'HIDE-ME');
     await setEnabled(proj, 'off', false);
     writeFileSync(path.join(proj, 'CLAUDE.md'), 'PROJECT-RULE');
@@ -61,10 +61,10 @@ describe('Session', () => {
     await s.handle({ type: 'ask', text: 'x', tags: [] });
     expect(user).toBe('x');
     expect(prompt).toContain('PROJECT-RULE');
-    expect(prompt).toContain('Skills (follow when relevant):');
-    expect(prompt).toContain('### on\nUSE-ME');
-    expect(prompt).not.toContain('name: on');
-    expect(prompt).not.toContain('HIDE-ME');
+    expect(prompt).toContain('mcp__studio__load_skill');
+    expect(prompt).toContain('- on: Use on');
+    expect(prompt).not.toContain('USE-ME');
+    expect(prompt).not.toContain('- off');
   });
 
   it('passes attachments to the agent as a content-block prompt', async () => {

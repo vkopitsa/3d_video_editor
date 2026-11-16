@@ -109,14 +109,30 @@ export async function listAllSkills(projectDir: string | null, globalDir: string
   return [...global, ...project];
 }
 
-/** Prompt section for the enabled skills ('' when none). Pass `globalDir` to include global skills. */
-export async function enabledSkillsText(projectDir: string, globalDir?: string): Promise<string> {
-  const parts: string[] = [];
+/** Enabled skills the agent can use: global then project, minus disabled and overridden ones. */
+async function activeSkills(projectDir: string, globalDir?: string): Promise<SkillInfo[]> {
   const skills = globalDir ? await listAllSkills(projectDir, globalDir) : await listSkills(projectDir);
-  for (const s of skills) {
-    if (!s.enabled || s.overridden) continue;
-    const body = parseSkill((await readSkill(s.scope === 'global' ? globalDir! : projectDir, s.name)) ?? '').body.trim();
-    if (body) parts.push(`### ${s.name}\n${body}`);
-  }
-  return parts.length ? `Skills (follow when relevant):\n\n${parts.join('\n\n')}` : '';
+  return skills.filter((s) => s.enabled && !s.overridden);
+}
+
+/**
+ * Prompt section listing the enabled skills by name and description ('' when none). Bodies are not included: the
+ * agent loads one on demand with `load_skill`, so the chat shows which skill was used and idle skills cost no tokens.
+ */
+export async function enabledSkillsText(projectDir: string, globalDir?: string): Promise<string> {
+  const lines = (await activeSkills(projectDir, globalDir)).map((s) => `- ${s.name}${s.description ? `: ${s.description.replace(/\s+/g, ' ')}` : ''}`);
+  if (!lines.length) return '';
+  return [
+    'Skills: before starting work that a skill below covers, call mcp__studio__load_skill with its name and follow',
+    'the loaded instructions. Load each skill at most once per conversation.',
+    ...lines,
+  ].join('\n');
+}
+
+/** Body of an enabled skill (frontmatter stripped), or null when no enabled skill has that name. */
+export async function loadEnabledSkill(projectDir: string, globalDir: string | undefined, name: string): Promise<string | null> {
+  const s = (await activeSkills(projectDir, globalDir)).find((x) => x.name === name);
+  if (!s) return null;
+  const raw = await readSkill(s.scope === 'global' ? globalDir! : projectDir, s.name);
+  return raw === null ? null : parseSkill(raw).body.trim();
 }

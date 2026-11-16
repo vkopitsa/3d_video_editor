@@ -1,5 +1,5 @@
 // Single-frame renderer on the GPU (NVIDIA on Linux, Apple GPU on macOS).
-// Usage: npm run still -- --frame=N [--quality=final|draft] --out=path.png [--gl=vulkan]
+// Usage: npm run still -- --frame=N [--quality=final|draft] [--scale=0.1-1] --out=path.png|.jpg [--gl=vulkan]
 // Prints `DONE <path>` on success, or `FAILED <reason>` (exit 1).
 import { bundle } from "@remotion/bundler";
 import { renderStill, selectComposition } from "@remotion/renderer";
@@ -20,6 +20,8 @@ try {
   const quality = args.quality ?? "final";
   if (!Number.isInteger(frame) || frame < 0) fail(`bad --frame=${args.frame}`);
   if (quality !== "final" && quality !== "draft") fail(`unknown --quality=${quality} (final|draft)`);
+  const scale = Number(args.scale ?? 1);
+  if (!(scale >= 0.1 && scale <= 1)) fail(`bad --scale=${args.scale} (0.1-1)`);
   const out = resolve(root, args.out ?? `renders/still-${frame}.png`);
   const gl = args.gl ?? process.env.STILL_GL ?? DEFAULT_GL;
 
@@ -36,7 +38,8 @@ try {
   const chromiumOptions = { gl };
   const composition = await selectComposition({ serveUrl, id: COMPOSITION, inputProps, browserExecutable: CHROME, chromiumOptions });
   if (frame >= composition.durationInFrames) fail(`--frame out of range 0-${composition.durationInFrames - 1}`);
-  await renderStill({ composition, serveUrl, output: out, frame, inputProps, imageFormat: out.endsWith(".jpg") || out.endsWith(".jpeg") ? "jpeg" : "png", chromiumOptions, browserExecutable: CHROME });
+  const jpeg = out.endsWith(".jpg") || out.endsWith(".jpeg");
+  await renderStill({ composition, serveUrl, output: out, frame, inputProps, scale, imageFormat: jpeg ? "jpeg" : "png", ...(jpeg ? { jpegQuality: 80 } : {}), chromiumOptions, browserExecutable: CHROME });
   console.log(`DONE ${args.out ?? out}`);
 } catch (e) {
   fail(e?.message ?? e);

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useManifest } from '../manifest';
+import { fmtTime, useTimeFormat } from '../timeFormat';
 import { api } from '../session';
 import { usePlayer } from '../preview/usePlayer';
 import { addTag, useTags } from '../tags/store';
@@ -14,7 +15,6 @@ import { addTrack, deleteClip, ensureVoiceTrack, findClip, patchClip, removeTrac
 import { useAudioTracks } from './useAudioTracks';
 import { VoiceActions, VoiceSettingsDialog, useVoiceActions } from './voice';
 
-const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const TICKS = [1, 2, 5, 10, 15, 30, 60, 120];
 const MAX_PPS = 200;
 const DRAG_PX = 4;
@@ -57,6 +57,7 @@ function useSubtitles(): CueTrack[] {
 
 export const Timeline: React.FC = () => {
   const m = useManifest();
+  const tf = useTimeFormat();
   const p = usePlayer();
   const { tags } = useTags();
   const subTracks = useSubtitles();
@@ -256,7 +257,7 @@ export const Timeline: React.FC = () => {
         <div className="tl-content" style={{ width: x(total) }} onPointerDownCapture={rowCapture}>
           <div className="tl-ruler" onPointerDown={onRulerDown}>
             {ticks.map((t) => (
-              <div key={t} className="tl-tick" style={{ left: x(t) }}><span>{mmss(t)}</span></div>
+              <div key={t} className="tl-tick" style={{ left: x(t) }}><span>{fmtTime(t, tf)}</span></div>
             ))}
             {rangeTags.map((r) => (
               <div key={`${r.start}-${r.end}`} className="tl-range" style={{ left: x(r.start), width: x(r.end - r.start) }} />
@@ -269,7 +270,7 @@ export const Timeline: React.FC = () => {
                 key={s.id}
                 className={`tl-clip${sceneTagged.has(s.id) ? ' tagged' : ''}`}
                 style={{ left: x(s.start), width: x(s.end - s.start) - 1 }}
-                title={`${s.label} (${mmss(s.start)}–${mmss(s.end)})`}
+                title={`${s.label} (${fmtTime(s.start, tf)}–${fmtTime(s.end, tf)})`}
                 onClick={() => addTag(sceneTag(s))}
               >
                 {s.label}

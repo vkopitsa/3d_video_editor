@@ -43,7 +43,11 @@ const Item: React.FC<{ it: ChatItem; busy: boolean; approve(id: string, a: boole
         </div>
       );
     case 'assistant': return <div className="msg assistant">{it.text}</div>;
-    case 'tool': return <div className="tool-line" title={it.summary}>{it.name} <span className="muted">{it.summary}</span></div>;
+    case 'tool':
+      if (it.name === 'mcp__studio__load_skill') {
+        return <div className="tool-line skill-line" title={`Skill ${it.summary} loaded`}>⏺ Skill({it.summary}) <span className="muted">⎿ loaded skill</span></div>;
+      }
+      return <div className="tool-line" title={it.summary}>{it.name} <span className="muted">{it.summary}</span></div>;
     case 'approval':
       return (
         <div className="approval">

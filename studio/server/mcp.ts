@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 /**
- * MCP server configs for the Studio agent. Stored per project OUTSIDE the project dir, in
- * `${STUDIO_CONFIG_DIR | XDG_CONFIG_HOME/studio | ~/.config/studio}/mcp/<key>.json` (key = sha256 of the project realpath), because
- * env/header values may be secrets. Being outside the project, the agent's access needs approval (see permissions.ts).
+ * MCP server configs for the Studio agent. Shared by every project: keyed by the repo root (callers pass `repoDir`) and
+ * stored OUTSIDE the repo, in `${STUDIO_CONFIG_DIR | XDG_CONFIG_HOME/studio | ~/.config/studio}/mcp/<key>.json`
+ * (key = sha256 of the root realpath), because env/header values may be secrets. Older per-project configs are merged
+ * into the root one by `adoptProjectServers`. Being outside the project, the agent's access needs approval (see permissions.ts).
  * A legacy `<project>/.studio/mcp.json` is migrated on first access.
  */
 export type McpCommon = { name: string; enabled: boolean; trusted: boolean };
@@ -101,6 +102,20 @@ async function migrate(projectDir: string, f: string): Promise<void> {
     await writeAtomic(f, text);
   }
   await rm(old, { force: true });
+}
+
+/** Merges an older per-project config into the root one (root entries win by name), then deletes it. */
+export async function adoptProjectServers(projectDir: string, rootDir: string): Promise<void> {
+  const from = await configFile(projectDir);
+  const to = await configFile(rootDir);
+  if (from === to) return;
+  await migrate(projectDir, from);
+  try { await readFile(from, 'utf8'); } catch { return; }
+  const old = await loadServers(projectDir);
+  const cur = await loadServers(rootDir);
+  const add = old.filter((o) => !cur.some((c) => c.name === o.name));
+  if (add.length) await saveServers(rootDir, [...cur, ...add]);
+  await rm(from, { force: true });
 }
 
 async function writeAtomic(f: string, text: string): Promise<void> {

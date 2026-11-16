@@ -234,7 +234,20 @@ describe('decideTool: MCP tools', () => {
     expect(decideTool('mcp__fs__read', {}, proj, ['fs'])).toBe('allow');
     expect(decideTool('mcp__fs__a__b', {}, proj, ['fs'])).toBe('allow');
   });
+  it('allows only the exact built-in get_context tool', () => {
+    expect(decideTool('mcp__studio__get_context', { topic: 'overview' }, proj)).toBe('allow');
+    expect(decideTool('mcp__studio__get_context_x', {}, proj)).toBe('ask');
+    expect(decideTool('mcp__studio2__get_context', {}, proj)).toBe('ask');
+    expect(decideTool('mcp__other__get_context', {}, proj)).toBe('ask');
+  });
+  it('allows only the exact built-in load_skill tool', () => {
+    expect(decideTool('mcp__studio__load_skill', { name: 'a' }, proj)).toBe('allow');
+    expect(decideTool('mcp__studio__load_skill2', {}, proj)).toBe('ask');
+    expect(decideTool('mcp__other__load_skill', {}, proj)).toBe('ask');
+  });
   it('trust is per server and prefix-exact', () => {
+    expect(decideTool('mcp__studio__view_frame', { frame: 1 }, proj)).toBe('ask');
+    expect(decideTool('mcp__studio__view_frame', { frame: 1 }, proj, [])).toBe('ask');
     expect(decideTool('mcp__fs2__read', {}, proj, ['fs'])).toBe('ask');
     expect(decideTool('mcp__other__read', {}, proj, ['fs'])).toBe('ask');
     expect(decideTool('mcp__fs', {}, proj, ['fs'])).toBe('ask');

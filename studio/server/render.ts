@@ -60,6 +60,7 @@ const sigAll = (pid: number, others: number[], sig: NodeJS.Signals) => {
 };
 
 export const stillRelPath = (frame: number) => `out/studio-still-${frame}.png`;
+export const viewRelPath = (frame: number) => `out/studio-view-${frame}.jpg`;
 
 /** Resolves a user-supplied still path to a file inside <projectDir>/out, or null. */
 export function resolveStillFile(projectDir: string, p: unknown): string | null {
@@ -170,16 +171,32 @@ export class RenderManager {
     return { ok: true };
   }
 
-  async runStill(frame: number): Promise<StillResult> {
-    const busy = this.busyReason() ?? this.o.externalBusy?.() ?? null;
+  runStill(frame: number): Promise<StillResult> {
+    return this.still(frame, stillRelPath(frame), ['--quality=final'], this.o.externalBusy);
+  }
+
+  /**
+   * A small JPEG still for the agent. The running agent turn is the busy holder, so `externalBusy` is skipped;
+   * another job or a live CLI render still refuses it.
+   */
+  runAgentStill(frame: number, opts: { quality: 'draft' | 'final'; scale: number }): Promise<StillResult> {
+    const scale = Math.min(1, Math.max(0.1, opts.scale));
+    return this.still(frame, viewRelPath(frame), [`--quality=${opts.quality === 'final' ? 'final' : 'draft'}`, `--scale=${scale}`], undefined, true);
+  }
+
+  private async still(frame: number, rel: string, extra: string[], externalBusy?: () => string | null, checkLock = false): Promise<StillResult> {
+    const busy = this.busyReason() ?? externalBusy?.() ?? null;
     if (busy) return { ok: false, busy };
     if (!Number.isInteger(frame) || frame < 0) return { ok: false, error: 'Invalid frame.' };
     this.starting = true; // reserved before any await
-    const rel = stillRelPath(frame);
     let p: Promise<Outcome>;
     try {
+      if (checkLock) {
+        const lock = await liveRenderLock(this.o.projectDir);
+        if (lock) return { ok: false, busy: `Another render is already rendering (process ${lock.pid}). Wait for it to finish.` };
+      }
       await mkdir(path.join(this.o.projectDir, 'out'), { recursive: true });
-      p = this.exec('still', SCRIPTS.still, [`--frame=${frame}`, '--quality=final', `--out=${rel}`]);
+      p = this.exec('still', SCRIPTS.still, [`--frame=${frame}`, ...extra, `--out=${rel}`]);
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     } finally {

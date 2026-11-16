@@ -108,3 +108,20 @@ describe('config location', () => {
     expect((await loadServers(d)).length).toBe(2);
   });
 });
+
+describe('adoptProjectServers', () => {
+  it('merges a per-project config into the root one (root wins) and deletes it', async () => {
+    const { adoptProjectServers } = await import('./mcp');
+    const root = dir(); const proj = dir();
+    await addServer(proj, stdio);
+    await addServer(proj, { ...stdio, name: 'only-proj' });
+    await addServer(root, { ...stdio, command: 'root-cmd' });
+    await adoptProjectServers(proj, root);
+    const all = await loadServers(root);
+    expect(all.map((s) => s.name).sort()).toEqual(['fs', 'only-proj']);
+    expect(all.find((s) => s.name === 'fs')).toMatchObject({ command: 'root-cmd' });
+    expect(existsSync(await configFile(proj))).toBe(false);
+    await adoptProjectServers(proj, root); // idempotent
+    expect((await loadServers(root)).length).toBe(2);
+  });
+});

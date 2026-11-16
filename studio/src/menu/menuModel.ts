@@ -41,6 +41,8 @@ export function menuModel(s: MenuState): Menu[] {
         { id: 'add-asset', label: 'Add asset…', ...gate(none, busy) },
         { id: 'export', label: 'Export…', ...gate(none, busy) },
         { separator: true },
+        { id: 'settings', label: 'Settings…', shortcut: 'Ctrl+,' },
+        { separator: true },
         { id: 'close-project', label: 'Close project', ...gate(none, busy) },
       ],
     },
@@ -51,7 +53,6 @@ export function menuModel(s: MenuState): Menu[] {
         { id: 'format', label: 'Video format…', ...gate(none, busy) },
         { id: 'camera', label: 'Camera…', ...gate(none, busy) },
         { id: 'captions', label: 'Captions…', ...gate(none, busy) },
-        { id: 'mcp', label: 'MCP Servers…', ...gate(none, busy) },
       ],
     },
     {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PickEvent, Quality } from '@studio/contract';
-import { useManifest, usePreviewOrigin } from '../manifest';
+import { PROJECT_CHANGED, useManifest, usePreviewOrigin } from '../manifest';
 import { usePlayerInternal } from './usePlayer';
 import { Controls } from './Controls';
 import { RenderControls, StillOverlay } from '../render/RenderControls';
@@ -65,6 +65,8 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
           break;
         case 'state': sync({ frame: msg.frame, playing: msg.playing }); exposeDebug(); break;
         case 'pick': onPickRef.current?.(msg.event); break;
+        // Replayed on this window; useShortcuts only runs playback/view actions for such (untrusted) events.
+        case 'key': window.dispatchEvent(new KeyboardEvent('keydown', { key: msg.key, ctrlKey: msg.ctrlKey, altKey: msg.altKey, shiftKey: msg.shiftKey, metaKey: msg.metaKey })); break;
         case 'hover': {
           const el = tip.current;
           if (!el) break;
@@ -85,6 +87,13 @@ const PreviewInner: React.FC<Props> = ({ quality = 'draft', editor = true, onPic
   }, [sendRef, frameRef, rateRef, loopRef, sync]);
 
   useEffect(() => { sendRef.current?.({ type: 'quality', quality }); }, [quality, sendRef]);
+
+  // public/ is not covered by the preview's HMR: tell it when project files change so cached captions are refetched.
+  useEffect(() => {
+    const on = () => sendRef.current?.({ type: 'files-changed' });
+    window.addEventListener(PROJECT_CHANGED, on);
+    return () => window.removeEventListener(PROJECT_CHANGED, on);
+  }, [sendRef]);
 
   return (
     <div className="preview">

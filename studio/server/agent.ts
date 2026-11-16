@@ -1,5 +1,6 @@
-import { query, type CanUseTool, type HookCallback, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { toContextUsage, type ContextUsage } from '../shared/contextUsage';
+import { contextLabel } from './agentContext';
+import { query, type CanUseTool, type McpSdkServerConfigWithInstance, type HookCallback, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { toCacheUsage, toContextUsage, type ContextUsage } from '../shared/contextUsage';
 import type { ContentBlock } from './attachments';
 import type { SdkMcpConfig } from './mcp';
 
@@ -21,6 +22,8 @@ export type RunAgentOptions = {
   model?: string;
   /** Enabled MCP servers (Agent SDK `mcpServers` shape); permissions still go through `decide` / `canUseTool`. */
   mcpServers?: Record<string, SdkMcpConfig>;
+  /** In-process SDK MCP servers (e.g. the Studio tools); they need streaming input, so the prompt is sent as a message. */
+  sdkServers?: Record<string, McpSdkServerConfigWithInstance>;
   /** Appended to the Claude Code system prompt (rules, skills, project CLAUDE.md). */
   systemAppend?: string;
   /** SDK session id of an earlier turn of this chat: continues that conversation. */
@@ -30,6 +33,9 @@ export type RunAgentOptions = {
 export type RunAgent = (opts: RunAgentOptions, onEvent: (e: AgentEvent) => void) => Promise<{ ok: boolean; error?: string; sessionId?: string }>;
 
 function summarize(input: Record<string, unknown>): string {
+  if (typeof input.topic === 'string') return contextLabel(input);
+  if (typeof input.frame === 'number') return `frame ${input.frame}`;
+  if (typeof input.name === 'string') return input.name;
   const v = input.file_path ?? input.path ?? input.command ?? input.pattern ?? '';
   return typeof v === 'string' ? v : '';
 }
@@ -39,7 +45,7 @@ async function* singleMessage(content: ContentBlock[]): AsyncGenerator<SDKUserMe
 }
 
 /** Runs one agent turn on the user's own Claude Code login (no API key). */
-export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model, mcpServers, systemAppend, resume }, onEvent) => {
+export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, signal, model, mcpServers, sdkServers, systemAppend, resume }, onEvent) => {
   const abortController = new AbortController();
   if (signal?.aborted) abortController.abort();
   signal?.addEventListener('abort', () => abortController.abort(), { once: true });
@@ -62,16 +68,18 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
   let ok = false; // true only once a successful result arrives
   let error: string | undefined;
   let sessionId: string | undefined;
+  const allServers = { ...mcpServers, ...sdkServers };
+  const streaming = !!sdkServers && Object.keys(sdkServers).length > 0;
   try {
     const q = query({
-      prompt: typeof prompt === 'string' ? prompt : singleMessage(prompt),
+      prompt: typeof prompt === 'string' && !streaming ? prompt : singleMessage(typeof prompt === 'string' ? [{ type: 'text', text: prompt }] : prompt),
       options: {
         cwd,
         permissionMode: 'default',
         canUseTool: sdkCanUseTool,
         settingSources: [], // decideTool is the only permission authority
         hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
-        ...(mcpServers && Object.keys(mcpServers).length ? { mcpServers } : {}),
+        ...(Object.keys(allServers).length ? { mcpServers: allServers } : {}),
         ...(systemAppend ? { systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const, append: systemAppend } } : {}),
         ...(resume ? { resume } : {}),
         includePartialMessages: true,
@@ -93,7 +101,9 @@ export const runAgent: RunAgent = async ({ prompt, cwd, canUseTool, decide, sign
       } else if (m.type === 'result' && !m.is_error) {
         ok = true;
         try { // real numbers from the SDK ('summary' = last response's usage, no extra token-count calls)
-          onEvent({ type: 'context', usage: toContextUsage(await q.getContextUsage({ detail: 'summary' })) });
+          const usage = toContextUsage(await q.getContextUsage({ detail: 'summary' }));
+          const cache = toCacheUsage((m as { usage?: unknown }).usage);
+          onEvent({ type: 'context', usage: cache ? { ...usage, cache } : usage });
         } catch { /* optional: the turn itself succeeded */ }
       } else if (m.type === 'result') {
         error = 'errors' in m && Array.isArray(m.errors) ? m.errors.join('; ') : String((m as { result?: string }).result ?? 'agent error');

@@ -14,13 +14,17 @@ export type ToPreview =
   | { type: 'pause' }
   | { type: 'rate'; rate: number }
   | { type: 'loop'; loop: boolean }
-  | { type: 'quality'; quality: Quality };
+  | { type: 'quality'; quality: Quality }
+  /** Files in the project changed (e.g. public/captions/*.srt): the preview refetches what it caches. */
+  | { type: 'files-changed' };
 
 export type FromPreview =
   | { type: 'ready' }
   | { type: 'state'; frame: number; playing: boolean }
   | { type: 'pick'; event: PickEvent }
-  | { type: 'hover'; event: HoverEvent | null; x: number; y: number };
+  | { type: 'hover'; event: HoverEvent | null; x: number; y: number }
+  /** A key pressed while the preview has focus, so playback shortcuts keep working there. */
+  | { type: 'key'; key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean };
 
 export type Limits = { durationInFrames: number; partIds: ReadonlySet<string> };
 
@@ -54,6 +58,11 @@ export function parseFromPreview(data: unknown, lim: Limits): FromPreview | null
       const ref = partRef(data.event, lim);
       return ref && isNum(data.x) && isNum(data.y) ? { type: 'hover', event: ref, x: data.x, y: data.y } : null;
     }
+    case 'key': {
+      const mods = ['ctrlKey', 'altKey', 'shiftKey', 'metaKey'] as const;
+      if (typeof data.key !== 'string' || !data.key || data.key.length > 20 || !mods.every((k) => typeof data[k] === 'boolean')) return null;
+      return { type: 'key', key: data.key, ctrlKey: data.ctrlKey as boolean, altKey: data.altKey as boolean, shiftKey: data.shiftKey as boolean, metaKey: data.metaKey as boolean };
+    }
     default: return null;
   }
 }
@@ -70,6 +79,7 @@ export function parseToPreview(data: unknown): ToPreview | null {
     case 'rate': return RATES.has(data.rate as number) ? { type: 'rate', rate: data.rate as number } : null;
     case 'loop': return typeof data.loop === 'boolean' ? { type: 'loop', loop: data.loop } : null;
     case 'quality': return isQuality(data.quality) ? { type: 'quality', quality: data.quality } : null;
+    case 'files-changed': return { type: 'files-changed' };
     default: return null;
   }
 }
