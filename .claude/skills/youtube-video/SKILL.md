@@ -5,9 +5,13 @@ description: Plan, script, edit and review a YouTube video (long-form or Short) 
 
 # Make the best YouTube video
 
-Work in this order. Don't skip ahead: a weak topic can't be saved by editing.
+The goal is a video people click, watch to the end and want more of. Every method below is a requirement, not a suggestion: apply all of them, in this order. Don't skip ahead: a weak topic can't be saved by editing.
 
-Numbers here are creators' observations, not YouTube rules. Use them as starting points and trust the channel's own analytics over them.
+**How to treat the rules**
+- Each bullet is a MUST. Do not drop one because it is inconvenient or the video "is fine without it".
+- If a rule truly cannot be met (fixed timing in this repo, no footage, user decision), say so by name with the reason. Never skip silently.
+- The methods are mandatory; the numbers are creators' observations, so tune them to the channel's own analytics.
+- Finish every plan, script, edit or review with the **Must-pass gate** at the end of this skill.
 
 ## 1. Topic (earns impressions)
 - Small channels win on topic, not fame. With no watch history to go on, YouTube matches a new channel to viewers by topic, and a small channel loses the click contest on name, view count and age. So pick a topic viewers badly want that big channels don't serve. Ask: "do my viewers want this *now*?"
@@ -91,6 +95,42 @@ Numbers here are creators' observations, not YouTube rules. Use them as starting
 - Low CTR: swap the thumbnail and/or title and keep testing; a later variant can still lift an old video.
 - Fix the biggest leak first, then iterate on the next video. Do not just post more.
 
+## Must-pass gate
+Before calling any plan, script, edit or review done, check every line and report each as PASS, FAIL (with the fix) or N/A (with the reason). Do not call the work done while a line is FAIL, unless the user accepts it. Judge from what is actually in the script, timeline or render, not from intent.
+
+Click
+1. Topic has proof (outperforming videos on similar-size channels) and passes the 1-3 sentence pitch test.
+2. Title + thumbnail were written before the script; ≥3 thumbnail concepts plus a wildcard.
+
+First 30 s
+3. First line matches the title; first shot matches the thumbnail.
+4. Plot promise and at least one curiosity gap are stated; the end shot is teased.
+5. Effort is shown and said with a true number.
+6. Every hook line has a visual; the hook works muted.
+7. Visual change every ~1.5 s in the hook; no greeting, no subscribe ask.
+8. Body starts on time (default ~20 s).
+
+Watch to the end
+9. A scene skeleton exists; every scene is setup → progress → payoff; nothing sits outside it.
+10. Plot and purpose promises are both set up; the viewer has a reason to care before context.
+11. Outer payoff is re-teased before each inner payoff; signposts keep the viewer oriented.
+12. No stretch of narration over a static frame; a new shot or change every 3-5 s in the body.
+13. One clear focal point per shot, consistent across cuts.
+14. Peaks and valleys alternate; pace fits the audience.
+15. Music follows the intent of each section; speech is clear over it.
+16. Final payoff has its own build-up and the video ends on a high note, with no wind-down.
+
+Want more
+17. Ends "answered but open" and points to ONE specific next video.
+18. The video delivers what the packaging promised (no clickbait gap).
+
+Checks actually run (say which were run and which were not)
+19. Sound, flow and style passes.
+20. Muted watch and noisy-room watch of the hook.
+21. ~10 people watched; drop-off moments fixed.
+
+Shorts use lines 3, 6, 9, 10, 12, 16 and 18, plus: reason to care in the first second, a twist and payoff, and nothing after the payoff.
+
 ## Applying this in this repo
 - Respect the project rules in CLAUDE.md: timing, camera keys and captions of an existing video are fixed. Propose changes as notes or for a new video/cut, unless the user explicitly unlocks timing. On an existing video only zoom keys, audio and packaging can change.
 - These videos are faceless 3D explainers. Ignore talking-head advice (A-roll, host persona, face thumbnails). The subject is the character: give the machine a personality and a desire. Show effort as build-up (wireframe → render, exploded view, part count).
@@ -98,4 +138,5 @@ Numbers here are creators' observations, not YouTube rules. Use them as starting
 - Muted hook = captions plus on-screen text and the opening composition.
 - **Zoom/distance goes in the Studio timeline (`studio.json` `camera.keys`), not in code.** Map the plan onto it: tight 0.5-0.9 (detail, slow push, snap-in), normal 1-1.5 (explaining a mechanism), wide 1.8-3 (scale, reveals, ending). Follow the camera distance rules in CLAUDE.md.
 - Narration lives in `public/captions/<lang>.srt`. The user records the voice; never generate voice unless asked.
-- Output for a plan: topic + value prop, 3 title options, thumbnail concepts (3 + wildcard), scene skeleton, hook script (≤30 s) with its shot list and muted-visual plan, plot + purpose promises, story cycles (outer + inner, each setup/tension/payoff), final payoff plan, end/next-video hook.
+- Output for a plan: topic + value prop, 3 title options, thumbnail concepts (3 + wildcard), scene skeleton, hook script (≤30 s) with its shot list and muted-visual plan, plot + purpose promises, story cycles (outer + inner, each setup/tension/payoff), final payoff plan, end/next-video hook, then the Must-pass gate results.
+- Gate lines that need the user (19-21: listening tests, people watching) or a render you did not make are reported as "not run", with what the user should check. Never mark them PASS unseen.
