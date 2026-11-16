@@ -205,4 +205,10 @@ describe('commitPaths', () => {
     expect(git('status', '--porcelain').trim()).toBe('M outside.txt');
     expect(await commitPaths(repo, ['proj'], 'studio: y')).toBeNull();
   });
+  it('drops pathspecs that are neither on disk nor tracked', async () => {
+    writeFileSync(file, 'changed\n');
+    const sha = await commitPaths(repo, ['proj', 'proj/missing.json'], 'studio: z');
+    expect(sha).toBe(git('rev-parse', 'HEAD').trim());
+    expect(await commitPaths(repo, ['nope.json'], 'studio: w')).toBeNull();
+  });
 });

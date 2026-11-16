@@ -35,6 +35,12 @@ export function useVoiceActions(settle: () => Promise<void>, reload: () => Promi
     const j = await r.json();
     return j.error ?? j.warning ?? (j.generated === 0 ? 'No captions needed voice.' : undefined);
   });
+  const clear = (lang: string) => run('Clearing voice...', async () => {
+    const r = await api(`/api/captions/${encodeURIComponent(lang)}/voice`, { method: 'DELETE' });
+    if (!r.ok) throw new Error(await errorOf(r, 'Clearing the voice failed'));
+    const j = await r.json();
+    return j.warning ?? (j.removed === 0 ? 'There was no voice to clear.' : undefined);
+  });
   const importFile = (lang: string, cue: number, file: File) => run('Importing audio...', async () => {
     let seconds: number;
     try { seconds = await audioFileSeconds(file); } catch { throw new Error(`Could not decode ${file.name} as audio.`); }
@@ -43,15 +49,16 @@ export function useVoiceActions(settle: () => Promise<void>, reload: () => Promi
     if (!r.ok) throw new Error(await errorOf(r, 'Import failed'));
     return (await r.json()).warning;
   });
-  return { busy, generate, importFile };
+  return { busy, generate, clear, importFile };
 }
 
 /** The voice row's extra header controls. */
-export const VoiceActions: React.FC<{ lang: string; busy: string | null; onGenerate(cues: 'missing' | 'all', label: string): void; onSettings(): void }> = ({ busy, onGenerate, onSettings }) => (
+export const VoiceActions: React.FC<{ lang: string; busy: string | null; onGenerate(cues: 'missing' | 'all', label: string): void; onClear(): void; onSettings(): void }> = ({ lang, busy, onGenerate, onClear, onSettings }) => (
   busy ? <span className="tl-voice-busy">{busy}</span> : (
     <>
       <button type="button" title="Generate voice for captions that have none" onClick={() => onGenerate('missing', 'Generating missing voice...')}>Generate missing</button>
       <button type="button" title="Replace the voice of every caption (ElevenLabs uses paid credits)" onClick={() => { if (window.confirm('Regenerate the voice for every caption? Existing generated clips are replaced.')) onGenerate('all', 'Regenerating voice...'); }}>Regenerate all</button>
+      <button type="button" title="Remove every voice clip of this language and delete the generated files" onClick={() => { if (window.confirm(`Clear the ${lang} caption voice? All its voice clips are removed and their generated audio files are deleted.`)) onClear(); }}>Clear</button>
       <button type="button" aria-label="Voice settings" title="Voice settings" onClick={onSettings}>⚙</button>
     </>
   )
@@ -79,6 +86,8 @@ export const VoiceSettingsDialog: React.FC<{ lang: string; onClose(): void }> = 
     setPlaying(null);
   }, []);
   useEffect(() => stopSample, [stopSample]);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
     let live = true;
@@ -119,7 +128,9 @@ export const VoiceSettingsDialog: React.FC<{ lang: string; onClose(): void }> = 
       if (key.trim()) body.elevenApiKey = key.trim();
       const r = await api('/api/tts/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error(await errorOf(r, 'Could not synthesize the sample'));
-      const url = URL.createObjectURL(await r.blob());
+      const blob = await r.blob();
+      if (!mounted.current) return; // dialog closed while loading: don't play or leak an object URL
+      const url = URL.createObjectURL(blob);
       const el = new Audio(url);
       audio.current = { el, url };
       el.onended = stopSample;

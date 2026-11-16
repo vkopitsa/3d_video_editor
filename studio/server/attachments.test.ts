@@ -69,6 +69,10 @@ describe('AttachmentStore', () => {
 });
 
 describe('toContentBlocks', () => {
+  it('strips quotes and angle brackets from text file names', () => {
+    const [, b] = toContentBlocks('hi', [{ id: '1', name: 'a"><x.txt', kind: 'text', mediaType: 'text/plain', data: Buffer.from('body') }]);
+    expect(b).toEqual({ type: 'text', text: '<file name="ax.txt">\nbody\n</file>' });
+  });
   it('orders text, image note, image, document, then text files', () => {
     const blocks = toContentBlocks('hi', [
       { id: '1', name: 'n.txt', kind: 'text', mediaType: 'text/plain', data: Buffer.from('body') },

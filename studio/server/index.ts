@@ -27,7 +27,7 @@ import { randomBytes } from 'node:crypto';
 import { adoptProjectAuth, authStatus, handleCallback, signOut, startAuth } from './mcpOAuth';
 import { lfsReady } from './lfs';
 import { getSettings, getSettingsView, listLocalVoices, previewVoice, updateSettings } from './tts';
-import { generateVoice, importVoice } from './voice';
+import { clearVoice, generateVoice, importVoice } from './voice';
 import { ExportManager, exportInfo, type ExportMsg, type ExportOptions } from './export';
 import { isLangCode } from '@studio/contract/src/captions';
 import { commitPaths } from './git';
@@ -172,11 +172,17 @@ async function main() {
   // Assets live in <project>/public. Changes are refused while busy and committed only when Git LFS is set up
   // (binary installed AND `git lfs install` run; see lfsReady).
   const LFS_WARNING = 'Git LFS is not set up, so this change was saved but not committed. Install it with: sudo apt install git-lfs && git lfs install';
+  /** Commits `paths`; a failure is returned as a warning string (the change itself is already saved). */
+  const tryCommit = async (paths: string[], message: string): Promise<string | undefined> => {
+    try { await commitPaths(repoDir, paths, message); }
+    catch (e) { return `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
+    return undefined;
+  };
   const afterAssetChange = async (ctx: ProjectContext, message: string, path: string) => {
     broadcast({ type: 'assets-changed' });
     if (!(await lfsReady(repoDir))) return { ok: true, path, warning: LFS_WARNING };
-    await commitPaths(repoDir, [`${ctx.dir}/public`], message);
-    return { ok: true, path };
+    const warning = await tryCommit([`${ctx.dir}/public`], message);
+    return { ok: true, path, ...(warning ? { warning } : {}) };
   };
   const assetError = (res: express.Response, e: unknown) => res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   /**
@@ -239,8 +245,8 @@ async function main() {
       const r = await setProjectFormat(ctx.dir, req.body?.width, req.body?.height);
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       broadcast({ type: 'format-changed', width: r.width, height: r.height });
-      await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set video format to ${r.width}x${r.height}`);
-      res.json({ ok: true, width: r.width, height: r.height });
+      const warning = await tryCommit([`${ctx.dir}/studio.json`], `studio: set video format to ${r.width}x${r.height}`);
+      res.json({ ok: true, width: r.width, height: r.height, ...(warning ? { warning } : {}) });
     });
   });
   // Camera framing: `camera` in studio.json (null/{} resets). Same held change + commit as format (no Studio-Turn trailer).
@@ -252,8 +258,8 @@ async function main() {
       if (!r.ok) { res.status(400).json({ error: r.error }); return; }
       const d = r.camera;
       const desc = d ? [d.distance !== undefined && `distance ${d.distance}`, d.fov !== undefined && `fov ${d.fov}`, d.heightOffset !== undefined && `height ${d.heightOffset}`, d.keys?.length && `${d.keys.length} keyframes`].filter(Boolean).join(', ') : 'reset to default';
-      await commitPaths(repoDir, [`${ctx.dir}/studio.json`], `studio: set camera ${desc || 'reset to default'}`);
-      res.json({ ok: true, camera: r.camera });
+      const warning = await tryCommit([`${ctx.dir}/studio.json`], `studio: set camera ${desc || 'reset to default'}`);
+      res.json({ ok: true, camera: r.camera, ...(warning ? { warning } : {}) });
     });
   });
   // Captions: public/captions/<lang>.srt + studio.json `captions`. Same held change + commit as assets (no Studio-Turn trailer).
@@ -277,8 +283,8 @@ async function main() {
       const r = await fn();
       if (!r.ok) { res.status(r.status ?? 400).json({ error: r.error }); return; }
       broadcast({ type: 'captions-changed' });
-      await commitPaths(repoDir, r.files, message);
-      res.json({ ok: true, ...(r.info as object) });
+      const warning = await tryCommit(r.files, message);
+      res.json({ ok: true, ...(r.info as object), ...(warning ? { warning } : {}) });
     });
   };
   app.put('/api/captions/:lang', express.json({ limit: MAX_CAPTION_BYTES + 4096 }), async (req, res) => {
@@ -433,11 +439,11 @@ async function main() {
   app.get('/api/tts/voices', async (_req, res) => {
     try { res.json({ platform: process.platform, voices: await listLocalVoices() }); } catch (e) { assetError(res, e); }
   });
-  const commitVoice = async (ctx: ProjectContext, lang: string): Promise<string | undefined> => {
+  const commitVoice = async (ctx: ProjectContext, lang: string, action = 'generate'): Promise<string | undefined> => {
     broadcast({ type: 'assets-changed' });
     broadcast({ type: 'audio-tracks-changed' });
     if (!(await lfsReady(repoDir))) return LFS_WARNING;
-    try { await commitPaths(repoDir, [`${ctx.dir}/public`, `${ctx.dir}/${AUDIO_TRACKS_FILE}`], `studio: generate caption voice (${lang})`); }
+    try { await commitPaths(repoDir, [`${ctx.dir}/public`, `${ctx.dir}/${AUDIO_TRACKS_FILE}`], `studio: ${action} caption voice (${lang})`); }
     catch (e) { return `Saved, but the commit failed: ${e instanceof Error ? e.message : e}`; }
     return undefined;
   };
@@ -457,6 +463,19 @@ async function main() {
       res.json({ ok: true, generated: r.generated, ...(r.error ? { error: r.error } : {}), ...(warning ? { warning } : {}) });
     });
   });
+  // Removes every voice clip of the language and deletes the generated files; the voice track itself stays.
+  app.delete('/api/captions/:lang/voice', async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    const lang = req.params.lang;
+    if (!isLangCode(lang)) { res.status(400).json({ error: 'Invalid language code.' }); return; }
+    await assetChange(res, ctx, async () => {
+      const r = await clearVoice(ctx.dir, lang);
+      if (!r.ok) { res.status(r.status ?? 400).json({ error: r.error }); return; }
+      const warning = r.removed ? await commitVoice(ctx, lang, 'clear') : undefined;
+      res.json({ ok: true, removed: r.removed, ...(warning ? { warning } : {}) });
+    });
+  });
   app.post('/api/captions/:lang/voice/import', async (req, res) => {
     const ctx = needProject(res);
     if (!ctx) return;
@@ -464,6 +483,7 @@ async function main() {
     if (!isLangCode(lang)) { res.status(400).json({ error: 'Invalid language code.' }); return; }
     const len = Number(req.headers['content-length']);
     if (Number.isFinite(len) && len > MAX_ASSET_BYTES) { res.setHeader('Connection', 'close'); res.status(413).json({ error: tooLargeMessage(MAX_ASSET_BYTES) }); return; }
+    if (typeof req.query.cue !== 'string' || req.query.cue.trim() === '') { res.status(400).json({ error: 'The caption cue is missing.' }); return; }
     await assetChange(res, ctx, async () => {
       const r = await importVoice(ctx.dir, lang, Number(req.query.cue), typeof req.query.name === 'string' ? req.query.name : '', Number(req.query.seconds), req);
       if (!r.ok) {
@@ -471,7 +491,7 @@ async function main() {
         res.status(r.status ?? 400).json({ error: r.error });
         return;
       }
-      const warning = await commitVoice(ctx, lang);
+      const warning = await commitVoice(ctx, lang, 'import');
       res.json({ ok: true, path: r.path, ...(warning ? { warning } : {}) });
     });
   });
@@ -623,6 +643,7 @@ async function main() {
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   wss.on('connection', (ws) => {
+    ws.on('error', () => ws.terminate()); // a malformed frame must not become an uncaught 'error' event
     const ctx = host.current();
     ws.send(JSON.stringify({ type: 'hello' }));
     for (const m of ctx?.session.hello() ?? []) ws.send(JSON.stringify(m)); // history before state: state re-adds pending approvals

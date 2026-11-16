@@ -67,6 +67,8 @@ export const Timeline: React.FC = () => {
   const [fitted, setFitted] = useState(false);
   const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
   const dHeld = useRef(false);
+  const dragEnd = useRef<(() => void) | null>(null); // tears down the active window drag listeners
+  useEffect(() => () => dragEnd.current?.(), []);
   const { hidden, toggle } = useHiddenRows();
   const audio = useAudioTracks();
   const [selected, setSelected] = useState<string | null>(null);
@@ -143,8 +145,10 @@ export const Timeline: React.FC = () => {
     const dn = (e: KeyboardEvent) => { if (isD(e)) dHeld.current = true; };
     const up = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'd') dHeld.current = false; };
     window.addEventListener('keydown', dn);
+    const blur = () => { dHeld.current = false; }; // keyup is lost when the window loses focus
     window.addEventListener('keyup', up);
-    return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); };
+    window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
   }, []);
 
   useEffect(() => { // Delete removes the selected clip
@@ -176,17 +180,26 @@ export const Timeline: React.FC = () => {
       if (Math.abs(ev.clientX - x0) > DRAG_PX) moved = true;
       if (moved) setDrag({ a, b: timeAt(ev.clientX) });
     };
-    const up = (ev: PointerEvent) => {
+    const cleanup = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      dragEnd.current = null;
+    };
+    const cancel = () => { cleanup(); setDrag(null); };
+    const up = (ev: PointerEvent) => {
+      cleanup();
       setDrag(null);
       if (moved) {
         const [s, t] = [snap(a), snap(timeAt(ev.clientX))].sort((x, y) => x - y);
         if (t > s) addTag({ kind: 'range', start: s, end: t });
       } else seekTime(a);
     };
+    dragEnd.current?.();
+    dragEnd.current = cleanup;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   };
 
   const onRowDown = (e: React.PointerEvent) => {
@@ -202,9 +215,17 @@ export const Timeline: React.FC = () => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => seekTime(timeAt(ev.clientX));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      dragEnd.current = null;
+    };
+    dragEnd.current?.();
+    dragEnd.current = up;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const step = useMemo(() => TICKS.find((s) => s * pps >= 70) ?? 120, [pps]);
@@ -245,7 +266,7 @@ export const Timeline: React.FC = () => {
               collapsed={t.lang ? !!hidden[`voice:${t.lang}`] : undefined} onCollapse={t.lang ? () => toggle(`voice:${t.lang}`) : undefined} />
             {t.lang && !hidden[`voice:${t.lang}`] && viewData.tracks.filter((v) => v.id === voiceTrackId(t.lang!)).map((v) => (
               <AudioHead key={v.id} {...audioHeadProps(v, t.lang)}
-                extra={<VoiceActions lang={t.lang!} busy={voice.busy} onGenerate={(c, label) => void voice.generate(t.lang!, c, label)} onSettings={() => setVoiceSettings(t.lang!)} />} />
+                extra={<VoiceActions lang={t.lang!} busy={voice.busy} onGenerate={(c, label) => void voice.generate(t.lang!, c, label)} onClear={() => void voice.clear(t.lang!)} onSettings={() => setVoiceSettings(t.lang!)} />} />
             ))}
           </React.Fragment>
         ))}

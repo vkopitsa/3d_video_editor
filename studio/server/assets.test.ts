@@ -95,6 +95,12 @@ describe('renameAsset / deleteAsset', () => {
     expect(existsSync(path.join(dir, 'public/audio/new-name.mp3'))).toBe(true);
     expect((await renameAsset(dir, 'audio/new-name.mp3', 'x.exe')).ok).toBe(false);
   });
+  it('case-only rename keeps the plain name (no -2 suffix)', async () => {
+    await addAsset(dir, 'song.mp3', body('a'));
+    const r = await renameAsset(dir, 'audio/song.mp3', 'song.mp3');
+    expect(r).toEqual({ ok: true, path: 'audio/song.mp3' });
+    expect(readdirSync(path.join(dir, 'public/audio'))).toEqual(['song.mp3']);
+  });
   it('deletes', async () => {
     await addAsset(dir, 'song.mp3', body('a'));
     expect((await deleteAsset(dir, 'audio/song.mp3')).ok).toBe(true);

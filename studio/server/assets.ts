@@ -1,7 +1,7 @@
 import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 export type AssetKind = 'audio' | 'image' | 'other';
 export type AssetInfo = { path: string; kind: AssetKind; size: number };
@@ -70,7 +70,10 @@ async function placeUnique(src: string, dir: string, name: string, move: boolean
     const candidate = n === 1 ? name : `${stem}-${n}${ext}`;
     try {
       await fs.link(src, path.join(dir, candidate));
-      if (move) await fs.unlink(src);
+      if (move) {
+        try { await fs.unlink(src); }
+        catch (e) { await fs.rm(path.join(dir, candidate), { force: true }); throw e; } // don't orphan the linked copy
+      }
       return candidate;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
@@ -130,7 +133,17 @@ export async function renameAsset(projectDir: string, rel: string, newName: stri
   if (!clean) return fail(BAD_EXT);
   const dir = path.dirname(abs);
   if (clean === path.basename(abs)) return { ok: true, path: path.relative(await fs.realpath(publicDir(projectDir)), abs).split(path.sep).join('/') };
-  const final = await placeUnique(abs, dir, clean, true);
+  // Case-only rename on a case-insensitive FS: the target name resolves to the file itself, so go through a temp name.
+  let from = abs;
+  const ino = (await fs.stat(abs)).ino;
+  const same = await fs.stat(path.join(dir, clean)).then((t) => t.ino === ino, () => false);
+  if (same) {
+    from = path.join(dir, `.rename-${randomUUID()}`);
+    await fs.rename(abs, from);
+  }
+  let final: string;
+  try { final = await placeUnique(from, dir, clean, true); }
+  catch (e) { if (from !== abs) await fs.rename(from, abs).catch(() => {}); throw e; }
   return { ok: true, path: path.relative(await fs.realpath(publicDir(projectDir)), path.join(dir, final)).split(path.sep).join('/') };
 }
 

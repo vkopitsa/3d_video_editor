@@ -112,7 +112,7 @@ export function toContentBlocks(text: string, atts: Attachment[]): ContentBlock[
     }
   }
   for (const a of atts) {
-    if (a.kind === 'text') blocks.push({ type: 'text', text: `<file name="${a.name}">\n${a.data.toString('utf8')}\n</file>` });
+    if (a.kind === 'text') blocks.push({ type: 'text', text: `<file name="${a.name.replace(/["<>\r\n]/g, '')}">\n${a.data.toString('utf8')}\n</file>` });
   }
   return blocks;
 }

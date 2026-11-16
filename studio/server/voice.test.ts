@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AudioTracksData } from '@studio/contract/src/audioTracks';
 import { readAudioTracks } from './audioTracks';
-import { generateVoice, importVoice, upsertVoiceClips } from './voice';
+import { clearVoice, generateVoice, importVoice, removeVoiceClips, upsertVoiceClips } from './voice';
 import { resetVoiceCache } from './tts';
 import { wav } from './ttsTestUtil';
 
@@ -38,6 +38,19 @@ describe('upsertVoiceClips', () => {
   });
 });
 
+describe('removeVoiceClips', () => {
+  it('removes only the voice clips of that language, from any track', () => {
+    const clip = (id: string, src: string) => ({ id, src, from: 0, trimStart: 0, duration: 10, volume: 1 });
+    const data: AudioTracksData = { version: 1, tracks: [
+      { id: 'voice-en', name: 'Voice (en)', muted: false, volume: 1, clips: [clip('voice-en-0', 'audio/voice-en-0.mp3'), clip('voice-uk-1', 'audio/voice-uk-1.mp3')] },
+      { id: 'music', name: 'Music', muted: false, volume: 1, clips: [clip('voice-en-3', 'audio/voice-en-3.mp3'), clip('m', 'audio/m.mp3')] },
+    ] };
+    const r = removeVoiceClips(data, 'en');
+    expect(r.removed).toEqual(['audio/voice-en-0.mp3', 'audio/voice-en-3.mp3']);
+    expect(r.data.tracks.map((t) => t.clips.map((c) => c.id))).toEqual([['voice-uk-1'], ['m']]);
+  });
+});
+
 describe('generateVoice / importVoice', () => {
   let proj: string;
   const deps = { platform: 'linux' as const, exec: async (_f: string, args: string[]) => { writeFileSync(args[args.indexOf('-w') + 1], wav(1)); return { stdout: '' }; } };
@@ -59,6 +72,18 @@ describe('generateVoice / importVoice', () => {
     expect(await generateVoice(proj, 'uk', [1], { provider: 'local' }, deps)).toMatchObject({ ok: true, generated: 1 });
     expect(existsSync(path.join(proj, 'public/audio/voice-uk-1.wav'))).toBe(false);
     expect(existsSync(path.join(proj, 'public/audio/voice-uk-1-2.wav'))).toBe(true);
+  });
+  it('clears all voice clips of a language and deletes their files, keeping the track and other clips', async () => {
+    await generateVoice(proj, 'uk', 'all', { provider: 'local' }, deps);
+    expect(existsSync(path.join(proj, 'public/audio/voice-uk-0.wav'))).toBe(true);
+    const r = await clearVoice(proj, 'uk');
+    expect(r).toMatchObject({ ok: true, removed: 2 });
+    const data = await readAudioTracks(proj);
+    expect(data.tracks.map((t) => [t.id, t.clips.length])).toEqual([['voice-uk', 0]]);
+    expect(existsSync(path.join(proj, 'public/audio/voice-uk-0.wav'))).toBe(false);
+    expect(existsSync(path.join(proj, 'public/audio/voice-uk-1.wav'))).toBe(false);
+    expect(await clearVoice(proj, 'uk')).toMatchObject({ ok: true, removed: 0 });
+    expect(await clearVoice(proj, 'fr')).toMatchObject({ ok: false });
   });
   it('validates cue indexes and the language', async () => {
     expect(await generateVoice(proj, 'uk', [5], { provider: 'local' }, deps)).toMatchObject({ ok: false });

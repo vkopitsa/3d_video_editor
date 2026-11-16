@@ -233,10 +233,13 @@ function isReadOnlyInspection(cmd: string, projectDir: string): boolean {
       if (args.length < 2 || !pattern(args[0])) return false;
       args = args.slice(1);
     }
+    // Recursive grep over the project root would read `.studio` (chats): ask instead of auto-allowing.
+    const recursive = prog === 'grep' && rest.some((t) => isFlag(t) && t.q === undefined && /^-[a-zA-Z]*r/.test(t.bare));
     paths = [];
     for (const a of args) {
       const v = plain(a);
       if (v === null) return false;
+      if (recursive && path.resolve(projectDir, v) === path.resolve(projectDir)) return false;
       paths.push(v);
     }
   } else return false;

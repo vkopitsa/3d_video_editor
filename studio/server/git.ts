@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { lfsReady } from './lfs';
@@ -7,8 +8,14 @@ import { lfsReady } from './lfs';
 const run = promisify(execFile);
 
 /** Stage and commit only `paths` (pathspec commit, no trailer); null when they have no changes. */
-export async function commitPaths(repoDir: string, paths: string[], message: string): Promise<string | null> {
+export async function commitPaths(repoDir: string, allPaths: string[], message: string): Promise<string | null> {
   const git = async (...args: string[]) => (await run('git', args, { cwd: repoDir, maxBuffer: 64 * 1024 * 1024 })).stdout;
+  // A pathspec that is neither on disk nor tracked makes git abort ("did not match any files"): drop it.
+  const paths: string[] = [];
+  for (const p of allPaths) {
+    if (existsSync(path.resolve(repoDir, p)) || (await git('ls-files', '--', p)).trim() !== '') paths.push(p);
+  }
+  if (paths.length === 0) return null;
   if ((await git('status', '--porcelain', '--', ...paths)).trim() === '') return null;
   await git('add', '--', ...paths);
   await git('-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-m', message, '--', ...paths);

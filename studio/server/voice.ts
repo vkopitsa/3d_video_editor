@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { parseSrt } from '@studio/contract/src/captions';
-import { voiceClipId, voiceTrackId } from '@studio/contract/src/voiceTrack';
+import { parseVoiceClipId, voiceClipId, voiceTrackId } from '@studio/contract/src/voiceTrack';
 import type { AudioClip, AudioTracksData } from '@studio/contract/src/audioTracks';
 import { addAsset, deleteAsset, sanitizeAssetName } from './assets';
 import { readAudioTracks, saveAudioTracks } from './audioTracks';
@@ -34,6 +34,23 @@ export function upsertVoiceClips(data: AudioTracksData, lang: string, items: Voi
   }
   tracks = tracks.map((t) => ({ ...t, clips: t.clips.sort((a, b) => a.from - b.from) }));
   return { data: { ...data, tracks }, replaced, skipped };
+}
+
+/**
+ * Pure. Removes every voice clip of `lang` (id `voice-<lang>-<cue>`) from whichever track holds it. The tracks themselves
+ * (with their mute/volume) are kept. `removed` lists the sources of the removed clips.
+ */
+export function removeVoiceClips(data: AudioTracksData, lang: string): { data: AudioTracksData; removed: string[] } {
+  const removed: string[] = [];
+  const tracks = data.tracks.map((t) => ({
+    ...t,
+    clips: t.clips.filter((c) => {
+      const isVoice = parseVoiceClipId(c.id)?.lang === lang;
+      if (isVoice) removed.push(c.src);
+      return !isVoice;
+    }),
+  }));
+  return { data: { ...data, tracks }, removed };
 }
 
 /** Deletes replaced generated files, but never one still referenced or not named like a voice file. */
@@ -86,6 +103,19 @@ export async function generateVoice(projectDir: string, lang: string, which: num
   if (!saved.ok) return fail(saved.error);
   await dropReplaced(projectDir, lang, up.replaced, up.data);
   return { ok: true, generated: items.length - up.skipped.length, ...(error ? { error } : {}), data: up.data };
+}
+
+/** Removes all voice clips of `lang` and deletes their generated files (only `voice-<lang>-*` files no clip still uses). */
+export async function clearVoice(projectDir: string, lang: string): Promise<{ ok: true; removed: number; data: AudioTracksData } | Fail> {
+  const c = await readCaption(projectDir, lang);
+  if (!c.ok) return fail(c.error, c.status ?? 400);
+  const tracks = await readAudioTracks(projectDir);
+  const r = removeVoiceClips(tracks, lang);
+  if (!r.removed.length) return { ok: true, removed: 0, data: tracks };
+  const saved = await saveAudioTracks(projectDir, r.data);
+  if (!saved.ok) return fail(saved.error);
+  await dropReplaced(projectDir, lang, r.removed, r.data);
+  return { ok: true, removed: r.removed.length, data: r.data };
 }
 
 /** Attaches a user-provided audio file (raw stream) to a cue; `seconds` is its decoded duration, measured by the client. */
