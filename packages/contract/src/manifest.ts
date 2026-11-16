@@ -1,7 +1,9 @@
 import { isLangCode } from './captions';
 import { validateCamera, type CameraSettings } from './camera';
+import { validateSceneStory, type SceneStory } from './story';
 
-export type SceneDef = { id: string; label: string; start: number; end: number }; // seconds
+/** start/end in seconds. role, purpose and energy are the story skeleton (see story.ts): metadata, never timing. */
+export type SceneDef = { id: string; label: string; start: number; end: number } & SceneStory;
 export type PartInfo = { id: string; label: string; group: string; instanced?: boolean; instanceLabel?: string };
 export type StudioManifest = {
   id: string; title: string; compositionId: string;
@@ -39,6 +41,7 @@ export function validateManifest(m: StudioManifest): string[] {
   };
   checkIds('scene', m.scenes.map((s) => s.id));
   checkIds('part', m.parts.map((p) => p.id));
+  for (const s of m.scenes) errors.push(...validateSceneStory(s));
 
   const camErr = validateCamera(m.camera, m.durationInFrames);
   if (camErr) errors.push(camErr);

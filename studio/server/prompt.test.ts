@@ -7,6 +7,17 @@ const manifest = {
 } as unknown as StudioManifest;
 
 describe('buildPrompt', () => {
+  it('adds the story role, energy and purpose of a tagged scene and of a tagged part\'s scene', () => {
+    const m = { scenes: [{ id: 'drive', label: 'Drive', start: 125, end: 152, role: 'payoff', energy: 'peak', purpose: 'the  trick revealed' }, { id: 'b', label: 'B', start: 152, end: 160 }], parts: [] } as unknown as StudioManifest;
+    const out = buildPrompt('x', [
+      { kind: 'scene', sceneId: 'drive', label: 'Drive', start: 125, end: 152 },
+      { kind: 'scene', sceneId: 'b', label: 'B', start: 152, end: 160 },
+      { kind: 'part', partId: 'p', label: 'P', frame: 3900, time: 130, sceneId: 'drive' },
+    ], m, {});
+    expect(out).toContain('- Scene "Drive" (drive), 125–152s, story role payoff peak (why: the trick revealed)');
+    expect(out).toContain('- Scene "B" (b), 152–160s\n');
+    expect(out).toContain('scene drive 125–152s, story role payoff peak (why: the trick revealed), source unknown');
+  });
   it('renders user text, context and rules', () => {
     const out = buildPrompt(
       'make teeth sharper',

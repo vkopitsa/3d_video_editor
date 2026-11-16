@@ -34,8 +34,14 @@ describe('formatters', () => {
     expect(o).toContain('no audio-tracks.json');
     expect(o.split('\n').length).toBeLessThan(15);
   });
+  it('scenes show the story role, energy and purpose when set', () => {
+    const withStory = { ...m, scenes: [{ id: 'a', label: 'A', start: 0, end: 10, role: 'hook', energy: 'peak', purpose: 'will it work?' }, { id: 'b', label: 'B', start: 10, end: 300, role: 'payoff' }] };
+    expect(formatScenes(withStory, { topic: 'scenes' })).toBe('a f0-300 0:00-0:10 A [hook peak] why: will it work?\nb f300-9000 0:10-5:00 B [payoff]\nstory check:\n- "B" has no purpose (why the viewer cares).');
+    withStory.scenes[1].purpose = 'it works';
+    expect(formatScenes(withStory, { topic: 'scenes' })).toContain('\nstory check: ok');
+  });
   it('scenes in frames and m:ss, with filter', () => {
-    expect(formatScenes(m, { topic: 'scenes' })).toBe('a f0-300 0:00-0:10 A\nb f300-9000 0:10-5:00 B');
+    expect(formatScenes(m, { topic: 'scenes' })).toBe('a f0-300 0:00-0:10 A\nb f300-9000 0:10-5:00 B\nstory check:\n- No story roles yet. Give every scene a role: hook, setup, progress or payoff.');
     expect(formatScenes(m, { topic: 'scenes', from: 400 })).toBe('b f300-9000 0:10-5:00 B');
   });
   it('camera prints only present fields and a note', () => {

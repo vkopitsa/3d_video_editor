@@ -11,6 +11,7 @@ function mmss(seconds: number): string {
 export const RULES = [
   'Keep frames deterministic: every frame must be a pure function of the frame number (no Date.now, no Math.random, no physics stepping).',
   "Do not move scene timings, camera keys or highlight windows unless the request asks for it.",
+  'Story skeleton: each scene in studio.json may carry role (hook, setup, progress, payoff), purpose (one line: why the viewer cares, at most 200 characters) and energy (peak, valley). They are metadata, so setting them never moves timing. When you add or re-cut scenes, set them for every scene: hook first, a setup or progress before each payoff, a payoff last.',
   'Keep part ids stable: never rename or remove a part id unless the request asks for it.',
   'Captions: public/captions/<lang>.srt (SRT; <lang> like uk, en), listed in studio.json captions.languages. Keep cue timing in sync with the video; a translation is a new file with the same timings, added to captions.languages.',
   'Use mcp__studio__get_context (topics: overview, scenes, camera, captions, audio, parts, settings; filter with from/to/query) for project facts instead of reading large files.',
@@ -29,6 +30,11 @@ export function buildPrompt(
 ): string {
   const scene = (id: string) => manifest.scenes.find((s) => s.id === id);
   const one = (x: string) => x.replace(/\s+/g, ' ');
+  // Story skeleton of a tagged scene (role, energy, purpose), read from the current manifest, so the agent edits to the scene's role.
+  const story = (sc: StudioManifest['scenes'][number] | undefined) => {
+    if (!sc?.role) return '';
+    return `, story role ${[sc.role, sc.energy].filter(Boolean).join(' ')}` + (sc.purpose ? ` (why: ${one(sc.purpose)})` : '');
+  };
   const lines = tags.map((t) => {
     if (t.kind === 'part') {
       const src = sources[t.partId];
@@ -37,11 +43,11 @@ export function buildPrompt(
         `- Part "${one(t.label)}" (${t.partId})` +
         (t.instance !== undefined ? `, instance ${t.instance}` : '') +
         `, at ${mmss(t.time)} (frame ${t.frame})` +
-        `, scene ${t.sceneId}` + (sc ? ` ${sc.start}–${sc.end}s` : '') +
+        `, scene ${t.sceneId}` + (sc ? ` ${sc.start}–${sc.end}s` : '') + story(sc) +
         `, source ${src ? `${src.file}:${src.line}` : 'unknown'}`
       );
     }
-    if (t.kind === 'scene') return `- Scene "${one(t.label)}" (${t.sceneId}), ${t.start}–${t.end}s`;
+    if (t.kind === 'scene') return `- Scene "${one(t.label)}" (${t.sceneId}), ${t.start}–${t.end}s` + story(scene(t.sceneId));
     if (t.kind === 'asset') return `- Asset: ${t.path} (use staticFile("${t.path.replace(/^public\//, '')}"))`;
     return `- Time range ${t.start}–${t.end}s (${mmss(t.start)}–${mmss(t.end)})`;
   });

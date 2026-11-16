@@ -51,4 +51,11 @@ describe('validateManifest', () => {
     m.captions = { languages: ['uk', '../x', 'uk'], active: 'fr' };
     expect(validateManifest(m)).toHaveLength(3);
   });
+  it('accepts story fields on a scene and rejects an unknown role', () => {
+    const m = base();
+    m.scenes[0] = { ...m.scenes[0], role: 'hook', purpose: 'why it matters', energy: 'peak' };
+    expect(validateManifest(m)).toEqual([]);
+    m.scenes[1] = { ...m.scenes[1], role: 'intro' as never };
+    expect(validateManifest(m)).toHaveLength(1);
+  });
 });

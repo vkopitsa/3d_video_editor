@@ -326,9 +326,9 @@ export const Timeline: React.FC = () => {
             {!hidden.scenes && m.scenes.map((s) => (
               <button
                 key={s.id}
-                className={`tl-clip${sceneTagged.has(s.id) ? ' tagged' : ''}`}
+                className={`tl-clip${sceneTagged.has(s.id) ? ' tagged' : ''}${s.role ? ` role-${s.role}` : ''}`}
                 style={{ left: x(s.start), width: x(s.end - s.start) - 1 }}
-                title={`${s.label} (${fmtTime(s.start, tf)}–${fmtTime(s.end, tf)})`}
+                title={`${s.label} (${fmtTime(s.start, tf)}–${fmtTime(s.end, tf)})${s.role ? `. ${s.role[0].toUpperCase()}${s.role.slice(1)}${s.purpose ? `: ${s.purpose}` : ''}` : ''}`}
                 onClick={() => addTag(sceneTag(s))}
               >
                 {s.label}

@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { runAgent } from './agent';
 import { setProjectFormat } from './format';
 import { setProjectCamera } from './camera';
+import { setSceneStory } from './story';
 import { watchProject } from './projectWatcher';
 import { addLanguage, getCaptions, readCaption, removeLanguage, setCaptionSettings, writeCaption, MAX_CAPTION_BYTES } from './captions';
 import { AttachmentStore, attachmentUpload } from './attachments';
@@ -260,6 +261,17 @@ async function main() {
       const desc = d ? [d.distance !== undefined && `distance ${d.distance}`, d.fov !== undefined && `fov ${d.fov}`, d.heightOffset !== undefined && `height ${d.heightOffset}`, d.keys?.length && `${d.keys.length} keyframes`].filter(Boolean).join(', ') : 'reset to default';
       const warning = await tryCommit([`${ctx.dir}/studio.json`], `studio: set camera ${desc || 'reset to default'}`);
       res.json({ ok: true, camera: r.camera, ...(warning ? { warning } : {}) });
+    });
+  });
+  // Story skeleton: role, purpose and energy of scenes in studio.json (never timing). Same held change + commit as camera.
+  app.post('/api/story', express.json(), async (req, res) => {
+    const ctx = needProject(res);
+    if (!ctx) return;
+    await assetChange(res, ctx, async () => {
+      const r = await setSceneStory(ctx.dir, req.body?.scenes);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      const warning = await tryCommit([`${ctx.dir}/studio.json`], 'studio: update story structure');
+      res.json({ ok: true, scenes: r.scenes, warnings: r.warnings, ...(warning ? { warning } : {}) });
     });
   });
   // Captions: public/captions/<lang>.srt + studio.json `captions`. Same held change + commit as assets (no Studio-Turn trailer).

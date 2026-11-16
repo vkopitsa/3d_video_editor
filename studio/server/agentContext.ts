@@ -1,3 +1,4 @@
+import { storyWarnings } from '@studio/contract/src/story';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -20,7 +21,7 @@ export type Manifest = {
   durationInFrames?: number;
   captions?: { languages?: string[]; burnIn?: boolean; active?: string };
   scripts?: Record<string, string>;
-  scenes?: { id: string; label?: string; start: number; end: number }[];
+  scenes?: { id: string; label?: string; start: number; end: number; role?: string; purpose?: string; energy?: string }[];
   parts?: { id: string; label?: string; group?: string; instanceLabel?: string }[];
   camera?: { keys?: { frame: number; distance?: number; heightOffset?: number; fov?: number }[] };
 };
@@ -96,7 +97,14 @@ export function formatScenes(m: Manifest, q: ContextQuery): string {
   // studio.json scene start/end are seconds.
   const rows = (m.scenes ?? []).map((s) => ({ s, a: Math.round(s.start * fps), b: Math.round(s.end * fps) })).filter((r) => overlaps(r.a, r.b, q));
   if (!rows.length) return 'no scenes';
-  return capLines(rows.map(({ s, a, b }) => `${s.id} f${a}-${b} ${mmss(a, fps)}-${mmss(b, fps)} ${s.label ?? ''}`.trimEnd()));
+  // Story skeleton (role, energy, purpose) follows the label when a scene has it.
+  const story = (s: NonNullable<Manifest['scenes']>[number]) => [s.role && `[${[s.role, s.energy].filter(Boolean).join(' ')}]`, s.purpose && `why: ${s.purpose}`].filter(Boolean).join(' ');
+  const lines = rows.map(({ s, a, b }) => `${s.id} f${a}-${b} ${mmss(a, fps)}-${mmss(b, fps)} ${s.label ?? ''} ${story(s)}`.replace(/ +/g, ' ').trimEnd());
+  // The whole-video structure check only makes sense unfiltered.
+  if (q.from !== undefined || q.to !== undefined || q.query) return capLines(lines);
+  const warnings = storyWarnings((m.scenes ?? []) as Parameters<typeof storyWarnings>[0]);
+  const check = warnings.length ? ['story check:', ...warnings.map((w) => `- ${w}`)] : ['story check: ok'];
+  return capLines(lines, MAX_CHARS - check.join('\n').length - 1) + '\n' + check.join('\n');
 }
 
 export function formatCamera(m: Manifest, q: ContextQuery): string {
