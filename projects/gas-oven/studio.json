@@ -24,49 +24,73 @@
       "id": "intro",
       "label": "Hook: Thanksgiving kitchen",
       "start": 0,
-      "end": 30
+      "end": 30,
+      "role": "hook",
+      "energy": "peak",
+      "purpose": "A whole Thanksgiving dinner depends on one machine. Promise: we cook it all and learn why gas keeps the turkey juicy."
     },
     {
       "id": "exterior",
       "label": "The oven outside",
       "start": 30,
-      "end": 60
+      "end": 60,
+      "role": "setup",
+      "energy": "valley",
+      "purpose": "Meet the oven from outside: the shell, door and controls that hold the heat in and steer it."
     },
     {
       "id": "burner",
       "label": "Gas, igniter and burner",
       "start": 60,
-      "end": 100
+      "end": 100,
+      "role": "progress",
+      "energy": "peak",
+      "purpose": "Where the heat comes from: gas, a spark and a blue flame that also makes water vapor. That vapor matters later."
     },
     {
       "id": "cavity",
       "label": "Inside: racks and heat",
       "start": 100,
-      "end": 140
+      "end": 140,
+      "role": "progress",
+      "energy": "valley",
+      "purpose": "Where the heat goes: racks, probe and vent decide how each dish cooks. Lower rack for turkey, upper for pies."
     },
     {
       "id": "turkey",
       "label": "Turkey goes in",
       "start": 140,
-      "end": 190
+      "end": 190,
+      "role": "payoff",
+      "energy": "peak",
+      "purpose": "The turkey goes in and the first promise is answered: moist gas heat on the lower rack keeps it juicy."
     },
     {
       "id": "pies",
       "label": "Pies and the gravy pot",
       "start": 190,
-      "end": 240
+      "end": 240,
+      "role": "progress",
+      "energy": "valley",
+      "purpose": "Can one oven cook everything at once? Gravy on the cooktop, pies above, turkey below."
     },
     {
       "id": "feast",
       "label": "Out of the oven: the feast",
       "start": 240,
-      "end": 280
+      "end": 280,
+      "role": "payoff",
+      "energy": "peak",
+      "purpose": "The dinner is done: golden turkey out, flame off, table set. The whole-meal promise is delivered."
     },
     {
       "id": "finale",
       "label": "Thankful finale",
       "start": 280,
-      "end": 300
+      "end": 300,
+      "role": "payoff",
+      "energy": "valley",
+      "purpose": "A warm close on the decorated kitchen: Happy Thanksgiving."
     }
   ],
   "parts": [
