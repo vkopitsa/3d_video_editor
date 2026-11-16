@@ -79,11 +79,13 @@ export const AudioRows: React.FC<Props> = ({ data, set, latest, fps, totalFrames
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       setDragId(null);
       if (moved) set(latest.current, true);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   // One drop target for all lanes: a lane gets the clip where it is dropped; anywhere else adds a track.

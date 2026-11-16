@@ -56,8 +56,8 @@ export function useVoiceActions(settle: () => Promise<void>, reload: () => Promi
 export const VoiceActions: React.FC<{ lang: string; busy: string | null; onGenerate(cues: 'missing' | 'all', label: string): void; onClear(): void; onSettings(): void }> = ({ lang, busy, onGenerate, onClear, onSettings }) => (
   busy ? <span className="tl-voice-busy">{busy}</span> : (
     <>
-      <button type="button" title="Generate voice for captions that have none" onClick={() => onGenerate('missing', 'Generating missing voice...')}>Generate missing</button>
-      <button type="button" title="Replace the voice of every caption (ElevenLabs uses paid credits)" onClick={() => { if (window.confirm('Regenerate the voice for every caption? Existing generated clips are replaced.')) onGenerate('all', 'Regenerating voice...'); }}>Regenerate all</button>
+      <button type="button" title="Generate missing: voice for captions that have none" onClick={() => onGenerate('missing', 'Generating missing voice...')}>Missing</button>
+      <button type="button" title="Redo all: replace the voice of every caption (ElevenLabs uses paid credits)" onClick={() => { if (window.confirm('Regenerate the voice for every caption? Existing generated clips are replaced.')) onGenerate('all', 'Regenerating voice...'); }}>Redo all</button>
       <button type="button" title="Remove every voice clip of this language and delete the generated files" onClick={() => { if (window.confirm(`Clear the ${lang} caption voice? All its voice clips are removed and their generated audio files are deleted.`)) onClear(); }}>Clear</button>
       <button type="button" aria-label="Voice settings" title="Voice settings" onClick={onSettings}>⚙</button>
     </>

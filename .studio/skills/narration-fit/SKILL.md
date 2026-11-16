@@ -47,5 +47,5 @@ Count words per cue against its window (a few lines of `node -e` over the SRT is
 After the voice is generated, check `audio-tracks.json`: on each `voice-<lang>` track, every clip must satisfy
 `from + duration ≤ next.from`. Any overlap means that cue's text is still too long: shorten it and regenerate just that cue.
 
-Tell the user that existing voice clips must be regenerated after a text change (timeline Voice row → **Regenerate all**,
+Tell the user that existing voice clips must be regenerated after a text change (timeline Voice row → **Redo all**,
 or right-click a cue → **Generate voice**); never generate paid voice yourself unless asked.

@@ -115,6 +115,14 @@ export const Timeline: React.FC = () => {
     if (!fitted && scroller.current && scroller.current.clientWidth > 0) { setPps(minPps()); setFitted(true); }
   });
 
+  useEffect(() => { // keep the whole video reachable when the panel widens (no empty gap right of the end)
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setPps((cur) => Math.max(cur, minPps())));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [total]);
+
   const zoom = useCallback((factor: number, anchorX?: number) => {
     const el = scroller.current;
     setPps((cur) => {
@@ -302,7 +310,7 @@ export const Timeline: React.FC = () => {
             <React.Fragment key={t.key}>
               <div className="tl-row subs">
                 {!hidden[t.key] && t.cues.map((c, i) => (
-                  <div key={c.start} className={`tl-cue${t.lang && audio.data.tracks.some((v) => v.clips.some((cl) => cl.id === voiceClipId(t.lang!, i))) ? ' has-voice' : ''}`}
+                  <div key={`${i}-${c.start}`} className={`tl-cue${t.lang && audio.data.tracks.some((v) => v.clips.some((cl) => cl.id === voiceClipId(t.lang!, i))) ? ' has-voice' : ''}`}
                     style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={t.lang ? `${c.text}\n(right-click: generate or import voice)` : c.text}
                     onContextMenu={t.lang ? (e) => { e.preventDefault(); setCueMenu({ x: e.clientX, y: e.clientY, lang: t.lang!, cue: i }); } : undefined}>
                     {c.text}
@@ -333,7 +341,7 @@ export const Timeline: React.FC = () => {
       </div>
       </div>
       {cueMenu && (
-        <div className="tl-cue-menu" role="menu" style={{ left: cueMenu.x, top: cueMenu.y }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="tl-cue-menu" role="menu" style={{ left: Math.max(0, Math.min(cueMenu.x, window.innerWidth - 180)), top: Math.max(0, Math.min(cueMenu.y, window.innerHeight - 90)) }} onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { const c = cueMenu; setCueMenu(null); void voice.generate(c.lang, [c.cue], 'Generating voice...'); }}>Generate voice</button>
           <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { importTarget.current = { lang: cueMenu.lang, cue: cueMenu.cue }; setCueMenu(null); fileInput.current?.click(); }}>Import audio file…</button>
         </div>

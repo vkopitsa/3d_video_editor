@@ -72,10 +72,12 @@ export const AutomationLane: React.FC<Props> = ({ points, lo, hi, fallback, fps,
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       if (moved || force) onChange(cur, true);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const onLineDown = (e: React.PointerEvent) => {
@@ -103,12 +105,14 @@ export const AutomationLane: React.FC<Props> = ({ points, lo, hi, fallback, fps,
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       setDraft(null);
       if (moved) onChange(addRange(pts.current, a, b, fallback, bounds), true);
       onRangeDone?.();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const sample = (frame: number) => valueAt(points, frame, fallback);
