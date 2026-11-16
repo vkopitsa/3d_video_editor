@@ -111,7 +111,7 @@ First 30 s
 8. Body starts on time (default ~20 s).
 
 Watch to the end
-9. A scene skeleton exists; every scene is setup → progress → payoff; nothing sits outside it.
+9. A scene skeleton exists; every scene is setup → progress → payoff; nothing sits outside it. In this repo: every scene in `studio.json` has role, purpose and energy, and the story check is `ok`.
 10. Plot and purpose promises are both set up; the viewer has a reason to care before context.
 11. Outer payoff is re-teased before each inner payoff; signposts keep the viewer oriented.
 12. No stretch of narration over a static frame; a new shot or change every 3-5 s in the body.
@@ -136,6 +136,12 @@ Shorts use lines 3, 6, 9, 10, 12, 16 and 18, plus: reason to care in the first s
 - These videos are faceless 3D explainers. Ignore talking-head advice (A-roll, host persona, face thumbnails). The subject is the character: give the machine a personality and a desire. Show effort as build-up (wireframe → render, exploded view, part count).
 - In 3D/Remotion terms: the "first shot" is the opening camera key and composition; "B-roll/cuts" are camera keys and highlight windows; "music/SFX" go through audio tracks (see the `add-sfx` skill). "Something always moves" = a camera move, highlight window or scene change under every caption cue.
 - Muted hook = captions plus on-screen text and the opening composition.
+- **The scene skeleton lives in `studio.json`, on each scene:** `role` (`hook`, `setup`, `progress`, `payoff`), `purpose` (one line, ≤200 chars: why the viewer cares here, not what is shown) and `energy` (`peak`, `valley`). They are metadata: setting them never moves timing, so they are allowed on existing videos. Studio shows them as a colour band on the timeline and in the Story tab.
+  - **New project, new scene or re-cut:** write all three fields for every scene as part of the same change. A scene without a role is unfinished work.
+  - **Any other change to an existing project:** read the skeleton first (`mcp__studio__get_context` topic `scenes`, or `studio.json`). If roles are missing, fill them in from the captions before judging the video. Then make the change fit the scene's role: a hook scene gets hook pacing, a payoff scene gets the wide shot and the music hit.
+  - **Structure rules, checked by Studio's "story check"** (end of the `scenes` context, and the Story tab): the first scene is the hook and is ≤45 s; a hook appears only first; every payoff has a setup or progress scene since the previous payoff; the last scene is a payoff; every scene has a role and a purpose; never 3 scenes in a row at the same energy.
+  - Finish only when the story check says `ok`, or name each remaining warning and why it stays. If fixing a warning would need a timing change on an existing video, report it instead of moving scenes.
+  - Map roles to cycles: outer cycle = hook → … → final payoff; each inner cycle = setup → progress(es) → payoff. Peaks open a cycle, valleys explore inside it.
 - **Zoom/distance goes in the Studio timeline (`studio.json` `camera.keys`), not in code.** Map the plan onto it: tight 0.5-0.9 (detail, slow push, snap-in), normal 1-1.5 (explaining a mechanism), wide 1.8-3 (scale, reveals, ending). Follow the camera distance rules in CLAUDE.md.
 - Narration lives in `public/captions/<lang>.srt`. The user records the voice; never generate voice unless asked.
 - Output for a plan: topic + value prop, 3 title options, thumbnail concepts (3 + wildcard), scene skeleton, hook script (≤30 s) with its shot list and muted-visual plan, plot + purpose promises, story cycles (outer + inner, each setup/tension/payoff), final payoff plan, end/next-video hook, then the Must-pass gate results.

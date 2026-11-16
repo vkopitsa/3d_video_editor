@@ -64,6 +64,10 @@ with Vulkan ANGLE. A full render occupies the GPU for about 13 minutes, so do no
   - Large values can push the camera through geometry: render a draft still per new key and mid-span, check for
     clipping, delete the stills. Keys must stay sorted and unique. Say you did not watch the motion and ask the user
     to scrub the timeline.
+- **Story skeleton:** each scene in `studio.json` may carry `role` (`hook`, `setup`, `progress`, `payoff`), `purpose` and
+  `energy` (`peak`, `valley`). They are metadata and never move timing. `storyWarnings` in `packages/contract/src/story.ts`
+  checks the structure; Studio shows it in the Story tab, as a band on the timeline and in the agent's `scenes` context.
+  Set all three on every scene of a new or re-cut video (see the `youtube-video` skill).
 - **Parts:** wrap every pickable mesh in `<Part id="...">` and list it in `studio.json`. Instanced parts carry
   an `instanceLabel`. `validateManifest` and `studio.test.ts` enforce that the ids match.
 - **Look:**
