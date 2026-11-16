@@ -78,6 +78,7 @@ button:disabled { opacity: .5; cursor: default; }
 .tl-clip.tagged { background: var(--accent-fill); border-color: var(--accent-fill); }
 .tl-row.subs { height: 24px; }
 .tl-cue { position: absolute; top: 0; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; line-height: 24px; padding: 0 3px; background: #2b3a2f; border-radius: 3px; color: #b9d8c0; }
+.tl-cue:focus-visible { outline-offset: -2px; }
 .tl-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--danger); pointer-events: none; z-index: 5; }
 .tl-playhead-handle { position: absolute; top: 0; left: -8px; width: 14px; height: 14px; background: var(--danger); border-radius: 3px 3px 7px 7px; pointer-events: auto; cursor: ew-resize; }
 .preview-stage { position: relative; }

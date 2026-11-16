@@ -80,7 +80,10 @@ export const Timeline: React.FC = () => {
   const sel = selected ? findClip(audio.data, selected) : null;
   const voice = useVoiceActions(audio.settle, audio.reload, setAudioError);
   const [voiceSettings, setVoiceSettings] = useState<string | null>(null);
-  const [cueMenu, setCueMenu] = useState<{ x: number; y: number; lang: string; cue: number } | null>(null);
+  const [cueMenu, setCueMenu] = useState<{ x: number; y: number; lang: string; cue: number; kbd?: boolean } | null>(null);
+  const cueTrigger = useRef<HTMLElement | null>(null); // cue that opened the menu from the keyboard, refocused on close
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [cueFocus, setCueFocus] = useState<Record<string, number>>({}); // roving tabindex: one tab stop per caption row
   const importTarget = useRef<{ lang: string; cue: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   // Caption languages get a nested voice row (bound to audio track voice-<lang>); other tracks keep the normal list.
@@ -105,10 +108,36 @@ export const Timeline: React.FC = () => {
   useEffect(() => { // close the cue menu on Escape / any click / scroll
     if (!cueMenu) return;
     const close = () => setCueMenu(null);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); cueTrigger.current?.focus(); } };
     window.addEventListener('pointerdown', close); window.addEventListener('keydown', key); window.addEventListener('scroll', close, true);
     return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key); window.removeEventListener('scroll', close, true); };
   }, [cueMenu]);
+
+  useEffect(() => { // keyboard-opened menu takes focus
+    if (cueMenu?.kbd) menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, [cueMenu]);
+  const openCueFromKey = (el: HTMLElement, lang: string, cue: number) => {
+    const r = el.getBoundingClientRect();
+    cueTrigger.current = el;
+    setCueMenu({ x: r.left, y: r.bottom, lang, cue, kbd: true });
+  };
+  const onCueKey = (e: React.KeyboardEvent<HTMLElement>, key: string, lang: string | undefined, i: number) => {
+    if (e.target !== e.currentTarget) return;
+    if (lang && (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+      e.preventDefault();
+      openCueFromKey(e.currentTarget, lang, i);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const n = (e.key === 'ArrowRight' ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling) as HTMLElement | null;
+      if (n) { e.preventDefault(); n.focus(); }
+    }
+  };
+  const onMenuKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  };
 
   const minPps = () => Math.max(1, (scroller.current?.clientWidth ?? 800) / total);
   useEffect(() => { // fit the whole video initially
@@ -312,7 +341,13 @@ export const Timeline: React.FC = () => {
                 {!hidden[t.key] && t.cues.map((c, i) => (
                   <div key={`${i}-${c.start}`} className={`tl-cue${t.lang && audio.data.tracks.some((v) => v.clips.some((cl) => cl.id === voiceClipId(t.lang!, i))) ? ' has-voice' : ''}`}
                     style={{ left: x(c.start), width: Math.max(2, x(c.end - c.start) - 1) }} title={t.lang ? `${c.text}\n(right-click: generate or import voice)` : c.text}
-                    onContextMenu={t.lang ? (e) => { e.preventDefault(); setCueMenu({ x: e.clientX, y: e.clientY, lang: t.lang!, cue: i }); } : undefined}>
+                    {...(t.lang ? {
+                      role: 'button', 'aria-haspopup': 'menu' as const, 'aria-label': `Caption ${i + 1}: ${c.text}`,
+                      tabIndex: Math.min(cueFocus[t.key] ?? 0, t.cues.length - 1) === i ? 0 : -1,
+                      onFocus: () => setCueFocus((f) => (f[t.key] === i ? f : { ...f, [t.key]: i })),
+                      onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => onCueKey(e, t.key, t.lang, i),
+                    } : {})}
+                    onContextMenu={t.lang ? (e) => { e.preventDefault(); cueTrigger.current = null; setCueMenu({ x: e.clientX, y: e.clientY, lang: t.lang!, cue: i }); } : undefined}>
                     {c.text}
                   </div>
                 ))}
@@ -335,13 +370,13 @@ export const Timeline: React.FC = () => {
             timeAt={timeAt} selected={selected} onSelect={setSelected} onError={setAudioError}
             rangeLane={rangeLane} onRangeDone={() => setRangeLane(null)} />
           <div className="tl-playhead" style={{ left: x(p.time) }}>
-            <div className="tl-playhead-handle" onPointerDown={onPlayheadDown} />
+            <div className="tl-playhead-handle" style={{ left: Math.min(Math.max(-8, -(x(p.time) + 2)), x(total) - x(p.time) - 16) }} onPointerDown={onPlayheadDown} />
           </div>
         </div>
       </div>
       </div>
       {cueMenu && (
-        <div className="tl-cue-menu" role="menu" style={{ left: Math.max(0, Math.min(cueMenu.x, window.innerWidth - 180)), top: Math.max(0, Math.min(cueMenu.y, window.innerHeight - 90)) }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="tl-cue-menu" role="menu" ref={menuRef} onKeyDown={onMenuKey} style={{ left: Math.max(0, Math.min(cueMenu.x, window.innerWidth - 180)), top: Math.max(0, Math.min(cueMenu.y, window.innerHeight - 90)) }} onPointerDown={(e) => e.stopPropagation()}>
           <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { const c = cueMenu; setCueMenu(null); void voice.generate(c.lang, [c.cue], 'Generating voice...'); }}>Generate voice</button>
           <button type="button" role="menuitem" disabled={!!voice.busy} onClick={() => { importTarget.current = { lang: cueMenu.lang, cue: cueMenu.cue }; setCueMenu(null); fileInput.current?.click(); }}>Import audio file…</button>
         </div>
